@@ -3,7 +3,7 @@
 //! so the GUI can spawn sessions on a background thread.
 
 use std::ffi::{c_char, CString};
-use std::io::{BufWriter, Write};
+use std::io::{BufWriter, Read, Write};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
@@ -307,20 +307,32 @@ fn receive_and_inject(mut stream: Conn, id: u32, rel_scale: f64, device: Option<
     // Quartz only treats LeftMouseDragged (not MouseMoved) as a drag, so a
     // held-button move otherwise wouldn't select text / drag windows.
     let mut left_down = false;
-    // Read and decode apart: a whole frame that isn't an `Input` this host knows
-    // (a newer client's) is skipped. In a video session this loop ending is
-    // what tells the session its client has gone, so only the connection
-    // ending may end it.
-    while let Ok(body) = protocol::read_frame(&mut stream) {
-        let Ok(input) = protocol::decode_frame::<Input>(&body) else { continue };
+    read_inputs(&mut stream, |input| {
         if let Input::PlaceDisplay { side } = input {
             if let Some(device) = &device {
                 place_display(id, device, side);
                 cursor = current_cursor(display_bounds(id));
             }
-            continue;
+            return;
         }
         inject(input, display_bounds(id), rel_scale, &mut cursor, &mut left_down);
+    });
+}
+
+/// Hand each `Input` the client sends to `on_input` until the connection ends,
+/// however it ends: a clean hang-up (EOF), a reset, Disconnect in the window
+/// (the socket shut down), or TCP keepalive giving up on a client that vanished
+/// without closing (`ETIMEDOUT`, see `transport::set_keepalive`). All of them
+/// return here, and in a video session this returning is what tells the
+/// session its client has gone, so its virtual display is removed.
+///
+/// Reads and decodes apart: a whole frame that isn't an `Input` this host knows
+/// (a newer client's) is skipped, so only the connection ending ends the loop.
+fn read_inputs(stream: &mut impl Read, mut on_input: impl FnMut(Input)) {
+    while let Ok(body) = protocol::read_frame(stream) {
+        if let Ok(input) = protocol::decode_frame::<Input>(&body) {
+            on_input(input);
+        }
     }
 }
 
@@ -737,5 +749,73 @@ mod display_points_tests {
         assert_eq!(display_points(2880, 1800, 200), ((1440, 900), true));
         // Odd results are rounded down to even, which video encoders want.
         assert_eq!(display_points(1366, 768, 125), ((1092, 614), true));
+    }
+}
+
+#[cfg(test)]
+mod session_end_tests {
+    use super::read_inputs;
+    use extender_protocol::{self as protocol, Input};
+    use std::io::{self, Read};
+    use std::net::{TcpListener, TcpStream};
+    use std::time::{Duration, Instant};
+
+    /// Gives `bytes`, then fails every read with `error` — what a blocked
+    /// `recv` returns once TCP keepalive gives up on a peer (`ETIMEDOUT`).
+    struct ThenFail {
+        bytes: io::Cursor<Vec<u8>>,
+        error: io::ErrorKind,
+    }
+
+    impl Read for ThenFail {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            match self.bytes.read(buf)? {
+                0 => Err(self.error.into()),
+                n => Ok(n),
+            }
+        }
+    }
+
+    fn framed(input: &Input) -> Vec<u8> {
+        let mut out = Vec::new();
+        protocol::write_framed(&mut out, input).unwrap();
+        out
+    }
+
+    #[test]
+    fn a_keepalive_timeout_ends_the_session_like_a_hang_up() {
+        let wire = framed(&Input::MouseMove { x: 0.25, y: 0.75 });
+        let mut stream = ThenFail { bytes: io::Cursor::new(wire.clone()), error: io::ErrorKind::TimedOut };
+        let mut got = 0;
+        read_inputs(&mut stream, |_| got += 1);
+        assert_eq!(got, 1, "the input before the failure is still delivered");
+
+        // A clean hang-up (EOF) ends it the same way.
+        let mut eof = io::Cursor::new(wire);
+        let mut got = 0;
+        read_inputs(&mut eof, |_| got += 1);
+        assert_eq!(got, 1);
+    }
+
+    #[test]
+    fn a_reset_also_ends_it() {
+        let mut stream = ThenFail { bytes: io::Cursor::new(Vec::new()), error: io::ErrorKind::ConnectionReset };
+        read_inputs(&mut stream, |_| panic!("no input was sent"));
+    }
+
+    /// Over a real socket whose peer stays connected but says nothing: the
+    /// read's failure (a read timeout standing in for keepalive's, which takes
+    /// 40 s and needs the peer's packets to stop arriving) returns control, so
+    /// the session's teardown runs.
+    #[test]
+    fn a_silent_peer_whose_read_fails_returns_control() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let _peer = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (mut host, _) = listener.accept().unwrap();
+        extender_transport::set_keepalive(&host).unwrap();
+        host.set_read_timeout(Some(Duration::from_millis(200))).unwrap();
+        let started = Instant::now();
+        read_inputs(&mut host, |_| panic!("no input was sent"));
+        assert!(started.elapsed() < Duration::from_secs(5));
     }
 }

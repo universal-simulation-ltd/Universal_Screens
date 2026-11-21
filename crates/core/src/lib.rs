@@ -353,10 +353,15 @@ fn open_tunnel(
     Ok(conn)
 }
 
-/// A TCP connection to `addr`, with Nagle off and the handshake deadlines set.
+/// A TCP connection to `addr`, with Nagle off, TCP keepalive on and the
+/// handshake deadlines set.
 fn dial(addr: &str, connect_timeout: Duration, handshake_timeout: Duration) -> io::Result<TcpStream> {
     let stream = tcp_connect_within(addr, connect_timeout)?;
     let _ = stream.set_nodelay(true); // disable Nagle — low latency for video + input
+    // Notice a host that vanished (Wi-Fi off, Mac asleep) on an idle stream,
+    // where no read would otherwise ever fail: the session then ends as if the
+    // host had hung up. Kept for the whole session.
+    let _ = transport::set_keepalive(&stream);
     // Bound the handshake so a peer that accepts the TCP connection but never
     // speaks the protocol can't wedge the connect forever — it surfaces as an
     // error instead of a silent hang. Cleared once the session is live so the

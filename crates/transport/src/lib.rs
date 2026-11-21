@@ -198,9 +198,61 @@ pub const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 /// it on a freshly accepted socket, before [`accept`]; once the hello has been
 /// read and checked, call [`Conn::end_handshake`] so an idle session (a clicker
 /// between slides) is not cut off.
+///
+/// It also turns on [`set_keepalive`], which (unlike the timeouts) stays on for
+/// the whole session.
 pub fn begin_handshake(stream: &TcpStream) {
     let _ = stream.set_read_timeout(Some(HANDSHAKE_TIMEOUT));
     let _ = stream.set_write_timeout(Some(HANDSHAKE_TIMEOUT));
+    if let Err(e) = set_keepalive(stream) {
+        eprintln!("could not turn on TCP keepalive: {e}");
+    }
+}
+
+/// How long a session socket may sit with nothing received before the OS starts
+/// probing the peer. See [`set_keepalive`].
+pub const KEEPALIVE_IDLE: Duration = Duration::from_secs(20);
+/// Gap between unanswered keepalive probes.
+pub const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(5);
+/// Unanswered probes before the OS gives up on the peer. Where the OS cannot set
+/// it (Windows before 10 1703) its own count applies: 10 on Windows.
+pub const KEEPALIVE_RETRIES: u32 = 4;
+
+/// Turn on TCP keepalive: after [`KEEPALIVE_IDLE`] with nothing received, probe
+/// every [`KEEPALIVE_INTERVAL`] and give up after [`KEEPALIVE_RETRIES`] misses,
+/// so a dead peer is noticed in about 40 s (20 + 4 × 5).
+///
+/// ⚠️ **This is what notices a peer that vanished without closing** — Wi-Fi off,
+/// lid shut, power gone. Nothing else does on an idle session: a second screen
+/// nobody is using sends no video (ScreenCaptureKit and Desktop Duplication
+/// produce no frames while nothing changes) and its client sends no input, so
+/// no read or write ever fails, and the host's virtual display outlived the
+/// device. Once the probes go unanswered, the blocked read returns an error
+/// (`ETIMEDOUT`), which ends the session exactly as a clean hang-up does.
+///
+/// Hosts get it from [`begin_handshake`]; clients set it when they dial.
+///
+/// # Errors
+/// Returns the OS error if keepalive could not be turned on at all.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn set_keepalive(stream: &TcpStream) -> io::Result<()> {
+    use socket2::{SockRef, TcpKeepalive};
+    let base = TcpKeepalive::new().with_time(KEEPALIVE_IDLE).with_interval(KEEPALIVE_INTERVAL);
+    let sock = SockRef::from(stream);
+    // Windows applies the time and interval first and the count second, and an
+    // older Windows refuses the count: keep the rest rather than lose it all.
+    sock.set_tcp_keepalive(&base.clone().with_retries(KEEPALIVE_RETRIES))
+        .or_else(|_| sock.set_tcp_keepalive(&base))
+}
+
+/// The browser build has no sockets of its own (its carrier is a WebSocket the
+/// browser keeps alive), so there is nothing to set.
+///
+/// # Errors
+/// Never.
+#[cfg(target_arch = "wasm32")]
+pub fn set_keepalive(_stream: &TcpStream) -> io::Result<()> {
+    Ok(())
 }
 
 /// Derive the 32-byte Noise pre-shared key from the pairing PIN.
@@ -854,6 +906,37 @@ mod tests {
         conn.end_handshake().unwrap();
         assert_eq!(conn.tcp().read_timeout().unwrap(), None);
         assert_eq!(conn.tcp().write_timeout().unwrap(), None);
+    }
+
+    /// Read back what [`set_keepalive`] set, through `getsockopt`.
+    fn assert_keepalive(sock: &TcpStream) {
+        let sock = socket2::SockRef::from(sock);
+        assert!(sock.keepalive().unwrap(), "SO_KEEPALIVE must be on");
+        #[cfg(not(windows))]
+        {
+            assert_eq!(sock.tcp_keepalive_time().unwrap(), KEEPALIVE_IDLE);
+            assert_eq!(sock.tcp_keepalive_interval().unwrap(), KEEPALIVE_INTERVAL);
+        }
+        assert_eq!(sock.tcp_keepalive_retries().unwrap(), KEEPALIVE_RETRIES);
+    }
+
+    #[test]
+    fn begin_handshake_turns_keepalive_on_for_the_session() {
+        let (_peer, host) = socket_pair();
+        assert!(!socket2::SockRef::from(&host).keepalive().unwrap(), "off by default");
+        begin_handshake(&host);
+        let conn = Conn::Plain(host);
+        // Lifting the handshake deadlines must leave keepalive alone: it is
+        // what watches the idle session afterwards.
+        conn.end_handshake().unwrap();
+        assert_keepalive(conn.tcp());
+    }
+
+    #[test]
+    fn set_keepalive_applies_to_a_dialled_socket() {
+        let (peer, _host) = socket_pair();
+        set_keepalive(&peer).unwrap();
+        assert_keepalive(&peer);
     }
 
     #[test]

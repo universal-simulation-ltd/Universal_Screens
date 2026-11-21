@@ -474,6 +474,10 @@ fn accept_negotiating(
     stream: TcpStream,
     mut inspect: impl FnMut(&tungstenite::handshake::server::Request),
 ) -> io::Result<WebSocket<TcpStream>> {
+    // A tab whose device vanished (Wi-Fi off, lid shut) never closes its
+    // WebSocket; keepalive is what ends the relay's read, and with it the
+    // host's session (`HostLink` shuts the host connection on the way out).
+    let _ = extender_transport::set_keepalive(&stream);
     tungstenite::accept_hdr(
         stream,
         |req: &tungstenite::handshake::server::Request,
@@ -508,6 +512,7 @@ pub fn proxy_established(mut ws: WebSocket<TcpStream>, host_addr: &str) -> io::R
     let host = TcpStream::connect(host_addr)?;
     host.set_nodelay(true)?;
     let mut host_writer = host.try_clone()?;
+    let _host_link = HostLink(host.try_clone()?);
 
     // ⚠️ The mode is decided by the browser's FIRST message, before anything is
     // forwarded, and it must be — see [`Relay`]. Waiting here is safe because no
@@ -619,13 +624,34 @@ fn install_crypto_provider() {
 /// (non)blocking. The data phase wants nonblocking so a quiet upstream doesn't
 /// stall downstream delivery (same reasoning as [`proxy_connection`]).
 fn set_room_nonblocking(ws: &WebSocket<MaybeTlsStream<TcpStream>>, nonblocking: bool) -> io::Result<()> {
+    room_socket(ws).map_or(Ok(()), |s| s.set_nonblocking(nonblocking))
+}
+
+/// The TCP socket under the room connection, for socket options.
+fn room_socket(ws: &WebSocket<MaybeTlsStream<TcpStream>>) -> Option<&TcpStream> {
     match ws.get_ref() {
-        MaybeTlsStream::Plain(s) => s.set_nonblocking(nonblocking),
+        MaybeTlsStream::Plain(s) => Some(s),
         // `StreamOwned::sock` is the wrapped TCP stream; rustls itself has no
-        // socket options to set, so the flag goes straight through to it.
-        MaybeTlsStream::Rustls(s) => s.sock.set_nonblocking(nonblocking),
+        // socket options to set, so they go straight through to it.
+        MaybeTlsStream::Rustls(s) => Some(&s.sock),
         // MaybeTlsStream is #[non_exhaustive]; other variants aren't produced here.
-        _ => Ok(()),
+        _ => None,
+    }
+}
+
+/// The bridge's loopback connection to the host, shut down in both directions
+/// when the relay ends, **however** it ends.
+///
+/// ⚠️ Without it an error return (a WebSocket read failing — which is how TCP
+/// keepalive reports a vanished browser or a dead uplink) only dropped
+/// `host_writer`, while the downstream thread kept its own handle open, parked
+/// in a read the host would never answer on an idle display. The host saw a
+/// live client, and kept its session and its virtual display, indefinitely.
+struct HostLink(TcpStream);
+
+impl Drop for HostLink {
+    fn drop(&mut self) {
+        let _ = self.0.shutdown(std::net::Shutdown::Both);
     }
 }
 
@@ -674,6 +700,11 @@ pub fn dial_room_observed(
     let (mut ws, _resp) =
         tungstenite::connect(&url).map_err(|e| io::Error::other(format!("room connect failed: {e}")))?;
     println!("extender-web-bridge: dialed room {code} at {base_url}; waiting to pair...");
+    // So a dropped uplink (this machine's network gone) ends the room read
+    // rather than leaving the host's session open on a dead relay.
+    if let Some(sock) = room_socket(&ws) {
+        let _ = extender_transport::set_keepalive(sock);
+    }
 
     // Phase 1: wait (blocking) for a receiver tab to join. Binary frames only
     // flow once we bridge to the host below.
@@ -707,6 +738,7 @@ pub fn dial_room_observed(
     let host = TcpStream::connect(host_addr)?;
     host.set_nodelay(true)?;
     let mut host_writer = host.try_clone()?;
+    let _host_link = HostLink(host.try_clone()?);
 
     // Same dual-mode decision as the LAN bridge, and it matters MORE here: this
     // is the path through the cloud rendezvous, so "plaintext" means the relay

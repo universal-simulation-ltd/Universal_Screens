@@ -22,6 +22,13 @@ sha2 = "0.10"
 # anything to test codes against. Transport-free, so it builds for wasm32 too.
 unisim-pake.workspace = true
 
+# TCP keepalive on session sockets (`set_keepalive`), so a peer that vanishes
+# without closing (Wi-Fi off, lid shut) is noticed on an idle connection.
+# `all` is what exposes the probe count (`with_retries`) and the getters the
+# test reads the options back with. Not on wasm32: the browser has no socket.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+socket2 = { version = "0.6", features = ["all"] }
+
 # wasm32 only, and NOT this crate's own code: `snow`'s ephemeral key generation
 # reaches `getrandom`, which refuses to build for `wasm*-unknown-unknown` unless
 # told which randomness source the target has. The `js` feature points it at

@@ -67,11 +67,20 @@ Two things had to change for the host to notice a device leaving at all:
   display) outlived the client indefinitely. `serve_video` now ends the session
   as soon as the input thread's read ends (`gone`), which is immediate when the
   client closes the connection.
-- A client that **vanishes** without closing (Wi-Fi off, lid shut) never ends
-  that read. Video writes now time out after 10 s, and the socket is shut down
-  before joining the input thread so the join can't hang. On an idle display
-  nothing is written, so this case is still only noticed once something
-  changes on it; TCP keepalive would close that gap.
+- A client that **vanishes** without closing (Wi-Fi off, lid shut) never
+  sends the close that ends that read. Video writes time out after 10 s, and
+  the socket is shut down before joining the input thread so the join can't
+  hang. On an idle display nothing is written, so **TCP keepalive** is what
+  notices: every session socket has it on, at both ends
+  (`transport::set_keepalive`: probes after 20 s idle, every 5 s, gives up
+  after 4, so about 40 s). The read then fails with `ETIMEDOUT` and the
+  session ends exactly as a hang-up does, display and all. Hosts set it in
+  `transport::begin_handshake`, clients when they dial, and the web bridge on
+  the browser's socket and the room connection. The bridge also shuts its
+  connection to the host whenever its relay ends, error or not, so the host
+  sees a browser that went away (`tests/vanished_browser.rs`).
+  ⚠️ Checked on the Mac by reading the options back from live processes and
+  in tests; a real Wi-Fi drop needs a second device and has not been tried.
 
 The input loop reads and decodes separately (`protocol::decode_frame`), so an
 `Input` it doesn't understand (from a newer client) is skipped rather than
