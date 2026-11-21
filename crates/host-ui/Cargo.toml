@@ -31,3 +31,27 @@ serde = { version = "1.0.228", features = ["derive"] }
 # browser to its own listener. All three hosts use the one panel, so the bridge
 # comes in here rather than in each host.
 extender-web-bridge.workspace = true
+
+# The Universal ID's refresh token goes into the OS credential store
+# (secret_store.rs). keyring-core is the maintained keyring-rs line (the
+# `keyring` 4.x crate is now a CLI bundling every store); each OS takes only its
+# own store crate, so no host carries another platform's backend.
+# - macOS: the login Keychain (`keychain`, the file-based one). Not `protected`:
+#   the data-protection keychain needs an entitlement an unsigned dev build lacks.
+# - Windows: Credential Manager. No default features: `search` only adds regex.
+# - Linux: the Secret Service over D-Bus, with libdbus `vendored` (built from
+#   source by cc) so neither CI nor the AppImage needs libdbus-1-dev. The store
+#   crate insists on a crypto feature for the encrypted session to the daemon:
+#   `crypto-rust` (aes/cbc/hkdf, pure Rust; sha2 is already in the tree), never
+#   `crypto-openssl`, which would bring openssl into the AppImage.
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring-core = "1"
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring-core = "1"
+windows-native-keyring-store = { version = "1", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring-core = "1"
+dbus-secret-service-keyring-store = { version = "1", features = ["vendored", "crypto-rust"] }

@@ -34,6 +34,7 @@
 
 pub mod account;
 pub use account::{account_menu_row, show_account_window, UserAccount};
+mod secret_store;
 
 pub mod knowledge;
 pub use knowledge::{show_knowledge_window, KnowledgeReader, KB_LANGUAGE_KEY};

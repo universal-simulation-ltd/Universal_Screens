@@ -125,8 +125,9 @@ impl HostApp {
         let own_pin: Option<u32> =
             storage.and_then(|s| eframe::get_value::<Option<u32>>(s, OWN_PIN_KEY)).flatten();
         let pin = startup_pin(own_pin);
-        // Restored from `<config>/UniversalScreens/session.json` if the user
-        // has signed in before; it refreshes its token on its own thread.
+        // Restored if the user has signed in before (the refresh token from the
+        // OS credential store, the address from `<config>/UniversalScreens/
+        // session.json`), and refreshed, on its own thread.
         let account = UserAccount::new();
         let discovered_peers = Arc::new(Mutex::new(Vec::new()));
         let listener_stop = Arc::new(AtomicBool::new(false));

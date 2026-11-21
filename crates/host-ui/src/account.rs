@@ -17,19 +17,35 @@
 //!
 //! ⚠️ Everything is best-effort and off the UI thread. A host on a LAN with no
 //! route out is normal, and it must keep working exactly as it does today.
+//!
+//! **Where the session is kept** (2026-11-21). The refresh token — the one
+//! long-lived credential — goes into the OS credential store (`secret_store.rs`:
+//! Keychain, Credential Manager, Secret Service). `session.json` keeps only the
+//! address and a note that the token is in the store. The access token is never
+//! written down at all: it lives an hour, and the host mints a fresh one from
+//! the refresh token on every start.
+//!
+//! When the store cannot be reached (headless Linux, a locked keychain, a
+//! sandbox) the host says so in one log line and writes the file the way it
+//! always has, owner-only. A file in that older shape — every host signed in
+//! before this change — is moved into the store on the next start and stripped
+//! of its tokens, so nobody is signed out by the upgrade.
 
-use std::io::Read;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use eframe::egui;
 
+use crate::secret_store::{OsStore, SecretStore};
+
 const SUPABASE_URL: &str = "https://rygfxgalojojppxmhddo.supabase.co";
 const SUPABASE_ANON: &str = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5Z2Z4Z2Fsb2pvanBweG1oZGRvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg3NTY4MjUsImV4cCI6MjA5NDMzMjgyNX0.hLy_vt9vY_rdPKF3nL32yAuMCD604E3CH5VM7D7CaNE";
 
 /// `<config dir>/UniversalScreens/session.json`.
-fn session_path() -> Option<std::path::PathBuf> {
+fn session_path() -> Option<PathBuf> {
     let dir = dirs::config_dir()?.join("UniversalScreens");
     std::fs::create_dir_all(&dir).ok()?;
     Some(dir.join("session.json"))
@@ -73,41 +89,163 @@ struct Session {
     email: String,
 }
 
-fn load_session() -> Option<Session> {
-    let body = std::fs::read_to_string(session_path()?).ok()?;
-    Some(Session {
-        access: field(&body, "access_token")?,
-        refresh: field(&body, "refresh_token")?,
-        email: field(&body, "email").unwrap_or_default(),
-    })
+/// The marker `session.json` carries when the refresh token is in the store.
+const IN_STORE: &str = "\"token_store\":\"os\"";
+
+/// Write `body` to `path`, owner-only from the first byte, via a temporary
+/// file so a crash mid-write cannot leave a half-written session behind.
+///
+/// ⚠️ On Windows the file inherits the user profile's ACL, which is the same
+/// promise as 0600 in a different shape.
+fn write_private(path: &Path, body: &str) -> std::io::Result<()> {
+    let tmp = path.with_extension("json.tmp");
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(&tmp)?;
+    // An existing temp file keeps its old mode through `open`; make sure.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+    }
+    file.write_all(body.as_bytes())?;
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(&tmp, path)
 }
 
-fn save_session(s: Option<&Session>) {
-    let Some(path) = session_path() else { return };
+/// The file when the token is in the store: the address, and where the token went.
+fn index_body(email: &str) -> String {
+    format!("{{\"email\":\"{}\",{IN_STORE}}}", escape(email))
+}
+
+/// The file when it is not: the shape every host wrote before the store, and
+/// the fallback now.
+fn full_body(s: &Session) -> String {
+    format!(
+        "{{\"access_token\":\"{}\",\"refresh_token\":\"{}\",\"email\":\"{}\"}}",
+        escape(&s.access), escape(&s.refresh), escape(&s.email),
+    )
+}
+
+/// Put the refresh token in the store and read it back. Only a token that
+/// comes back intact may leave the file. `Err` is the store's own wording.
+fn put_in_store(store: &dyn SecretStore, refresh: &str) -> Result<(), String> {
+    store.set(refresh)?;
+    match store.get()? {
+        Some(back) if back == refresh => Ok(()),
+        _ => Err("the item did not read back".into()),
+    }
+}
+
+/// The one log line for "the store is not there, so the file is". Never the token.
+fn log_fallback(store: &dyn SecretStore, path: &Path, why: &str) {
+    eprintln!(
+        "Universal ID: {} unavailable ({why}); the session stays in {} (owner-only file)",
+        store.name(),
+        path.display(),
+    );
+}
+
+/// Read the saved session, moving a token found in the file into the store.
+fn load_session(path: &Path, store: &dyn SecretStore) -> Option<Session> {
+    let body = std::fs::read_to_string(path).ok()?;
+    let email = field(&body, "email").unwrap_or_default();
+
+    // The token is in the file: written before the store existed, or by a run
+    // that could not reach it. Move it, and keep the address where it was.
+    if let Some(refresh) = field(&body, "refresh_token") {
+        let session = Session {
+            access: field(&body, "access_token").unwrap_or_default(),
+            refresh,
+            email,
+        };
+        match put_in_store(store, &session.refresh) {
+            Ok(()) => match write_private(path, &index_body(&session.email)) {
+                Ok(()) => eprintln!("Universal ID: session moved into {}", store.name()),
+                // The token is in both places now, which is where it started;
+                // the next start tries again.
+                Err(e) => eprintln!("Universal ID: could not rewrite {} ({e})", path.display()),
+            },
+            Err(why) => log_fallback(store, path, &why),
+        }
+        return Some(session);
+    }
+
+    if !body.contains(IN_STORE) {
+        return None;
+    }
+    match store.get() {
+        Ok(Some(refresh)) => Some(Session { access: String::new(), refresh, email }),
+        // The item is gone (deleted in Keychain Access, say): that is a sign-out,
+        // so the file stops claiming otherwise.
+        Ok(None) => {
+            let _ = std::fs::remove_file(path);
+            None
+        }
+        // Locked, or not reachable this time. Signed out for this run only —
+        // nothing is deleted, so the next start can still find it.
+        Err(why) => {
+            eprintln!("Universal ID: could not read the session from {} ({why})", store.name());
+            None
+        }
+    }
+}
+
+/// Save the session (`Some`) or forget it (`None`: sign-out).
+fn save_session(path: &Path, store: &dyn SecretStore, s: Option<&Session>) {
     match s {
         None => {
+            // Both, always: a fallback run may have left the file holding the
+            // token while an older item sits in the store, or the other way round.
+            if let Err(why) = store.delete() {
+                eprintln!("Universal ID: could not remove the session from {} ({why})", store.name());
+            }
             let _ = std::fs::remove_file(path);
         }
         Some(s) => {
-            let body = format!(
-                "{{\"access_token\":\"{}\",\"refresh_token\":\"{}\",\"email\":\"{}\"}}",
-                escape(&s.access), escape(&s.refresh), escape(&s.email),
-            );
-            if std::fs::write(&path, body).is_ok() {
-                // ⚠️ The refresh token is a long-lived credential for a UNI·SIM
-                // account, sitting in a file. On unix that file is the owner's
-                // alone; Windows inherits the user profile's ACL, which is the
-                // same promise in a different shape. A keychain would be
-                // better and is a per-OS job — written down rather than
-                // pretended about.
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::PermissionsExt;
-                    let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+            let body = match put_in_store(store, &s.refresh) {
+                Ok(()) => index_body(&s.email),
+                Err(why) => {
+                    log_fallback(store, path, &why);
+                    full_body(s)
                 }
+            };
+            if let Err(e) = write_private(path, &body) {
+                eprintln!("Universal ID: could not save the session to {} ({e})", path.display());
             }
         }
     }
+}
+
+/// Where the session lives: the file, and the store beside it. `None` path —
+/// no config folder at all — means nothing is saved, as before.
+#[derive(Clone)]
+struct Saved {
+    path: Option<PathBuf>,
+    store: Arc<dyn SecretStore>,
+}
+
+impl Saved {
+    fn load(&self) -> Option<Session> {
+        load_session(self.path.as_deref()?, &*self.store)
+    }
+    fn save(&self, s: Option<&Session>) {
+        if let Some(path) = &self.path {
+            save_session(path, &*self.store, s);
+        }
+    }
+}
+
+/// The access token for the shared handle: `None` until one has been minted
+/// this run (it is never written down).
+fn live_token(s: &Session) -> Option<String> {
+    (!s.access.is_empty()).then(|| s.access.clone())
 }
 
 /// POST to GoTrue. `Ok(body)` on success, `Err(message)` with GoTrue's own
@@ -147,6 +285,7 @@ enum Msg {
 /// is at, and whatever the last attempt said.
 pub struct UserAccount {
     session: Arc<Mutex<Option<Session>>>,
+    saved: Saved,
     /// The signed-in access token, kept beside the session.
     token: Arc<Mutex<Option<String>>>,
     pub show: bool,
@@ -167,20 +306,30 @@ impl Default for UserAccount {
 
 impl UserAccount {
     pub fn new() -> Self {
-        let restored = load_session();
-        let token = Arc::new(Mutex::new(restored.as_ref().map(|s| s.access.clone())));
-        let session = Arc::new(Mutex::new(restored));
+        let saved = Saved { path: session_path(), store: Arc::new(OsStore::new()) };
+        let token = Arc::new(Mutex::new(None));
+        let session = Arc::new(Mutex::new(None));
         let (tx, rx) = channel();
-        // A stored access token is minutes old at best — refresh once on start
-        // so the session stays valid.
+        // Restore the saved session and refresh it once, off the UI thread: the
+        // store may be a D-Bus round trip, or a keychain asking for a password.
+        // A stored access token would be minutes old at best anyway.
         {
             let session = session.clone();
             let token = token.clone();
+            let saved = saved.clone();
             std::thread::Builder::new()
                 .name("unisim-account-refresh".into())
                 .spawn(move || {
-                    let current = session.lock().unwrap().clone();
-                    let Some(current) = current else { return };
+                    let Some(current) = saved.load() else { return };
+                    {
+                        let mut slot = session.lock().unwrap();
+                        // Signed in by hand in the meantime: that one wins.
+                        if slot.is_some() {
+                            return;
+                        }
+                        *token.lock().unwrap() = live_token(&current);
+                        *slot = Some(current.clone());
+                    }
                     match auth(
                         "token?grant_type=refresh_token",
                         format!("{{\"refresh_token\":\"{}\"}}", escape(&current.refresh)),
@@ -192,11 +341,17 @@ impl UserAccount {
                                 let next = Session {
                                     access: access.clone(),
                                     refresh,
-                                    email: user_email(&body).unwrap_or(current.email),
+                                    email: user_email(&body).unwrap_or(current.email.clone()),
                                 };
-                                save_session(Some(&next));
+                                let mut slot = session.lock().unwrap();
+                                // Signed out (or in as someone else) while the
+                                // request was out: do not bring this one back.
+                                if slot.as_ref().map(|s| &s.refresh) != Some(&current.refresh) {
+                                    return;
+                                }
+                                saved.save(Some(&next));
                                 *token.lock().unwrap() = Some(access);
-                                *session.lock().unwrap() = Some(next);
+                                *slot = Some(next);
                             }
                         }
                         Err(_) => {
@@ -212,6 +367,7 @@ impl UserAccount {
         }
         Self {
             session,
+            saved,
             token,
             show: false,
             email: String::new(),
@@ -284,6 +440,7 @@ impl UserAccount {
         self.busy = true;
         self.message = None;
         let tx = self.tx.clone();
+        let saved = self.saved.clone();
         std::thread::spawn(move || {
             let msg = match auth(
                 "verify",
@@ -295,7 +452,7 @@ impl UserAccount {
                 Ok(body) => match (field(&body, "access_token"), field(&body, "refresh_token")) {
                     (Some(access), Some(refresh)) => {
                         let s = Session { access, refresh, email: user_email(&body).unwrap_or(email) };
-                        save_session(Some(&s));
+                        saved.save(Some(&s));
                         Msg::SignedIn(s)
                     }
                     _ => Msg::Failed("That code was not accepted.".into()),
@@ -307,10 +464,12 @@ impl UserAccount {
     }
 
     pub fn sign_out(&mut self) {
-        let token = self.session.lock().unwrap().as_ref().map(|s| s.access.clone());
+        let token = self.session.lock().unwrap().as_ref().and_then(live_token);
         *self.session.lock().unwrap() = None;
         *self.token.lock().unwrap() = None;
-        save_session(None);
+        // On this thread, not a worker: a sign-in straight after must not have
+        // its new item deleted by a sign-out that was still on its way.
+        self.saved.save(None);
         self.stage_code = false;
         self.code.clear();
         self.message = None;
@@ -446,5 +605,226 @@ mod tests {
         assert_eq!(escape(r#"a"b\c"#), r#"a\"b\\c"#);
         let body = format!("{{\"access_token\":\"{}\"}}", escape(r#"a"b"#));
         assert_eq!(field(&body, "access_token").as_deref(), Some(r#"a"b"#));
+    }
+
+    // ---- Where the session is kept ------------------------------------------
+
+    /// A stand-in for the OS store: one slot, and a switch for "not reachable".
+    #[derive(Default)]
+    struct MockStore {
+        slot: Mutex<Option<String>>,
+        unavailable: bool,
+    }
+
+    impl SecretStore for MockStore {
+        fn name(&self) -> &'static str {
+            "the test store"
+        }
+        fn get(&self) -> Result<Option<String>, String> {
+            if self.unavailable {
+                return Err("locked".into());
+            }
+            Ok(self.slot.lock().unwrap().clone())
+        }
+        fn set(&self, secret: &str) -> Result<(), String> {
+            if self.unavailable {
+                return Err("locked".into());
+            }
+            *self.slot.lock().unwrap() = Some(secret.into());
+            Ok(())
+        }
+        fn delete(&self) -> Result<(), String> {
+            if self.unavailable {
+                return Err("locked".into());
+            }
+            *self.slot.lock().unwrap() = None;
+            Ok(())
+        }
+    }
+
+    fn unavailable() -> MockStore {
+        MockStore { unavailable: true, ..Default::default() }
+    }
+
+    /// A fresh folder per test, so the tests can run side by side.
+    fn temp_session(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir()
+            .join(format!("screens-account-test-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join("session.json")
+    }
+
+    fn session() -> Session {
+        Session { access: "a.b.c".into(), refresh: "r-secret-1".into(), email: "someone@unisim.co.uk".into() }
+    }
+
+    #[cfg(unix)]
+    fn mode(path: &Path) -> u32 {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::metadata(path).unwrap().permissions().mode() & 0o777
+    }
+
+    #[test]
+    fn a_new_session_goes_into_the_store_and_the_file_keeps_only_the_address() {
+        let path = temp_session("store");
+        let store = MockStore::default();
+        save_session(&path, &store, Some(&session()));
+
+        assert_eq!(store.slot.lock().unwrap().as_deref(), Some("r-secret-1"));
+        let body = std::fs::read_to_string(&path).unwrap();
+        assert!(!body.contains("r-secret-1") && !body.contains("a.b.c"), "{body}");
+        assert_eq!(field(&body, "email").as_deref(), Some("someone@unisim.co.uk"));
+        #[cfg(unix)]
+        assert_eq!(mode(&path), 0o600);
+
+        let back = load_session(&path, &store).unwrap();
+        assert_eq!(back.refresh, "r-secret-1");
+        assert_eq!(back.email, "someone@unisim.co.uk");
+        // Never written down: minted again from the refresh token on start.
+        assert_eq!(back.access, "");
+        assert_eq!(live_token(&back), None);
+    }
+
+    #[test]
+    fn with_no_store_the_session_stays_in_the_owner_only_file() {
+        let path = temp_session("fallback");
+        let store = unavailable();
+        save_session(&path, &store, Some(&session()));
+
+        let body = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(body, full_body(&session()), "today's shape, unchanged");
+        #[cfg(unix)]
+        assert_eq!(mode(&path), 0o600);
+
+        let back = load_session(&path, &store).unwrap();
+        assert_eq!((back.access.as_str(), back.refresh.as_str()), ("a.b.c", "r-secret-1"));
+        // Still in the file: nothing moved, nothing lost.
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), body);
+    }
+
+    #[test]
+    fn an_existing_file_moves_into_the_store_without_signing_anyone_out() {
+        let path = temp_session("migrate");
+        // Exactly what every host signed in before the store wrote.
+        let old = r#"{"access_token":"a.b.c","refresh_token":"r-secret-1","email":"someone@unisim.co.uk"}"#;
+        std::fs::write(&path, old).unwrap();
+        let store = MockStore::default();
+
+        let first = load_session(&path, &store).unwrap();
+        assert_eq!(first.refresh, "r-secret-1");
+        assert_eq!(first.access, "a.b.c", "this run still has the token it found");
+        assert_eq!(store.slot.lock().unwrap().as_deref(), Some("r-secret-1"));
+
+        let body = std::fs::read_to_string(&path).unwrap();
+        assert!(!body.contains("r-secret-1") && !body.contains("a.b.c"), "{body}");
+        assert_eq!(body, index_body("someone@unisim.co.uk"));
+        #[cfg(unix)]
+        assert_eq!(mode(&path), 0o600);
+
+        // And the next start reads it from the store.
+        let second = load_session(&path, &store).unwrap();
+        assert_eq!((second.refresh.as_str(), second.email.as_str()), ("r-secret-1", "someone@unisim.co.uk"));
+    }
+
+    #[test]
+    fn a_file_that_cannot_move_is_left_exactly_as_it_was() {
+        let path = temp_session("migrate-fallback");
+        let old = r#"{"access_token":"a.b.c","refresh_token":"r-secret-1","email":"someone@unisim.co.uk"}"#;
+        std::fs::write(&path, old).unwrap();
+
+        let s = load_session(&path, &unavailable()).unwrap();
+        assert_eq!(s.refresh, "r-secret-1");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), old);
+    }
+
+    #[test]
+    fn a_store_that_does_not_read_back_keeps_the_file() {
+        /// Accepts the write, returns something else.
+        struct Forgetful;
+        impl SecretStore for Forgetful {
+            fn name(&self) -> &'static str {
+                "a forgetful store"
+            }
+            fn get(&self) -> Result<Option<String>, String> {
+                Ok(None)
+            }
+            fn set(&self, _: &str) -> Result<(), String> {
+                Ok(())
+            }
+            fn delete(&self) -> Result<(), String> {
+                Ok(())
+            }
+        }
+        let path = temp_session("forgetful");
+        save_session(&path, &Forgetful, Some(&session()));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), full_body(&session()));
+    }
+
+    #[test]
+    fn sign_out_deletes_the_stored_item_and_the_file() {
+        let path = temp_session("sign-out");
+        let store = MockStore::default();
+        save_session(&path, &store, Some(&session()));
+        save_session(&path, &store, None);
+        assert_eq!(*store.slot.lock().unwrap(), None);
+        assert!(!path.exists());
+        assert!(load_session(&path, &store).is_none());
+    }
+
+    #[test]
+    fn sign_out_with_no_store_still_removes_the_file() {
+        let path = temp_session("sign-out-fallback");
+        let store = unavailable();
+        save_session(&path, &store, Some(&session()));
+        save_session(&path, &store, None);
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn an_item_deleted_by_hand_is_a_sign_out() {
+        let path = temp_session("deleted");
+        let store = MockStore::default();
+        save_session(&path, &store, Some(&session()));
+        store.delete().unwrap();
+        assert!(load_session(&path, &store).is_none());
+        assert!(!path.exists(), "the file no longer claims a session");
+    }
+
+    #[test]
+    fn a_locked_store_signs_out_for_this_run_only() {
+        let path = temp_session("locked");
+        let store = MockStore::default();
+        save_session(&path, &store, Some(&session()));
+        let index = std::fs::read_to_string(&path).unwrap();
+
+        let locked = MockStore { slot: Mutex::new(store.slot.lock().unwrap().clone()), unavailable: true };
+        assert!(load_session(&path, &locked).is_none());
+        // Nothing deleted: unlocked, the next start finds it.
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), index);
+        assert_eq!(load_session(&path, &store).unwrap().refresh, "r-secret-1");
+    }
+
+    /// The real OS store, under a throwaway account name — never the real
+    /// session's item. Ignored by default: CI runners have no unlocked keychain
+    /// or session bus. Run by hand with
+    /// `cargo test -p extender-host-ui -- --ignored the_real_os_store`.
+    #[test]
+    #[ignore]
+    fn the_real_os_store_round_trip() {
+        let store = OsStore::named(crate::secret_store::SERVICE, "universal-id-selftest");
+        let path = temp_session("live");
+        let old = r#"{"access_token":"a.b.c","refresh_token":"r-selftest","email":"selftest@unisim.co.uk"}"#;
+        std::fs::write(&path, old).unwrap();
+
+        let s = load_session(&path, &store).unwrap();
+        assert_eq!(s.refresh, "r-selftest");
+        assert_eq!(store.get().unwrap().as_deref(), Some("r-selftest"), "moved into {}", store.name());
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("r-selftest"));
+        assert_eq!(load_session(&path, &store).unwrap().refresh, "r-selftest");
+
+        save_session(&path, &store, None);
+        assert_eq!(store.get().unwrap(), None, "sign-out removed the item");
+        assert!(!path.exists());
     }
 }
