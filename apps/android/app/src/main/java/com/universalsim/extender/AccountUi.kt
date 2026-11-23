@@ -92,6 +92,11 @@ private fun AccountDialog(
     var busy by remember { mutableStateOf(false) }
     var sync by remember { mutableStateOf(Account.syncEnabled(context)) }
     var syncNote by remember { mutableStateOf<String?>(null) }
+    // An account with an authenticator app, signed in with the emailed code
+    // only: its code is owed before anything syncs (platform 0343).
+    var twoStep by remember { mutableStateOf("clear") }
+    var totp by remember { mutableStateOf("") }
+    LaunchedEffect(email) { twoStep = if (email != null) Account.twoStepState(context) else "clear" }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -107,6 +112,36 @@ private fun AccountDialog(
                     },
                     style = MaterialTheme.typography.bodySmall,
                 )
+                if (email != null && twoStep == "due") {
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = totp,
+                        onValueChange = { totp = it.filter { c -> c.isDigit() }.take(6) },
+                        label = { Text("Code from your authenticator app") },
+                        singleLine = true,
+                    )
+                    TextButton(
+                        enabled = !busy && totp.length == 6,
+                        onClick = {
+                            busy = true
+                            message = null
+                            scope.launch {
+                                try {
+                                    Account.enterTwoStepCode(context, totp)
+                                    totp = ""
+                                    twoStep = Account.twoStepState(context)
+                                    syncNote = if (Account.syncEnabled(context)) "Code accepted. Your saved computers are syncing." else "Code accepted."
+                                    // The account's list, now that it is readable — no restart.
+                                    if (Account.syncSaved(context)) onSynced()
+                                } catch (e: Exception) {
+                                    message = e.message ?: "That code was not accepted."
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        },
+                    ) { Text("Verify") }
+                }
                 if (email != null) {
                     Spacer(Modifier.height(12.dp))
                     // Off by default: until this is ticked no saved machine
@@ -115,7 +150,7 @@ private fun AccountDialog(
                         verticalAlignment = Alignment.Top,
                         modifier = Modifier.toggleable(
                             value = sync,
-                            enabled = !busy,
+                            enabled = !busy && twoStep != "due",
                             role = Role.Checkbox,
                             onValueChange = { on ->
                                 sync = on
@@ -136,7 +171,7 @@ private fun AccountDialog(
                             },
                         ),
                     ) {
-                        Checkbox(checked = sync, onCheckedChange = null, enabled = !busy)
+                        Checkbox(checked = sync, onCheckedChange = null, enabled = !busy && twoStep != "due")
                         Spacer(Modifier.width(8.dp))
                         Column {
                             Text("Sync saved computers to my account", style = MaterialTheme.typography.bodyMedium)
@@ -196,7 +231,13 @@ private fun AccountDialog(
                                 } else {
                                     Account.verifyCode(context, address, code)
                                     onSignedIn()
-                                    onDismiss()
+                                    // An authenticator app on the account: stay open for its code.
+                                    if (Account.twoStepState(context) == "due") {
+                                        twoStep = "due"
+                                        syncNote = "This account uses an authenticator app. Enter its code to finish signing in."
+                                    } else {
+                                        onDismiss()
+                                    }
                                 }
                             } catch (e: Exception) {
                                 message = e.message ?: "Sign-in failed."

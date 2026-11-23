@@ -1,6 +1,7 @@
 package com.universalsim.extender
 
 import android.content.Context
+import android.util.Base64
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,6 +40,16 @@ import java.net.URLEncoder
  * and the list stays on this phone. Unticking it stops syncing and deletes the
  * rows already uploaded for this account.
  *
+ * ⚠️ **An account with an authenticator app enters its code here too**
+ * (2026-11-23). The emailed code alone is an aal1 sign-in, and since platform
+ * 0343 `screens_saved_hosts` is refused to an aal1 session whose account has a
+ * verified authenticator. A refused read comes back EMPTY, not as an error, so
+ * sync took "nothing in the account" as true and turning sync off reported the
+ * rows deleted when nothing had been. `twoStepState` says whether the code is
+ * owed, every saved-hosts call waits until it is "clear", and
+ * `enterTwoStepCode` makes the session aal2 (GoTrue's factor challenge +
+ * verify). `account.js` does the same.
+ *
  * ⚠️ Signing in is optional and changes nothing about connecting. Screens is
  * used on networks with no route out as a matter of course, so every call here
  * is best-effort and silent.
@@ -54,6 +65,8 @@ object Account {
     private const val KEY_EXPIRES = "auth:expires"
     private const val KEY_EMAIL = "auth:email"
     private const val KEY_USER = "auth:user"
+    /** The account's verified authenticator-app factor id; "" none; absent = not known yet. */
+    private const val KEY_TOTP = "auth:totp-factor"
     /** true once the person has ticked "Sync saved computers to my account". */
     private const val KEY_SYNC = "screens:sync-saved"
     /** The account id whose uploaded rows still need deleting, because sync
@@ -78,7 +91,7 @@ object Account {
             // The sync choice belongs to whoever made it: the next account to
             // sign in here starts with it off.
             e.remove(KEY_ACCESS).remove(KEY_REFRESH).remove(KEY_EXPIRES).remove(KEY_EMAIL).remove(KEY_USER)
-                .remove(KEY_SYNC)
+                .remove(KEY_TOTP).remove(KEY_SYNC)
         } else {
             val user = session.optJSONObject("user")
             e.putString(KEY_ACCESS, session.optString("access_token"))
@@ -87,13 +100,31 @@ object Account {
                 .putLong(KEY_EXPIRES, System.currentTimeMillis() + (session.optLong("expires_in", 3600) - 60) * 1000)
             if (user != null) {
                 e.putString(KEY_EMAIL, user.optString("email")).putString(KEY_USER, user.optString("id"))
+                    .putString(KEY_TOTP, totpOf(user))
             }
         }
         e.apply()
     }
 
+    /** The account's verified authenticator-app factor id, or "" when it has none. */
+    private fun totpOf(user: JSONObject): String {
+        val factors = user.optJSONArray("factors") ?: return ""
+        for (i in 0 until factors.length()) {
+            val f = factors.optJSONObject(i) ?: continue
+            if (f.optString("status") == "verified" && f.optString("factor_type") == "totp") return f.optString("id")
+        }
+        return ""
+    }
+
+    /** The `aal` claim of a token GoTrue gave us — decoding only, nothing is trusted. */
+    private fun aalOf(token: String?): String = runCatching {
+        val part = token!!.split('.')[1]
+        val json = String(Base64.decode(part, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP))
+        JSONObject(json).optString("aal")
+    }.getOrDefault("")
+
     /** POST to GoTrue. Returns the body, or throws with GoTrue's own message. */
-    private fun auth(path: String, body: String): JSONObject {
+    private fun auth(path: String, body: String, token: String? = null): JSONObject {
         val conn = (URL("$SUPABASE_URL/auth/v1/$path").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 15_000
@@ -101,6 +132,7 @@ object Account {
             doOutput = true
             setRequestProperty("apikey", SUPABASE_ANON)
             setRequestProperty("Content-Type", "application/json")
+            token?.let { setRequestProperty("Authorization", "Bearer $it") }
         }
         conn.outputStream.use { it.write(body.toByteArray()) }
         val ok = conn.responseCode in 200..299
@@ -159,6 +191,60 @@ object Account {
             null
         }
     }
+
+    /**
+     * Does the signed-in session still owe its two-step code? "clear" (nothing
+     * owed, or signed out), "due" (an authenticator app, and this session is
+     * aal1) or "unknown" (couldn't ask; every sync treats it as "not yet").
+     */
+    suspend fun twoStepState(context: Context): String = withContext(Dispatchers.IO) {
+        val token = accessToken(context) ?: return@withContext "clear"
+        val p = prefs(context)
+        if (!p.contains(KEY_TOTP)) {
+            // A session from before this check: ask once whether the account
+            // has an authenticator, and keep the answer with the session.
+            val user = runCatching {
+                val conn = (URL("$SUPABASE_URL/auth/v1/user").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15_000
+                    readTimeout = 15_000
+                    setRequestProperty("apikey", SUPABASE_ANON)
+                    setRequestProperty("Authorization", "Bearer $token")
+                }
+                val ok = conn.responseCode in 200..299
+                val text = if (ok) conn.inputStream.bufferedReader().use { it.readText() } else null
+                conn.disconnect()
+                text?.let { JSONObject(it) }
+            }.getOrNull() ?: return@withContext "unknown"
+            p.edit().putString(KEY_TOTP, totpOf(user)).apply()
+        }
+        val factor = p.getString(KEY_TOTP, "") ?: ""
+        if (factor.isNotBlank() && aalOf(p.getString(KEY_ACCESS, null)) != "aal2") "due" else "clear"
+    }
+
+    /** Enter the code from the authenticator app: the session becomes aal2. */
+    suspend fun enterTwoStepCode(context: Context, code: String) = withContext(Dispatchers.IO) {
+        val token = accessToken(context) ?: throw IllegalStateException("Sign in first.")
+        val factor = prefs(context).getString(KEY_TOTP, "") ?: ""
+        if (factor.isBlank()) throw IllegalStateException("This account has no authenticator app.")
+        try {
+            val challenge = auth("factors/$factor/challenge", "{}", token)
+            val session = auth(
+                "factors/$factor/verify",
+                JSONObject().put("challenge_id", challenge.optString("id")).put("code", code.trim()).toString(),
+                token,
+            )
+            if (session.optString("access_token").isBlank()) throw IllegalStateException("That code was not accepted.")
+            store(context, session)
+        } catch (e: IllegalStateException) {
+            if (Regex("invalid|mfa_verification|expired", RegexOption.IGNORE_CASE).containsMatchIn(e.message ?: "")) {
+                throw IllegalStateException("That code was not accepted. Use the current code from your authenticator app.")
+            }
+            throw e
+        }
+    }
+
+    /** Only an account that owes nothing may touch its saved computers. */
+    private suspend fun mayTouchSaved(context: Context): Boolean = twoStepState(context) == "clear"
 
     suspend fun signOut(context: Context) = withContext(Dispatchers.IO) {
         val token = prefs(context).getString(KEY_ACCESS, null)
@@ -224,6 +310,9 @@ object Account {
     suspend fun syncSaved(context: Context): Boolean = withContext(Dispatchers.IO) {
         retryPurge(context)
         if (!syncEnabled(context)) return@withContext false
+        // Owing the two-step code, the read would come back empty and every
+        // machine on this phone would look new to the account.
+        if (!mayTouchSaved(context)) return@withContext false
         val token = accessToken(context) ?: return@withContext false
         val userId = userId(context) ?: return@withContext false
         val body = rest(token, "screens_saved_hosts?select=addr,hostname,os,custom_name,last_connected")
@@ -287,7 +376,7 @@ object Account {
     /** Save (or refresh) one machine against the account. No-op signed out or
      *  with sync off. */
     suspend fun remember(context: Context, addr: String) = withContext(Dispatchers.IO) {
-        if (!syncEnabled(context)) return@withContext
+        if (!syncEnabled(context) || !mayTouchSaved(context)) return@withContext
         val token = accessToken(context) ?: return@withContext
         val userId = userId(context) ?: return@withContext
         val c = ConnectionStore.load(context).find { it.addr == addr } ?: return@withContext
@@ -301,7 +390,7 @@ object Account {
 
     /** Drop one machine from the account. No-op signed out or with sync off. */
     suspend fun forget(context: Context, addr: String) = withContext(Dispatchers.IO) {
-        if (!syncEnabled(context)) return@withContext
+        if (!syncEnabled(context) || !mayTouchSaved(context)) return@withContext
         val token = accessToken(context) ?: return@withContext
         rest(token, "screens_saved_hosts?addr=eq.${URLEncoder.encode(addr, "UTF-8")}", method = "DELETE")
         Unit
@@ -317,6 +406,8 @@ object Account {
     private suspend fun retryPurge(context: Context) {
         val pending = prefs(context).getString(KEY_PURGE, null) ?: return
         if (userId(context) != pending) return
+        // Owing the code, the delete would "succeed" on no rows: keep it pending.
+        if (!mayTouchSaved(context)) return
         val token = accessToken(context) ?: return
         if (deleteAllSaved(token, pending)) prefs(context).edit().remove(KEY_PURGE).apply()
     }
@@ -335,7 +426,9 @@ object Account {
         prefs(context).edit().remove(KEY_SYNC).apply()
         val userId = userId(context) ?: return@withContext false
         val token = accessToken(context)
-        val deleted = token != null && deleteAllSaved(token, userId)
+        // Owing the two-step code, the delete would "succeed" on no rows. Not
+        // deleted yet: it stays pending and finishes once the code is in.
+        val deleted = token != null && mayTouchSaved(context) && deleteAllSaved(token, userId)
         if (deleted) prefs(context).edit().remove(KEY_PURGE).apply()
         else prefs(context).edit().putString(KEY_PURGE, userId).apply()
         deleted

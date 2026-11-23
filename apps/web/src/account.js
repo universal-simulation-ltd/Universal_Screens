@@ -27,6 +27,18 @@
 // request at all and the list stays on this device. Unticking it stops syncing
 // and deletes the rows already uploaded for this account.
 //
+// ⚠️ **An account with an authenticator app enters its code here too**
+// (2026-11-23). The emailed code alone is a password-strength (aal1) sign-in,
+// and since platform 0343 `screens_saved_hosts` is refused to an aal1 session
+// whose account has a verified authenticator. A refused read comes back EMPTY,
+// not as an error — so sync took "nothing in the account" as true and tried
+// to upload everything, and turning sync off reported the rows deleted when
+// nothing had been. So `twoStepState()` says whether the code is owed, every
+// saved-hosts call waits until it is 'clear', and `enterTwoStepCode()` makes
+// the session aal2 (GoTrue's factor challenge + verify), after which the list
+// syncs at once, without a reload. Accounts without an authenticator see no
+// difference.
+//
 // The session is kept in localStorage under this app's own key, deliberately
 // NOT the suite's shared one: this page is served over plain http:// from a
 // host on a LAN, which is a different origin from every other suite app and
@@ -89,16 +101,37 @@ export function onAccountChange(fn) {
   return () => listeners.delete(fn)
 }
 
-async function auth(path, body, query = '') {
+async function auth(path, body, query = '', token = null) {
   const res = await fetch(`${SUPABASE_URL}/auth/v1/${path}${query}`, {
     method: 'POST',
-    headers: { apikey: SUPABASE_ANON, 'Content-Type': 'application/json' },
+    headers: {
+      apikey: SUPABASE_ANON,
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     body: JSON.stringify(body),
   })
   const text = await res.text()
   const data = text ? JSON.parse(text) : {}
   if (!res.ok) throw new Error(data.error_description || data.msg || data.message || `HTTP ${res.status}`)
   return data
+}
+
+/** The claims of a token GoTrue gave us — decoding only, nothing is trusted. */
+function claims(token) {
+  try {
+    const part = String(token).split('.')[1] ?? ''
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/')
+    return JSON.parse(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)))
+  } catch {
+    return {}
+  }
+}
+
+/** The account's verified authenticator-app factor id, or '' when it has none. */
+function totpOf(user) {
+  const f = (user?.factors ?? []).find((x) => x.status === 'verified' && x.factor_type === 'totp')
+  return f ? f.id : ''
 }
 
 function shape(data) {
@@ -110,6 +143,9 @@ function shape(data) {
     expires_at: Date.now() + Math.max(0, (data.expires_in ?? 3600) - 60) * 1000,
     email: data.user?.email ?? memory?.email ?? '',
     user_id: data.user?.id ?? memory?.user_id ?? '',
+    // Undefined = not known yet (a session stored before the two-step check);
+    // twoStepState() asks once.
+    factor_id: data.user ? totpOf(data.user) : memory?.factor_id,
   }
 }
 
@@ -151,6 +187,60 @@ export async function session() {
     store(null)
     return null
   }
+}
+
+/**
+ * Does the signed-in session still owe its two-step code?
+ *   'clear'   nothing owed (no authenticator, the code entered, or signed out)
+ *   'due'     the account has an authenticator app and this session is aal1
+ *   'unknown' couldn't ask (offline) — treated as "not yet" by every sync
+ */
+export async function twoStepState() {
+  const s = await session()
+  if (!s) return 'clear'
+  if (s.factor_id === undefined) {
+    // A session from before this check: ask once whether the account has an
+    // authenticator. The answer is kept with the session.
+    try {
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+        headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${s.access_token}` },
+      })
+      if (!res.ok) return 'unknown'
+      const text = await res.text()
+      const factor = totpOf(text ? JSON.parse(text) : {})
+      if (memory && memory.refresh_token === s.refresh_token) store({ ...memory, factor_id: factor })
+      else return 'unknown'
+    } catch {
+      return 'unknown'
+    }
+  }
+  const cur = memory
+  if (!cur) return 'clear'
+  return cur.factor_id && claims(cur.access_token).aal !== 'aal2' ? 'due' : 'clear'
+}
+
+/** Enter the code from the authenticator app: the session becomes aal2. */
+export async function enterTwoStepCode(code) {
+  const s = await session()
+  if (!s) throw new Error('Sign in first.')
+  if (!s.factor_id) throw new Error('This account has no authenticator app.')
+  try {
+    const challenge = await auth(`factors/${s.factor_id}/challenge`, {}, '', s.access_token)
+    const next = shape(await auth(`factors/${s.factor_id}/verify`, { challenge_id: challenge.id, code: String(code).trim() }, '', s.access_token))
+    if (!next) throw new Error('no session')
+    store(next)
+    return next
+  } catch (err) {
+    if (/invalid|mfa_verification|expired/i.test(String(err.message))) {
+      throw new Error('That code was not accepted. Use the current code from your authenticator app.')
+    }
+    throw err
+  }
+}
+
+/** Only an account that owes nothing may touch its saved computers. */
+async function mayTouchSaved() {
+  return (await twoStepState()) === 'clear'
 }
 
 /** Who is signed in, without touching the network. */
@@ -216,6 +306,9 @@ async function rest(path, { method = 'GET', body, prefer } = {}) {
 export async function syncSaved(local) {
   await retryPurge()
   if (!syncMemory) return null
+  // Owing the two-step code, the read would come back empty and every local
+  // machine would look new to the account.
+  if (!(await mayTouchSaved())) return null
   const remote = await rest('screens_saved_hosts?select=addr,hostname,os,custom_name,last_connected')
   if (remote === null) return null
 
@@ -261,7 +354,7 @@ export async function syncSaved(local) {
 export async function remember(host) {
   if (!syncMemory) return
   const s = await session()
-  if (!s) return
+  if (!s || !(await mayTouchSaved())) return
   await rest('screens_saved_hosts?on_conflict=user_id,addr', {
     method: 'POST',
     prefer: 'resolution=merge-duplicates',
@@ -278,7 +371,7 @@ export async function remember(host) {
 
 /** Drop one machine from the account. No-op signed out or with sync off. */
 export async function forget(addr) {
-  if (!memory || !syncMemory) return
+  if (!memory || !syncMemory || !(await mayTouchSaved())) return
   await rest(`screens_saved_hosts?addr=eq.${encodeURIComponent(addr)}`, { method: 'DELETE' })
 }
 
@@ -288,6 +381,9 @@ export async function forget(addr) {
 async function deleteAllSaved() {
   const s = await session()
   if (!s?.user_id) return false
+  // Owing the code, the delete would "succeed" on no rows. Not deleted yet:
+  // the purge is kept pending and finishes once the code is entered.
+  if (!(await mayTouchSaved())) return false
   const res = await rest(`screens_saved_hosts?user_id=eq.${encodeURIComponent(s.user_id)}`, { method: 'DELETE' })
   return res !== null
 }

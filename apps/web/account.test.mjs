@@ -21,12 +21,14 @@ const SESSION = {
   expires_at: Date.now() + 3_600_000,
   email: 'someone@unisim.co.uk',
   user_id: 'user-1',
+  // Known to have no authenticator app (two-step, 2026-11-23).
+  factor_id: '',
 }
 
 /** A localStorage that lives in a Map, plus a recording fetch. */
-function harness({ signedIn = true, remote = [], sync = true } = {}) {
+function harness({ signedIn = true, remote = [], sync = true, session = SESSION } = {}) {
   const store = new Map()
-  if (signedIn) store.set('universal-screens.session', JSON.stringify(SESSION))
+  if (signedIn) store.set('universal-screens.session', JSON.stringify(session))
   if (sync) store.set('universal-screens.sync-saved', '1')
   globalThis.localStorage = {
     getItem: (k) => (store.has(k) ? store.get(k) : null),
@@ -180,6 +182,52 @@ console.log('\nturning sync off while offline')
     assert.equal(merged, null)
     assert.deepEqual(calls.map((c) => c.method), ['DELETE'])
     assert.equal(store.has('universal-screens.sync-purge-pending'), false)
+  })
+}
+
+console.log('\nan authenticator app, and the code not entered yet (platform 0343)')
+{
+  // A token shaped like GoTrue's, so the aal claim can be read.
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
+  const token = (aal) => `${b64({ alg: 'HS256' })}.${b64({ sub: 'user-1', aal })}.sig`
+  const owed = { ...SESSION, access_token: token('aal1'), factor_id: undefined }
+  const { account, calls, store } = await load({ session: owed, remote: [{ addr: 'there:9002', hostname: '', os: '', custom_name: '', last_connected: iso(9) }] })
+  const user = { id: 'user-1', email: SESSION.email, factors: [{ id: 'f1', status: 'verified', factor_type: 'totp' }] }
+  const base = globalThis.fetch
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url)
+    if (u.endsWith('/auth/v1/user')) { calls.push({ url: u, method: 'GET' }); return { ok: true, text: async () => JSON.stringify(user) } }
+    if (u.includes('/factors/f1/challenge')) { calls.push({ url: u, method: 'POST' }); return { ok: true, text: async () => JSON.stringify({ id: 'c1' }) } }
+    if (u.includes('/factors/f1/verify')) {
+      calls.push({ url: u, method: 'POST', body: JSON.parse(init.body) })
+      return { ok: true, text: async () => JSON.stringify({ access_token: token('aal2'), refresh_token: 'r2', expires_in: 3600, user }) }
+    }
+    return base(url, init)
+  }
+  const before = await account.twoStepState()
+  check('twoStepState() says the code is due', () => assert.equal(before, 'due'))
+  const merged = await account.syncSaved([{ addr: 'a:9002', lastConnected: 1 }])
+  await account.remember({ addr: 'a:9002', lastConnected: 2 })
+  await account.forget('a:9002')
+  const touched = calls.filter((c) => c.url.includes('screens_saved_hosts'))
+  check('sync answers null, so the caller keeps its local list', () => assert.equal(merged, null))
+  check('…and screens_saved_hosts is not read or written at aal1', () => assert.equal(touched.length, 0))
+
+  const { deleted } = await account.setSyncEnabled(false)
+  check('turning sync off does not claim the account copy was deleted', () => assert.equal(deleted, false))
+  check('…and keeps the delete pending for after the code', () => assert.equal(store.get('universal-screens.sync-purge-pending'), 'user-1'))
+  await account.setSyncEnabled(true)
+  store.delete('universal-screens.sync-purge-pending')
+
+  await account.enterTwoStepCode(' 123456 ')
+  const verify = calls.find((c) => c.url.includes('/verify'))
+  check('the code goes to GoTrue with its challenge', () => assert.deepEqual(verify.body, { challenge_id: 'c1', code: '123456' }))
+  const now = await account.twoStepState()
+  check('…and the session is now aal2: nothing owed', () => assert.equal(now, 'clear'))
+  const after = await account.syncSaved([{ addr: 'a:9002', lastConnected: 1 }])
+  check('the account list is read right after the code, no reload', () => {
+    assert.ok(after, 'sync answered null')
+    assert.deepEqual(after.map((m) => m.addr).sort(), ['a:9002', 'there:9002'])
   })
 }
 

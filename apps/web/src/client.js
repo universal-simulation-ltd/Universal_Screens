@@ -630,6 +630,17 @@ function wireAccount() {
       ? `Signed in as ${who.email}.`
       : "Sign in with your Universal ID, the same account as every other UNI·SIM app. Connecting never needs an account.";
     syncBox.checked = !!who && account.syncEnabled();
+    void paintTwoStep();
+  }
+
+  // Signed in to an account with an authenticator app but without its code:
+  // ask for it, and keep sync switched off until it is in.
+  const twoStepBox = $("account-twostep");
+  async function paintTwoStep() {
+    const due = !!account.account() && (await account.twoStepState()) === "due";
+    twoStepBox.hidden = !due;
+    syncBox.disabled = due;
+    return due;
   }
 
   function toEmailStage() {
@@ -666,6 +677,11 @@ function wireAccount() {
       } else {
         await account.verifyCode(email, $("account-code").value);
         say(null);
+        if (await paintTwoStep()) {
+          say("This account uses an authenticator app. Enter its code to finish signing in.");
+          $("account-totp").focus();
+          return;
+        }
         close();
         await syncSaved();
       }
@@ -673,6 +689,23 @@ function wireAccount() {
       say(String(err.message ?? err), true);
     } finally {
       submit.disabled = false;
+    }
+  });
+
+  $("account-totp-submit").addEventListener("click", async () => {
+    const btn = $("account-totp-submit");
+    btn.disabled = true;
+    try {
+      await account.enterTwoStepCode($("account-totp").value);
+      $("account-totp").value = "";
+      await paintTwoStep();
+      say(account.syncEnabled() ? "Code accepted. Your saved computers are syncing." : "Code accepted.");
+      // The list the account holds, now that it is readable — no reload.
+      await syncSaved();
+    } catch (err) {
+      say(String(err.message ?? err), true);
+    } finally {
+      btn.disabled = false;
     }
   });
 

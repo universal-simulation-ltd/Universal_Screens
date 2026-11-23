@@ -1159,6 +1159,15 @@
       </div>
 
       <div id="account-signed-in" hidden>
+        <!-- An account with an authenticator app: its code, before anything
+             syncs (platform 0343 refuses the saved list until then). -->
+        <div id="account-twostep" style="margin:0 0 1.1rem" hidden>
+          <div class="field">
+            <label for="account-totp">Code from your authenticator app</label>
+            <input id="account-totp" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" />
+          </div>
+          <button type="button" class="primary" id="account-totp-submit">Verify</button>
+        </div>
         <!-- Off by default: until this is ticked, no saved computer is uploaded. -->
         <label class="opt-row" style="margin:0 0 .8rem"><input type="checkbox" id="account-sync" /><span>Sync saved computers to my account<small>Sends each saved computer's network address, name, operating system and your nickname for it, so your other devices know them. Never your PIN. Turning this off deletes them from your account.</small></span></label>
         <button type="button" class="quiet" id="account-signout">Sign out</button>
