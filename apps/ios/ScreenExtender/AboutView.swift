@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// "About this app" — the answer every app in the Universal Suite gives, given
 /// here.
@@ -36,7 +37,7 @@ struct AboutView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
                     section("What it does")
-                    Text("Use this phone as a second screen, remote control or presentation clicker for your computer.")
+                    Text("Use this \(UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "phone") as a second screen, remote control or presentation clicker for your computer.")
 
                     section("Your screen")
                     Text("""

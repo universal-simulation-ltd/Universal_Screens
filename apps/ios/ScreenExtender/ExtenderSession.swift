@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 /// Swift wrapper over the C FFI in `extender_ffi.h` (the `extender-mobile-ffi`
 /// crate). Owns the opaque session pointer. Connect off the main thread — it does
@@ -388,22 +389,23 @@ enum Pairing {
 
 /// "Forget this computer" on a saved row, and its confirmation, in the
 /// knowledge base's eight languages. Mirrors `Messages.forget` on Android
-/// word for word.
+/// word for word on an iPhone; on an iPad the body names the iPad instead of
+/// "this phone".
 enum ForgetMessages {
     struct Words {
         let menu: String, title: String, body: String, confirm: String, cancel: String
     }
 
-    static func words(_ lang: String) -> Words {
+    static func words(_ lang: String, pad: Bool = UIDevice.current.userInterfaceIdiom == .pad) -> Words {
         switch lang {
-        case "fr": Words(menu: "Oublier cet ordinateur", title: "Oublier cet ordinateur ?", body: "Ce téléphone demandera son code PIN à la prochaine connexion.", confirm: "Oublier", cancel: "Annuler")
-        case "es": Words(menu: "Olvidar este ordenador", title: "¿Olvidar este ordenador?", body: "Este teléfono le pedirá su PIN la próxima vez que se conecte.", confirm: "Olvidar", cancel: "Cancelar")
-        case "it": Words(menu: "Dimentica questo computer", title: "Dimenticare questo computer?", body: "Questo telefono chiederà il suo PIN alla prossima connessione.", confirm: "Dimentica", cancel: "Annulla")
-        case "de": Words(menu: "Diesen Computer vergessen", title: "Diesen Computer vergessen?", body: "Dieses Handy fragt beim nächsten Verbinden nach seiner PIN.", confirm: "Vergessen", cancel: "Abbrechen")
-        case "pt-BR": Words(menu: "Esquecer este computador", title: "Esquecer este computador?", body: "Este celular vai pedir o PIN dele na próxima vez que você se conectar.", confirm: "Esquecer", cancel: "Cancelar")
-        case "pt-PT": Words(menu: "Esquecer este computador", title: "Esquecer este computador?", body: "Este telemóvel vai pedir o respetivo PIN da próxima vez que ligar.", confirm: "Esquecer", cancel: "Cancelar")
-        case "tr": Words(menu: "Bu bilgisayarı unut", title: "Bu bilgisayar unutulsun mu?", body: "Bu telefon bir sonraki bağlantıda bilgisayarın PIN'ini soracak.", confirm: "Unut", cancel: "İptal")
-        default: Words(menu: "Forget this computer", title: "Forget this computer?", body: "This phone will ask for its PIN next time you connect.", confirm: "Forget", cancel: "Cancel")
+        case "fr": Words(menu: "Oublier cet ordinateur", title: "Oublier cet ordinateur ?", body: pad ? "Cet iPad demandera son code PIN à la prochaine connexion." : "Ce téléphone demandera son code PIN à la prochaine connexion.", confirm: "Oublier", cancel: "Annuler")
+        case "es": Words(menu: "Olvidar este ordenador", title: "¿Olvidar este ordenador?", body: pad ? "Este iPad le pedirá su PIN la próxima vez que se conecte." : "Este teléfono le pedirá su PIN la próxima vez que se conecte.", confirm: "Olvidar", cancel: "Cancelar")
+        case "it": Words(menu: "Dimentica questo computer", title: "Dimenticare questo computer?", body: pad ? "Questo iPad chiederà il suo PIN alla prossima connessione." : "Questo telefono chiederà il suo PIN alla prossima connessione.", confirm: "Dimentica", cancel: "Annulla")
+        case "de": Words(menu: "Diesen Computer vergessen", title: "Diesen Computer vergessen?", body: pad ? "Dieses iPad fragt beim nächsten Verbinden nach seiner PIN." : "Dieses Handy fragt beim nächsten Verbinden nach seiner PIN.", confirm: "Vergessen", cancel: "Abbrechen")
+        case "pt-BR": Words(menu: "Esquecer este computador", title: "Esquecer este computador?", body: pad ? "Este iPad vai pedir o PIN dele na próxima vez que você se conectar." : "Este celular vai pedir o PIN dele na próxima vez que você se conectar.", confirm: "Esquecer", cancel: "Cancelar")
+        case "pt-PT": Words(menu: "Esquecer este computador", title: "Esquecer este computador?", body: pad ? "Este iPad vai pedir o respetivo PIN da próxima vez que ligar." : "Este telemóvel vai pedir o respetivo PIN da próxima vez que ligar.", confirm: "Esquecer", cancel: "Cancelar")
+        case "tr": Words(menu: "Bu bilgisayarı unut", title: "Bu bilgisayar unutulsun mu?", body: pad ? "Bu iPad bir sonraki bağlantıda bilgisayarın PIN'ini soracak." : "Bu telefon bir sonraki bağlantıda bilgisayarın PIN'ini soracak.", confirm: "Unut", cancel: "İptal")
+        default: Words(menu: "Forget this computer", title: "Forget this computer?", body: pad ? "This iPad will ask for its PIN next time you connect." : "This phone will ask for its PIN next time you connect.", confirm: "Forget", cancel: "Cancel")
         }
     }
 }

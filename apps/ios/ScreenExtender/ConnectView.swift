@@ -446,7 +446,7 @@ struct ConnectView: View {
                             .autocorrectionDisabled()
                             .textFieldStyle(.roundedBorder)
                             .onChange(of: deviceName) { _, v in ConnectionStore.saveDeviceName(v) }
-                        Text("This device's name — labels the screen this phone adds on the host.")
+                        Text("This device's name — labels the screen this \(UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "phone") adds on the host.")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
