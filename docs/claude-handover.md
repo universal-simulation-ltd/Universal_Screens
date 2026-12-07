@@ -4,6 +4,21 @@ Newest entry first. Each dated `## Update` overrides anything older that conflic
 A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top.
 
+## Update — 2026-12-07 (local Windows build of main installed on SPECTRE)
+
+- **Installed on SPECTRE:** a local build of `d630458` from
+  `scripts/build-installer.ps1`, still labelled **0.4.9** (a 0.x test build,
+  so no version bump; 0.5 would cross a minor and needs James's OK). It carries the two Windows-host
+  changes made after the release: TCP keepalive (`58181eb`) and the Universal ID refresh
+  token in Windows Credential Manager (`c9bebea`). The installed host exe is byte-identical
+  to `target/x86_64-pc-windows-msvc/release`; the window opens and responds.
+- ⚠️ `dist/UniversalScreens-Setup-0.4.9.exe` is this local build now, **not** the
+  released installer (SHA256 `8D1A2C0E…CF08B`). Take the released one from
+  the GitHub release or R2.
+- **Not yet checked:** the keepalive drop and the credential-store sign-in
+  end to end, and whether an existing sign-in survives the move to the
+  credential store (it may ask you to sign in again). No release; no tag.
+
 ## Update — 2026-11-20 (0.4.9 released)
 
 The 2026-11-19 entry below has the feature detail; this one is the release.
