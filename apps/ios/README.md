@@ -137,6 +137,28 @@ knowledge base at start, and `-kb_language fr` / `-appearance dark` pick the
 reader's language and the theme — **Debug builds only** (`#if DEBUG`), so the
 reader can be screenshotted without tapping through Advanced.
 
+## The UNI·SIM Hub theme colour (2026-12-11)
+
+When a theme colour is picked in UNI·SIM Hub, the app's accent and its
+home-screen icon follow it; "each app's own colour" puts the orange back.
+
+- `SuiteTheme.swift` reads the choice from the suite's shared Keychain group
+  (service `co.uk.unisim.suite.auth`, account `universal:theme-colour`, the
+  same item `@unisim/sdk`'s `UnisimSuiteAuth` plugin writes) at launch and each
+  time the app comes to the front. `Color.brandOrange` asks it, so every view
+  that drew in orange takes the colour; the app root sets `.tint` for system
+  controls.
+- ⚠️ It needs `ScreenExtender.entitlements`
+  (`$(AppIdentifierPrefix)co.uk.unisim.suite`, named in `project.yml`).
+  Without it the read finds nothing and says nothing: the app just stays orange.
+- The icons are `AppIcon-red … AppIcon-pink` in the asset catalogue, drawn by
+  `scripts/app-icon.mjs` (`IOS_THEMES=1` writes only them) and named in
+  `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`. iOS shows its own alert on
+  each icon change.
+- Android does not follow: reading the suite's store there needs the suite's
+  signing key and its `SUITE_AUTH` permission, and the other suite apps have no
+  alternate icons on Android either.
+
 ## Knowledge base
 
 **Advanced ▸ Knowledge base**, just above About, as on Android and in the

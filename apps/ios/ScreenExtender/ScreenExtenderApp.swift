@@ -8,11 +8,18 @@ struct ScreenExtenderApp: App {
     /// Light unless the user picks otherwise under Advanced ▸ Appearance — see
     /// `Appearance` in Theme.swift for why the default is not "follow the system".
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .light
+    /// The UNI·SIM Hub theme colour is re-read whenever the app comes to the
+    /// front, which is when a change made in the Hub can have happened.
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .tint(Color.brandOrange)
                 .preferredColorScheme(appearance.colorScheme)
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    if phase == .active { SuiteTheme.shared.refresh() }
+                }
                 // ⚠️ Belt and braces for "Match my device". Going from an explicit
                 // scheme back to `.preferredColorScheme(nil)` has not always
                 // released the window in SwiftUI — it could stay on the last

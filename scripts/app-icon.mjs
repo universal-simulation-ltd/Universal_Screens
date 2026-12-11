@@ -121,7 +121,9 @@ const rect = (o, fill) =>
  *   wide — the 108dp adaptive canvas (viewBox widened, see the header);
  *   back / front — which layers to draw (both by default).
  */
-function svg({ wide = false, back = true, front = true } = {}) {
+function svg({ wide = false, back = true, front = true, theme = null } = {}) {
+  const [g1, g2] = theme ? [theme[700], theme[900]] : [TEAL, TEAL_DEEP]
+  const [d1, d2, rim] = theme ? [theme[300], theme[500], theme[600]] : [ORANGE, ORANGE_DEEP, ORANGE_DEEP]
   const box = wide ? '-318 -318 1660 1660' : '0 0 1024 1024'
   const ground = `<rect x="-340" y="-340" width="1704" height="1704" fill="url(#bg)"/>`
   const art = `
@@ -141,13 +143,13 @@ function svg({ wide = false, back = true, front = true } = {}) {
     <g clip-path="url(#faces)">
       <circle cx="${DISC.cx}" cy="${DISC.cy}" r="${DISC.r}" fill="url(#orange)"/>
       <circle cx="${DISC.cx}" cy="${DISC.cy}" r="${DISC.r}" fill="none"
-              stroke="${ORANGE_DEEP}" stroke-width="18" opacity="0.35"/>
+              stroke="${rim}" stroke-width="18" opacity="0.35"/>
     </g>`
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" width="100%" height="100%">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${TEAL}"/><stop offset="1" stop-color="${TEAL_DEEP}"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${g1}"/><stop offset="1" stop-color="${g2}"/></linearGradient>
     <linearGradient id="cream" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#fbf9f4"/><stop offset="1" stop-color="${CREAM}"/></linearGradient>
-    <linearGradient id="orange" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="${ORANGE}"/><stop offset="1" stop-color="${ORANGE_DEEP}"/></linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="${d1}"/><stop offset="1" stop-color="${d2}"/></linearGradient>
     <clipPath id="faces">
       <rect x="${MON_FACE.x}" y="${MON_FACE.y}" width="${MON_FACE.w}" height="${MON_FACE.h}" rx="${MON_FACE.r}"/>
       <rect x="${PH_FACE.x}" y="${PH_FACE.y}" width="${PH_FACE.w}" height="${PH_FACE.h}" rx="${PH_FACE.r}"/>
@@ -157,6 +159,24 @@ function svg({ wide = false, back = true, front = true } = {}) {
   ${front ? art : ''}
 </svg>`
 }
+
+// ── The UNI·SIM Hub theme colours (2026-12-11) ──────────────────────────────
+// iOS switches the home-screen icon to AppIcon-<id> when a theme colour is
+// picked in the Hub (apps/ios/ScreenExtender/SuiteTheme.swift). Each is the
+// same picture drawn in one colour: the ground the colour's 700→900, the disc
+// its 300→500, so the disc still reads against the ground. The scales are the
+// SDK's THEME_COLOURS (Tailwind v3), copied: this repo has no @unisim/sdk.
+const THEMES = {
+  red: '#fef2f2 #fee2e2 #fecaca #fca5a5 #f87171 #ef4444 #dc2626 #b91c1c #991b1b #7f1d1d',
+  orange: '#fff7ed #ffedd5 #fed7aa #fdba74 #fb923c #f97316 #ea580c #c2410c #9a3412 #7c2d12',
+  gold: '#fffbeb #fef3c7 #fde68a #fcd34d #fbbf24 #f59e0b #d97706 #b45309 #92400e #78350f',
+  green: '#ecfdf5 #d1fae5 #a7f3d0 #6ee7b7 #34d399 #10b981 #059669 #047857 #065f46 #064e3b',
+  teal: '#f0fdfa #ccfbf1 #99f6e4 #5eead4 #2dd4bf #14b8a6 #0d9488 #0f766e #115e59 #134e4a',
+  blue: '#eff6ff #dbeafe #bfdbfe #93c5fd #60a5fa #3b82f6 #2563eb #1d4ed8 #1e40af #1e3a8a',
+  purple: '#f5f3ff #ede9fe #ddd6fe #c4b5fd #a78bfa #8b5cf6 #7c3aed #6d28d9 #5b21b6 #4c1d95',
+  pink: '#fdf2f8 #fce7f3 #fbcfe8 #f9a8d4 #f472b6 #ec4899 #db2777 #be185d #9d174d #831843',
+}
+const scale = (line) => Object.fromEntries(line.split(' ').map((hex, i) => [i === 0 ? 50 : i * 100, hex]))
 
 // SVG_OUT=<file>: write the icon as one SVG (the 1024 square, every layer) and
 // stop. The suite's marks generator puts that file on every web surface once
@@ -220,6 +240,27 @@ if (process.env.PREVIEW) {
   writeFileSync(path.join(process.env.PREVIEW, 'icon.svg'), svg())
   await browser.close()
   console.log(`Preview: ${process.env.PREVIEW}`)
+  process.exit(0)
+}
+
+// The alternate iOS icons, one set per theme colour. Written on every run;
+// IOS_THEMES=1 writes only these and stops (no desktop or Android file is
+// touched).
+async function writeThemeIcons() {
+  for (const [id, line] of Object.entries(THEMES)) {
+    const theme = scale(line)
+    const dir = `apps/ios/ScreenExtender/Assets.xcassets/AppIcon-${id}.appiconset`
+    put(`${dir}/AppIcon-${id}.png`, await png(1024, svg({ theme }), { ground: theme[900] }))
+    put(`${dir}/Contents.json`, JSON.stringify({
+      images: [{ filename: `AppIcon-${id}.png`, idiom: 'universal', platform: 'ios', size: '1024x1024' }],
+      info: { author: 'xcode', version: 1 },
+    }, null, 2) + '\n')
+  }
+}
+if (process.env.IOS_THEMES) {
+  await writeThemeIcons()
+  await browser.close()
+  console.log(`Wrote ${written.length}, unchanged ${skipped.length}`)
   process.exit(0)
 }
 
@@ -290,6 +331,7 @@ put('crates/host-macos/assets/AppIcon.icns', icns(
 // name is a silent no-op that leaves Xcode compiling the old art.
 put('apps/ios/ScreenExtender/Assets.xcassets/AppIcon.appiconset/icon-1024.png',
   await png(1024, svg(), { ground: TEAL_DEEP }))
+await writeThemeIcons()
 
 // ── Android ─────────────────────────────────────────────────────────────────
 const RES = 'apps/android/app/src/main/res'

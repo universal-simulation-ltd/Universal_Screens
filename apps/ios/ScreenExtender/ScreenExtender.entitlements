@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The suite's shared Keychain group (2026-12-11), for one reason: the
+	     theme colour picked in UNI·SIM Hub, which SuiteTheme.swift reads
+	     (service co.uk.unisim.suite.auth, account universal:theme-colour).
+	     Screens stores nothing here. The team prefix is expanded by Xcode. -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)co.uk.unisim.suite</string>
+	</array>
+</dict>
+</plist>

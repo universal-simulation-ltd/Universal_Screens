@@ -4,9 +4,14 @@ import SwiftUI
 /// picker and connected headers all describe a mode the same way.
 
 extension Color {
-    /// UNI·SIM brand orange (#e05504). The asset-catalog AccentColor drives the
-    /// global tint; this literal is for the odd place that needs the colour direct.
-    static let brandOrange = Color(red: 224 / 255, green: 85 / 255, blue: 4 / 255)
+    /// The app's accent: UNI·SIM brand orange (#e05504), or the theme colour
+    /// picked in UNI·SIM Hub when there is one (SuiteTheme.swift, 2026-12-11).
+    /// A computed property, so every view that draws with it redraws when the
+    /// choice changes. The asset-catalog AccentColor is only the orange; the
+    /// app root sets `.tint(Color.brandOrange)` so the system controls follow.
+    static var brandOrange: Color { SuiteTheme.shared.accent ?? ownOrange }
+    /// Screens' own orange, whatever the Hub says.
+    static let ownOrange = Color(red: 224 / 255, green: 85 / 255, blue: 4 / 255)
     /// The dark slate the app icon sits on — used as a logo backdrop tint.
     static let brandSlate = Color(red: 15 / 255, green: 23 / 255, blue: 42 / 255)
 }

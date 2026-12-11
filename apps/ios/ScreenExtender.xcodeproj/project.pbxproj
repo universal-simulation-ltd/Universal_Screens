@@ -12,6 +12,7 @@
 		24B96F93C3F87B3E3111AAA4 /* SuiteBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7FA233BCC4289F5D5760925 /* SuiteBar.swift */; };
 		3ED1634971B6DCBB5DA3AD3C /* TrackpadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBAC1B91E7180AE554A02446 /* TrackpadView.swift */; };
 		3FA888C8DE891836DFA9D0E0 /* StreamView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B0294A9C457DA3B4C8C21B2 /* StreamView.swift */; };
+		5558759155742B6D57AA13A7 /* SuiteTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F659D377674967E406B95FDE /* SuiteTheme.swift */; };
 		5BFDD788B2516A371DC5965F /* HidKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4353D077316F6FF60AD9ACD /* HidKeys.swift */; };
 		63126DBCC63302FB3D9E9DA7 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B7F90E6DF2BE64D9A919823 /* AboutView.swift */; };
 		6E5FD101AF8C8C5775A1F310 /* ConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9694C23DA25CA1175158EB8 /* ConnectView.swift */; };
@@ -25,8 +26,8 @@
 		BAA41F97706C7C589B52CBDB /* ConnectionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9B298B73D48FD9A0DDFAE02 /* ConnectionStore.swift */; };
 		C83EFE7F147BEE1300E7CC54 /* ExtenderSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9F1AE010ED690FC1609CD92 /* ExtenderSession.swift */; };
 		D38D5EE59E8BD340930C96DB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7411DAA5AF0E8FE23AD2D7E7 /* Assets.xcassets */; };
-		5C3A1E7F2B9D40C8A6E1F002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5C3A1E7F2B9D40C8A6E1F001 /* PrivacyInfo.xcprivacy */; };
 		EBD02DABB01FD3E857F1F29C /* CastFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71CD979D0576AA829C527B9C /* CastFlow.swift */; };
+		F4601FD4DA0AA2EB3266325E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D8E20EC8F02C5C97F1EEBC7B /* PrivacyInfo.xcprivacy */; };
 		FB212F42F503FDD9DCA9B860 /* KnowledgeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90C537DE966AE1148B964BB9 /* KnowledgeView.swift */; };
 		FCF137FAF8D9E8E607549F8E /* InputTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ECF88938CC57F695738E20B /* InputTarget.swift */; };
 /* End PBXBuildFile section */
@@ -44,18 +45,20 @@
 		71CD979D0576AA829C527B9C /* CastFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastFlow.swift; sourceTree = "<group>"; };
 		7411DAA5AF0E8FE23AD2D7E7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		88BAE13F8414308703A542A5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		5C3A1E7F2B9D40C8A6E1F001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		8B0294A9C457DA3B4C8C21B2 /* StreamView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamView.swift; sourceTree = "<group>"; };
 		90C537DE966AE1148B964BB9 /* KnowledgeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KnowledgeView.swift; sourceTree = "<group>"; };
 		A7FA233BCC4289F5D5760925 /* SuiteBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuiteBar.swift; sourceTree = "<group>"; };
 		B9B298B73D48FD9A0DDFAE02 /* ConnectionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionStore.swift; sourceTree = "<group>"; };
 		BF2C94616E2ACE3E18789353 /* knowledge */ = {isa = PBXFileReference; lastKnownFileType = folder; name = knowledge; path = ../web/knowledge; sourceTree = SOURCE_ROOT; };
+		C4904DED7EA3D4CCDFCAE7F8 /* ScreenExtender.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ScreenExtender.entitlements; sourceTree = "<group>"; };
 		D04A28F1E51CAC96CD177E43 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		D4353D077316F6FF60AD9ACD /* HidKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HidKeys.swift; sourceTree = "<group>"; };
 		D592CBC691E2CD55DD3D42F0 /* QRScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScannerView.swift; sourceTree = "<group>"; };
+		D8E20EC8F02C5C97F1EEBC7B /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		D9694C23DA25CA1175158EB8 /* ConnectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectView.swift; sourceTree = "<group>"; };
 		D9F1AE010ED690FC1609CD92 /* ExtenderSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtenderSession.swift; sourceTree = "<group>"; };
 		EBAC1B91E7180AE554A02446 /* TrackpadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackpadView.swift; sourceTree = "<group>"; };
+		F659D377674967E406B95FDE /* SuiteTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuiteTheme.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -99,14 +102,16 @@
 				D9F1AE010ED690FC1609CD92 /* ExtenderSession.swift */,
 				D4353D077316F6FF60AD9ACD /* HidKeys.swift */,
 				88BAE13F8414308703A542A5 /* Info.plist */,
-				5C3A1E7F2B9D40C8A6E1F001 /* PrivacyInfo.xcprivacy */,
 				4ECF88938CC57F695738E20B /* InputTarget.swift */,
 				90C537DE966AE1148B964BB9 /* KnowledgeView.swift */,
+				D8E20EC8F02C5C97F1EEBC7B /* PrivacyInfo.xcprivacy */,
 				D592CBC691E2CD55DD3D42F0 /* QRScannerView.swift */,
 				1B8BED806807742A5BAE3EFD /* RoomSession.swift */,
+				C4904DED7EA3D4CCDFCAE7F8 /* ScreenExtender.entitlements */,
 				60256A7FA4730057F55D6DA5 /* ScreenExtenderApp.swift */,
 				8B0294A9C457DA3B4C8C21B2 /* StreamView.swift */,
 				A7FA233BCC4289F5D5760925 /* SuiteBar.swift */,
+				F659D377674967E406B95FDE /* SuiteTheme.swift */,
 				D04A28F1E51CAC96CD177E43 /* Theme.swift */,
 				EBAC1B91E7180AE554A02446 /* TrackpadView.swift */,
 				4CD875701149E094733F7FEA /* VideoDecoder.swift */,
@@ -186,7 +191,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D38D5EE59E8BD340930C96DB /* Assets.xcassets in Resources */,
-				5C3A1E7F2B9D40C8A6E1F002 /* PrivacyInfo.xcprivacy in Resources */,
+				F4601FD4DA0AA2EB3266325E /* PrivacyInfo.xcprivacy in Resources */,
 				0B784F542D1569E172C7FB04 /* knowledge in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -213,6 +218,7 @@
 				B8B6EF6783DDD2BC8421A914 /* ScreenExtenderApp.swift in Sources */,
 				3FA888C8DE891836DFA9D0E0 /* StreamView.swift in Sources */,
 				24B96F93C3F87B3E3111AAA4 /* SuiteBar.swift in Sources */,
+				5558759155742B6D57AA13A7 /* SuiteTheme.swift in Sources */,
 				8483FBFC5EA0715A9069E4E9 /* Theme.swift in Sources */,
 				3ED1634971B6DCBB5DA3AD3C /* TrackpadView.swift in Sources */,
 				79072F52C5AB085B7D794250 /* VideoDecoder.swift in Sources */,
@@ -344,8 +350,10 @@
 		C117AC9CFF511D6B5EB52BFD /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-red AppIcon-orange AppIcon-gold AppIcon-green AppIcon-teal AppIcon-blue AppIcon-purple AppIcon-pink";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ScreenExtender/ScreenExtender.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = ZH9C5TS86A;
@@ -372,8 +380,10 @@
 		DC369EC89AF785C043C0C342 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-red AppIcon-orange AppIcon-gold AppIcon-green AppIcon-teal AppIcon-blue AppIcon-purple AppIcon-pink";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ScreenExtender/ScreenExtender.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = ZH9C5TS86A;
