@@ -19,16 +19,16 @@
 // Screens' INSTALLED apps are its own now, not the suite mark on the orange
 // tile, so the suite generators skip them (`ownNativeIcon` and
 // `ownDesktopIcon` in backoffice/universal-platform/scripts/app-marks/
-// marks.mjs). Following Universal PDF's precedent exactly, two things stay
-// the suite's and are NOT written here:
+// marks.mjs). Following Universal PDF's precedent exactly, two things stayed
+// the suite's and were NOT written here:
 //
 //   • the installer icon (crates/host-windows/assets/installer-icon.ico, the
 //     orange tile with the globe seal): an installer is not the app
-//   • the IN-APP product logo — apps/android/.../drawable/app_icon.png and
-//     apps/ios/.../AppLogo.imageset/logo.png. Those are the phone client's
-//     masthead mark, the equivalent of PDF's ProductLogo in a navbar, and the
-//     suite mark is what belongs in a suite chrome. desktop-icons.mjs still
-//     writes both.
+//   • [2026-12-11: no longer. James: "screens replace the in app logos with
+//     the app icon image". This script writes the Android drawable app_icon.png
+//     and the iOS AppLogo.imageset/logo.png (plus the iOS AppLogo-<id> sets
+//     for the Hub theme colours), and desktop-icons.mjs marks both `own`.
+//     Until then they were the suite mark, as PDF's navbar ProductLogo is.]
 //
 // The WEB surfaces are this icon too, not the orange mark: James, 2026-11-03,
 // "where an application has been published on any device other than web use
@@ -246,6 +246,14 @@ if (process.env.PREVIEW) {
 // The alternate iOS icons, one set per theme colour. Written on every run;
 // IOS_THEMES=1 writes only these and stops (no desktop or Android file is
 // touched).
+// The in-app logo is the app icon too (James, 2026-12-11: "screens replace the
+// in app logos with the app icon image"), on iOS in the same theme colour as
+// the home-screen icon (AppLogo-<id>, chosen by SuiteTheme.logoName).
+const LOGO_JSON = (file) => JSON.stringify({
+  images: [{ filename: file, idiom: 'universal' }],
+  info: { author: 'xcode', version: 1 },
+  properties: { 'preserves-vector-representation': false },
+}, null, 2) + '\n'
 async function writeThemeIcons() {
   for (const [id, line] of Object.entries(THEMES)) {
     const theme = scale(line)
@@ -255,6 +263,9 @@ async function writeThemeIcons() {
       images: [{ filename: `AppIcon-${id}.png`, idiom: 'universal', platform: 'ios', size: '1024x1024' }],
       info: { author: 'xcode', version: 1 },
     }, null, 2) + '\n')
+    const logo = `apps/ios/ScreenExtender/Assets.xcassets/AppLogo-${id}.imageset`
+    put(`${logo}/logo.png`, await png(512, svg({ theme }), { radius: '22.4%' }))
+    put(`${logo}/Contents.json`, LOGO_JSON('logo.png'))
   }
 }
 if (process.env.IOS_THEMES) {
@@ -332,6 +343,11 @@ put('crates/host-macos/assets/AppIcon.icns', icns(
 put('apps/ios/ScreenExtender/Assets.xcassets/AppIcon.appiconset/icon-1024.png',
   await png(1024, svg(), { ground: TEAL_DEEP }))
 await writeThemeIcons()
+// The in-app logo (ConnectView, SuiteBar, the waiting screen, …): the icon with
+// its own rounded corners, transparent outside them, since two of the five
+// places draw it unclipped.
+put('apps/ios/ScreenExtender/Assets.xcassets/AppLogo.imageset/logo.png',
+  await png(512, svg(), { radius: '22.4%' }))
 
 // ── Android ─────────────────────────────────────────────────────────────────
 const RES = 'apps/android/app/src/main/res'
@@ -348,6 +364,9 @@ for (const [dir, scale] of Object.entries(DENSITIES)) {
   // rounded rectangle outlined in slightly-wrong teal.
   put(`${RES}/${dir}/ic_launcher_foreground.png`, await png(adaptive, svg({ wide: true, back: false })))
 }
+
+// The Android in-app logo (MainActivity, SuiteBar.kt), the same as iOS's.
+put(`${RES}/drawable/app_icon.png`, await png(512, svg(), { radius: '22.4%' }))
 
 const HEADER = `<!-- GENERATED FILE — do not edit by hand.
      Source: scripts/app-icon.mjs (Screens draws its own installed-app icon;

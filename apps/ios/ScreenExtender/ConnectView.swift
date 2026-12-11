@@ -264,7 +264,7 @@ struct ConnectView: View {
     private var hero: some View {
         VStack(spacing: 16) {
             Button { showScanner = true } label: {
-                Image("AppLogo")
+                Image(SuiteTheme.shared.logoName)
                     .resizable()
                     .scaledToFit()
                     .frame(width: 116, height: 116)

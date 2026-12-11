@@ -157,6 +157,9 @@ home-screen icon follow it; "each app's own colour" puts the orange back.
   `scripts/app-icon.mjs` (`IOS_THEMES=1` writes only them) and named in
   `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`. iOS shows its own alert on
   each icon change.
+- The in-app logo (`AppLogo`, five places) is the app icon since 2026-12-11,
+  and takes the colour too (`AppLogo-<id>`, `SuiteTheme.logoName`). Android's
+  `drawable/app_icon.png` is the same icon in Screens' own colours.
 - Android does not follow: reading the suite's store there needs the suite's
   signing key and its `SUITE_AUTH` permission, and the other suite apps have no
   alternate icons on Android either.

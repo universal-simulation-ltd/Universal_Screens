@@ -44,6 +44,11 @@ final class SuiteTheme {
         "pink": (0xBE185D, 0xF472B6),
     ]
 
+    /// The in-app logo: the app icon, in the chosen colour like the home-screen
+    /// icon (`AppLogo-<id>`), or Screens' own (`AppLogo`). Both drawn by
+    /// scripts/app-icon.mjs.
+    var logoName: String { id.map { "AppLogo-\($0)" } ?? "AppLogo" }
+
     /// The chosen colour as a FILL with white on it (the SDK's `fill`, 700 in
     /// both schemes); nil = Screens' own. ⚠️ Never `accent` for a fill: in dark
     /// it is the 400, and white on gold, green or teal 400 is under 2:1.

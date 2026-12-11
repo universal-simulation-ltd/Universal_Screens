@@ -151,7 +151,7 @@ struct StreamView: View {
         VStack {
             HStack {
                 Spacer()
-                Image("AppLogo")
+                Image(SuiteTheme.shared.logoName)
                     .resizable().scaledToFit()
                     .frame(width: 44, height: 44)
                     .opacity(0.4)

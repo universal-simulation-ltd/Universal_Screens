@@ -421,7 +421,7 @@ struct ConnectionStatusScreen: View {
             case .connecting:
                 // A slow breathe on the logo, so the wait reads as something in
                 // progress at a glance, before the spinner is even noticed.
-                Image("AppLogo")
+                Image(SuiteTheme.shared.logoName)
                     .resizable().scaledToFit()
                     .frame(width: 88, height: 88)
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))

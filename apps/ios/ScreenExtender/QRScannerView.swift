@@ -37,7 +37,7 @@ struct QRScannerView: View {
                     .stroke(Color.white.opacity(0.9), lineWidth: 3)
                     .frame(width: side, height: side)
 
-                Image("AppLogo")
+                Image(SuiteTheme.shared.logoName)
                     .resizable()
                     .scaledToFit()
                     .frame(width: side * 0.32, height: side * 0.32)

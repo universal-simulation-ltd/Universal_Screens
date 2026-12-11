@@ -104,7 +104,7 @@ struct SuiteBar: View {
             UIApplication.shared.open(Self.portalURL)
         } label: {
             HStack(spacing: 8) {
-                Image("AppLogo")
+                Image(SuiteTheme.shared.logoName)
                     .resizable()
                     .frame(width: 24, height: 24)
                     .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
