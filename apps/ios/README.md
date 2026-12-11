@@ -145,9 +145,11 @@ home-screen icon follow it; "each app's own colour" puts the orange back.
 - `SuiteTheme.swift` reads the choice from the suite's shared Keychain group
   (service `co.uk.unisim.suite.auth`, account `universal:theme-colour`, the
   same item `@unisim/sdk`'s `UnisimSuiteAuth` plugin writes) at launch and each
-  time the app comes to the front. `Color.brandOrange` asks it, so every view
-  that drew in orange takes the colour; the app root sets `.tint` for system
-  controls.
+  time the app comes to the front. `Color.brandOrange` (text, icons, lines: the
+  colour's 700 in light, 400 in dark) and `Color.brandFill` (anything with
+  white on it, and the root `.tint` that prominent buttons use: 700 in both)
+  ask it, so every view that drew in orange takes the colour. ⚠️ Never
+  `brandOrange` behind white text: white on gold, green or teal 400 is under 2:1.
 - ⚠️ It needs `ScreenExtender.entitlements`
   (`$(AppIdentifierPrefix)co.uk.unisim.suite`, named in `project.yml`).
   Without it the read finds nothing and says nothing: the app just stays orange.

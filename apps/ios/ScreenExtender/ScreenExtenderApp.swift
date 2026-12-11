@@ -15,7 +15,7 @@ struct ScreenExtenderApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .tint(Color.brandOrange)
+                .tint(Color.brandFill)
                 .preferredColorScheme(appearance.colorScheme)
                 .onChange(of: scenePhase, initial: true) { _, phase in
                     if phase == .active { SuiteTheme.shared.refresh() }

@@ -44,7 +44,15 @@ final class SuiteTheme {
         "pink": (0xBE185D, 0xF472B6),
     ]
 
-    /// The accent for the chosen colour, light and dark; nil = Screens' own.
+    /// The chosen colour as a FILL with white on it (the SDK's `fill`, 700 in
+    /// both schemes); nil = Screens' own. ⚠️ Never `accent` for a fill: in dark
+    /// it is the 400, and white on gold, green or teal 400 is under 2:1.
+    var fill: Color? {
+        guard let id, let s = Self.shades[id] else { return nil }
+        return Color(uiColor: Self.uiColor(s.light))
+    }
+
+    /// The chosen colour as TEXT or a line (700 light, 400 dark); nil = Screens' own.
     var accent: Color? {
         guard let id, let s = Self.shades[id] else { return nil }
         return Color(uiColor: UIColor { trait in

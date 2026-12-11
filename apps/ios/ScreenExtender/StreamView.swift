@@ -217,7 +217,7 @@ struct StreamView: View {
             }
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, minHeight: 56)
-            .background(active ? Color.brandOrange : Color.black.opacity(0.6),
+            .background(active ? Color.brandFill : Color.black.opacity(0.6),
                         in: RoundedRectangle(cornerRadius: 12))
             .contentShape(RoundedRectangle(cornerRadius: 12))
         }

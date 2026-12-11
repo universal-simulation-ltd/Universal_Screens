@@ -7,9 +7,13 @@ extension Color {
     /// The app's accent: UNI·SIM brand orange (#e05504), or the theme colour
     /// picked in UNI·SIM Hub when there is one (SuiteTheme.swift, 2026-12-11).
     /// A computed property, so every view that draws with it redraws when the
-    /// choice changes. The asset-catalog AccentColor is only the orange; the
-    /// app root sets `.tint(Color.brandOrange)` so the system controls follow.
+    /// choice changes. Text, icons and outlines; for anything with white on
+    /// it use `brandFill`.
     static var brandOrange: Color { SuiteTheme.shared.accent ?? ownOrange }
+    /// The accent as a fill with white on it (prominent buttons, the active
+    /// stream control). The asset-catalog AccentColor is only the orange; the
+    /// app root sets `.tint(Color.brandFill)` so the system controls follow.
+    static var brandFill: Color { SuiteTheme.shared.fill ?? ownOrange }
     /// Screens' own orange, whatever the Hub says.
     static let ownOrange = Color(red: 224 / 255, green: 85 / 255, blue: 4 / 255)
     /// The dark slate the app icon sits on — used as a logo backdrop tint.
