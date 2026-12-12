@@ -79,10 +79,10 @@ extension Mode {
     /// One-line description of what the mode does (mode picker).
     var subtitle: String {
         switch self {
-        case .clicker:      "Presentation remote — next/previous, blank, slide previews"
+        case .clicker:      "Presentation remote: next, previous, blank and slide previews"
         case .viewer:       "Watch the host's screen (view only)"
         case .control:      "See the screen and control it (mouse + keys)"
-        case .trackpad:     "Use the phone as a touchpad — move, tap, scroll"
+        case .trackpad:     "Use the phone as a touchpad: move, tap and scroll"
         case .secondScreen: "Use the phone as an extra display (needs a virtual-display driver on the PC)"
         }
     }

@@ -45,9 +45,13 @@ fun AccountRow(onSynced: () -> Unit = {}) {
     var email by remember { mutableStateOf(Account.email(context)) }
     var open by remember { mutableStateOf(false) }
 
-    TextButton(onClick = { open = true }) {
-        Text(if (email != null) "👤  ${email}" else "👤  Sign in")
-    }
+    // A Tune this app row (TuneApp.kt): who is signed in, or Sign in.
+    TuneRow(
+        title = email ?: "Sign in",
+        icon = R.drawable.sym_account_circle,
+        subtitle = if (email != null) "Signed in with your Universal ID" else "Optional. Keeps your saved computers on every device, if you choose.",
+        onClick = { open = true },
+    )
 
     // Opening the app (and signing in) merges this phone's machines with the
     // account's — only when sync is ticked. Otherwise this sends nothing.

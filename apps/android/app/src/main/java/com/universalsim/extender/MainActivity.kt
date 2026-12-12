@@ -11,6 +11,7 @@ import android.view.HapticFeedbackConstants
 import android.view.Surface
 import android.view.TextureView
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,6 +58,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -244,10 +248,16 @@ class MainActivity : ComponentActivity() {
         // itself on Android; without the call it simply asks for the code each time.
         ExtenderNative.nativeSetPairingDir(filesDir.absolutePath)
         deepLink.value = intent?.dataString
+        // Edge to edge, as the iPhone app: the suite bar's white runs up under the
+        // status bar instead of a grey system strip (UniversalScreensTheme sets
+        // the bar icons' colour from the app's own Appearance).
+        enableEdgeToEdge()
         setContent {
             val link by deepLink
             UniversalScreensTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
+                // The grouped grey page the white cards sit on (iOS
+                // systemGroupedBackground), not Surface's default white.
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     AppRoot(deepLink = link, onDeepLinkHandled = { deepLink.value = null })
                 }
             }
@@ -287,6 +297,8 @@ fun AppRoot(deepLink: String? = null, onDeepLinkHandled: () -> Unit = {}) {
     // Non-null when "casting to a browser": the rendezvous code we're paired on.
     // Takes over the whole UI (CastFlow) and is independent of the host session.
     var castCode by remember { mutableStateOf<String?>(null) }
+    // Tune this app (TuneApp.kt): every setting, opened from the home screen.
+    var tuneOpen by remember { mutableStateOf(false) }
 
     // A deep link (scanned `…/screens/connect` App Link, or the legacy
     // `unisimscreens://` scheme) opens us straight here: parse it, optionally join
@@ -387,9 +399,13 @@ fun AppRoot(deepLink: String? = null, onDeepLinkHandled: () -> Unit = {}) {
     // which the streaming modes hide on tap, and CastFlow takes over entirely.
     val showSuiteBar = castCode == null && live == null
 
+    // Edge to edge (MainActivity): a streaming session's picture runs under the
+    // system bars; every other screen keeps clear of the navigation bar.
+    val fullBleed = live != null &&
+        (mode == Mode.VIEWER || mode == Mode.FULL_CONTROL || mode == Mode.SECOND_SCREEN)
     Column(modifier = Modifier.fillMaxSize()) {
         if (showSuiteBar) SuiteBar()
-        Box(modifier = Modifier.weight(1f)) {
+        Box(modifier = Modifier.weight(1f).then(if (fullBleed) Modifier else Modifier.navigationBarsPadding())) {
             when {
                 // "Cast to a browser" takes over the whole UI while active.
                 castCode != null -> CastFlow(code = castCode!!, onExit = { castCode = null })
@@ -505,12 +521,14 @@ fun AppRoot(deepLink: String? = null, onDeepLinkHandled: () -> Unit = {}) {
                         onBack = { pending = null },
                     )
                 }
+                tuneOpen -> TuneScreen(onClose = { tuneOpen = false })
                 else -> {
                     ConnectScreen(
                         status = status,
                         onPrepare = { addr, pin -> pending = addr to pin },
                         onConnect = { addr, m, pin -> doConnect(addr, m, pin, true) },
                         onCast = { code -> castCode = code },
+                        onOpenTune = { tuneOpen = true },
                     )
                 }
             }
@@ -534,7 +552,7 @@ private fun ModeChip(mode: Mode, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(mode.emoji(), fontSize = 15.sp)
+            Icon(painterResource(mode.icon()), contentDescription = null, modifier = Modifier.size(18.dp))
             Text(mode.label(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             Text("▾", fontWeight = FontWeight.Bold)
         }
@@ -789,17 +807,15 @@ fun ConnectScreen(
     onPrepare: (addr: String, pin: Int) -> Unit,
     onConnect: (addr: String, mode: Mode, pin: Int) -> Unit,
     onCast: (String) -> Unit = {},
+    onOpenTune: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var addr by remember { mutableStateOf("127.0.0.1:9000") }
     var pin by remember { mutableStateOf("") }
-    var deviceName by remember { mutableStateOf(ConnectionStore.loadDeviceName(context)) }
     var saved by remember { mutableStateOf(ConnectionStore.load(context)) }
     var showHidden by remember { mutableStateOf(false) }
     var joinStatus by remember { mutableStateOf<String?>(null) }
     var showAdvanced by remember { mutableStateOf(false) }
-    var showAbout by remember { mutableStateOf(false) }
-    var showKnowledge by remember { mutableStateOf(false) }
     // "Cast to a browser": inline manual code entry under Advanced (the QR /
     // deep-link path skips this and casts straight away).
     var castDraft by remember { mutableStateOf("") }
@@ -816,79 +832,9 @@ fun ConnectScreen(
         paired = pairedHosts()
     }
 
-    // Saved computers as a file (SavedFile.kt): the system's own save and open
-    // pickers, so the file can go anywhere the phone can put one — Downloads,
-    // Drive, a message to the other device. The note under the buttons says
-    // what happened; an error is in the error colour.
-    val fileScope = rememberCoroutineScope()
-    var fileNote by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
-    val saveFileLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(SavedFile.MIME),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val list = ConnectionStore.load(context)
-        fileScope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openOutputStream(uri, "wt")!!.use {
-                        it.write(SavedFile.pack(list).toByteArray(Charsets.UTF_8))
-                    }
-                }.isSuccess
-            }
-            fileNote = if (ok) {
-                val n = if (list.size == 1) "1 computer" else "${list.size} computers"
-                "Saved $n to the file. PINs are never in it." to false
-            } else {
-                "The file could not be saved. Try another place." to true
-            }
-        }
-    }
-    val openFileLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        fileScope.launch {
-            // Read at most one byte past the cap, so a huge file is refused
-            // without loading it.
-            val text = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openInputStream(uri)!!.use { input ->
-                        val bytes = input.readNBytesCompat(SavedFile.MAX_BYTES + 1)
-                        if (bytes.size > SavedFile.MAX_BYTES) null else String(bytes, Charsets.UTF_8)
-                    }
-                }
-            }
-            val body = text.getOrNull()
-            fileNote = when {
-                text.isFailure -> SavedFile.errorText("damaged") to true
-                body == null -> SavedFile.errorText("too-big") to true
-                else -> when (val r = SavedFile.read(body)) {
-                    is SavedFile.Opened.Failed -> r.message to true
-                    is SavedFile.Opened.Ok -> {
-                        val m = SavedFile.merge(ConnectionStore.load(context), r.machines)
-                        ConnectionStore.replaceAll(context, m.list)
-                        reload()
-                        // Signed in with sync on, the account gets them too
-                        // (no-op otherwise; see Account.kt).
-                        if (m.added > 0 || m.updated > 0) {
-                            fileScope.launch { if (Account.syncSaved(context)) reload() }
-                        }
-                        var line = when {
-                            m.added == 0 && m.updated == 0 -> "You already had every computer in that file."
-                            m.updated == 0 -> if (m.added == 1) "Added 1 computer." else "Added ${m.added} computers."
-                            else -> (if (m.added == 1) "Added 1 computer" else "Added ${m.added} computers") +
-                                ", updated ${m.updated}."
-                        }
-                        if (r.skipped > 0) {
-                            line += if (r.skipped == 1) " 1 entry was not readable and left out."
-                            else " ${r.skipped} entries were not readable and left out."
-                        }
-                        line to false
-                    }
-                }
-            }
-        }
-    }
+    // This phone's name, Appearance, Language, Universal ID, the saved-computers
+    // file, the knowledge base and About moved to Tune this app (TuneApp.kt,
+    // James, 2026-12-12); Advanced keeps only the manual ways to connect.
 
     // Nearby hosts, browsed over DNS-SD while this screen is visible. Tapping
     // one asks for the host's PIN (it's on the host under More details — the QR
@@ -972,8 +918,14 @@ fun ConnectScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Button(onClick = startScan, modifier = Modifier.fillMaxWidth()) {
-            Text("Scan to connect", style = MaterialTheme.typography.titleMedium)
+        Button(
+            onClick = startScan,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            shape = RoundedCornerShape(50),
+        ) {
+            Icon(painterResource(R.drawable.sym_qr_code_scanner), contentDescription = null, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(10.dp))
+            Text("Scan to connect", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
         // First run only: once a computer is saved, they know the drill.
         if (saved.isEmpty()) {
@@ -987,26 +939,14 @@ fun ConnectScreen(
         }
 
         if (nearby.isNotEmpty()) {
-            Text(
-                "NEARBY",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            SectionLabel("Nearby")
             nearby.forEach { h ->
                 NearbyHostRow(host = h, onConnect = { nearbyPin = ""; nearbyTarget = h })
             }
         }
 
         if (visible.isNotEmpty()) {
-            Text(
-                "SAVED COMPUTERS",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            SectionLabel("Saved computers")
             visible.forEach { c ->
                 SavedConnectionRow(
                     conn = c,
@@ -1031,111 +971,75 @@ fun ConnectScreen(
             }
         }
         if (hasHidden) {
-            TextButton(onClick = { showHidden = !showHidden }) {
-                Text(if (showHidden) "Hide hidden" else "Show hidden")
-            }
+            DisclosureLink(if (showHidden) "Hide hidden" else "Show hidden", open = showHidden, onClick = { showHidden = !showHidden })
         }
 
-        // Manual entry is tucked away — most people just scan.
-        TextButton(onClick = { showAdvanced = !showAdvanced }) {
-            Text(if (showAdvanced) "Advanced ▾" else "Advanced ▸")
+        // The two ways in that aren't a scan, folded away: most people just scan.
+        // Beside it, Tune this app (TuneApp.kt) holds every setting.
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DisclosureLink("Advanced", open = showAdvanced, onClick = { showAdvanced = !showAdvanced })
+            Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            DisclosureLink("Tune this app", open = false, onClick = onOpenTune)
         }
         if (showAdvanced) {
-            OutlinedTextField(
-                value = deviceName,
-                onValueChange = { deviceName = it; ConnectionStore.saveDeviceName(context, it) },
-                label = { Text("This device's name") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text(
-                "Labels the screen this phone adds on the host.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedTextField(
-                value = addr,
-                onValueChange = { addr = it },
-                label = { Text("Host  (ip:port)") },
-                trailingIcon = {
-                    TextButton(onClick = startScan) { Text("Scan QR") }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = pin,
-                onValueChange = { pin = it.filter { c -> c.isDigit() }.take(4) },
-                label = { Text("PIN (from the host)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Button(
-                onClick = { onPrepare(addr, pin.toIntOrNull() ?: 0) },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Connect") }
+            GroupedCard {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionLabel("Connect by address")
+                    FilledField(
+                        value = addr,
+                        onValueChange = { addr = it },
+                        placeholder = "Computer (ip:port)",
+                        leading = R.drawable.sym_lan,
+                        keyboardType = KeyboardType.Uri,
+                        trailing = {
+                            IconButton(onClick = startScan) {
+                                Icon(painterResource(R.drawable.sym_qr_code_scanner), contentDescription = "Scan the code", tint = BrandOrange)
+                            }
+                        },
+                    )
+                    FilledField(
+                        value = pin,
+                        onValueChange = { pin = it.filter { c -> c.isDigit() }.take(4) },
+                        placeholder = "PIN (on the computer)",
+                        leading = R.drawable.sym_password,
+                        keyboardType = KeyboardType.Number,
+                    )
+                    Button(
+                        onClick = { onPrepare(addr, pin.toIntOrNull() ?: 0) },
+                        enabled = addr.isNotBlank(),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Connect", fontWeight = FontWeight.SemiBold) }
 
-            // Cast to a browser: this phone becomes the remote for a browser tab.
-            // Uncommon (people usually just scan the host's QR), so it lives here —
-            // an inline "Web code" box + the button beneath it (no popup).
-            OutlinedTextField(
-                value = castDraft,
-                onValueChange = { castDraft = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(8) },
-                label = { Text("Web code") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedButton(
-                onClick = { if (castDraft.length in 4..8) onCast(castDraft) },
-                enabled = castDraft.length in 4..8,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Cast to a browser screen")
-            }
-            Text(
-                "Open …/screens/receive on the screen you want to drive, then enter the code it shows here.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+                    RowDivider(indent = 0)
 
-            AppearancePicker()
-
-            // About this app — last row of Advanced, the same place it sits in
-            // every other app in the suite (and in the desktop hosts' Actions
-            // menu). See AboutApp.kt for why the content is shared and the
-            // markup is not.
-            // The knowledge base sits just above About, as in the web apps'
-            // Advanced menu. The articles are shared with every client — see
-            // Knowledge.kt.
-            TextButton(onClick = { showKnowledge = true }) { Text("📖  Knowledge base") }
-            TextButton(onClick = { showAbout = true }) { Text("ℹ  About this app") }
-
-            // Universal ID — optional, and nothing about connecting needs it.
-            // Saved machines follow the account only if "Sync saved computers
-            // to my account" is ticked in its dialog (off by default). See
-            // Account.kt.
-            AccountRow(onSynced = { reload() })
-
-            // Saved computers as a file — the other way the list moves to
-            // another phone or the browser client, with no account needed.
-            // See SavedFile.kt.
-            if (saved.isNotEmpty()) {
-                TextButton(onClick = { saveFileLauncher.launch(SavedFile.fileName()) }) {
-                    Text("💾  Save saved computers to a file")
+                    // Cast to a browser: this phone becomes the remote for a browser tab.
+                    // Uncommon (people usually just scan the host's QR), so it lives here:
+                    // an inline "Web code" box and the button beneath it (no popup).
+                    SectionLabel("Cast to a browser screen", Modifier.padding(top = 4.dp))
+                    FilledField(
+                        value = castDraft,
+                        onValueChange = { castDraft = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(8) },
+                        placeholder = "Web code",
+                        leading = R.drawable.sym_cast,
+                    )
+                    OutlinedButton(
+                        onClick = { if (castDraft.length in 4..8) onCast(castDraft) },
+                        enabled = castDraft.length in 4..8,
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Cast to this screen") }
+                    Text(
+                        "Open …/screens/receive on the screen you want to drive, then enter the code it shows.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
-            TextButton(onClick = { openFileLauncher.launch(arrayOf(SavedFile.MIME, "text/plain", "application/octet-stream")) }) {
-                Text("📂  Open a file of saved computers")
-            }
-            fileNote?.let { (text, bad) ->
-                Text(
-                    text,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
-        if (showAbout) AboutAppDialog(onDismiss = { showAbout = false })
-        if (showKnowledge) KnowledgeBaseDialog(onDismiss = { showKnowledge = false })
         joinStatus?.let { Text(it) }
         if (status.isNotEmpty()) Text(status)
 
@@ -1233,29 +1137,18 @@ fun ConnectScreen(
  *  overflow menu (nothing to rename/forget; it vanishes when the host stops). */
 @Composable
 private fun NearbyHostRow(host: NearbyHost, onConnect: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    GroupedCard {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
+                .fillMaxWidth()
                 .clickable(onClick = onConnect)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) { Text("📡", fontSize = 22.sp) }
+            IconTile(emoji = "📡")
             Column(Modifier.weight(1f)) {
-                Text(host.name, style = MaterialTheme.typography.bodyLarge)
+                Text(host.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 Text(
                     host.addr,
                     style = MaterialTheme.typography.bodySmall,
@@ -1265,7 +1158,8 @@ private fun NearbyHostRow(host: NearbyHost, onConnect: () -> Unit) {
             Text(
                 "Connect",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+                color = BrandOrange,
             )
         }
     }
@@ -1280,8 +1174,8 @@ fun ModePickerScreen(addr: String, onPick: (Mode, Boolean) -> Unit, onBack: () -
     var rememberChoice by remember { mutableStateOf(false) }
     var showMore by remember { mutableStateOf(false) }
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -1291,7 +1185,7 @@ fun ModePickerScreen(addr: String, onPick: (Mode, Boolean) -> Unit, onBack: () -
             textAlign = TextAlign.Center,
         )
         Text(addr, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
 
         // Most-likely modes for a phone first; extend/Second screen is unlikely on
         // a phone, so it (and any other unlikely mode) tucks into "More options".
@@ -1299,58 +1193,50 @@ fun ModePickerScreen(addr: String, onPick: (Mode, Boolean) -> Unit, onBack: () -
             ModeOption(m) { onPick(m, rememberChoice) }
         }
 
-        TextButton(onClick = { showMore = !showMore }) {
-            Text(if (showMore) "More options ▾" else "More options ▸")
-        }
+        DisclosureLink("More options", open = showMore, onClick = { showMore = !showMore })
         if (showMore) {
             listOf(Mode.SECOND_SCREEN).forEach { m ->
                 ModeOption(m) { onPick(m, rememberChoice) }
             }
         }
 
-        Spacer(Modifier.height(4.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // The iPhone's toggle row: the words on the left, the switch on the right.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable { rememberChoice = !rememberChoice }
+                .padding(horizontal = 4.dp, vertical = 6.dp),
+        ) {
+            Text("Remember next time?", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Switch(checked = rememberChoice, onCheckedChange = { rememberChoice = it })
-            Spacer(Modifier.width(8.dp))
-            Text("Remember next time?")
         }
 
         TextButton(onClick = onBack) { Text("Back") }
     }
 }
 
-/** One selectable mode: a card row with an orange-tint emoji chip, title + subtitle
- *  and a chevron — the Android take on the iOS `ModeOption`. */
+/** One selectable mode: a white card with the mode's orange symbol in its tinted
+ *  tile, title and subtitle, and a faint chevron: the iOS `ModeOption`. */
 @Composable
 private fun ModeOption(mode: Mode, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    GroupedCard {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) { Text(mode.emoji(), fontSize = 22.sp) }
+            IconTile(icon = mode.icon())
             Column(modifier = Modifier.weight(1f)) {
-                Text(mode.label(), style = MaterialTheme.typography.titleMedium)
+                Text(mode.label(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
                     mode.subtitle(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            RowChevron()
         }
     }
 }
@@ -1369,14 +1255,9 @@ private fun SavedConnectionRow(
 ) {
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    GroupedCard {
         Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+            modifier = Modifier.padding(start = 4.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
@@ -1388,13 +1269,7 @@ private fun SavedConnectionRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) { Text(deviceEmoji(conn.os), fontSize = 22.sp) }
+                IconTile(emoji = deviceEmoji(conn.os))
                 Column {
                     // Top line: the device name — the user's friendly name if set,
                     // else the host's machine name, else a friendly OS fallback
@@ -1404,7 +1279,7 @@ private fun SavedConnectionRow(
                         conn.hostname.isNotBlank() -> conn.hostname
                         else -> deviceFallback(conn.os)
                     }
-                    Text(title, style = MaterialTheme.typography.bodyLarge)
+                    Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                     // Second line: the address (details), plus the remembered mode if
                     // there is one (tapping re-asks for the mode when there isn't).
                     val sub = if (conn.mode.isBlank()) conn.addr else "${conn.addr}  ·  ${modeLabel(conn.mode)}"
@@ -1412,7 +1287,9 @@ private fun SavedConnectionRow(
                 }
             }
             Box {
-                TextButton(onClick = { menuOpen = true }) { Text("⋯", fontSize = 22.sp) }
+                IconButton(onClick = { menuOpen = true }) {
+                    Text("⋯", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("Rename") }, onClick = { menuOpen = false; onRename() })
                     DropdownMenuItem(

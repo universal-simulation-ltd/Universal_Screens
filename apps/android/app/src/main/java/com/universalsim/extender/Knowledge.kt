@@ -198,6 +198,11 @@ object Knowledge {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_LANGUAGE, code).apply()
     }
 
+    /** Tune this app ▸ Reset to defaults: back to following the phone's language. */
+    fun clearLanguage(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_LANGUAGE).apply()
+    }
+
     /** Articles for a language, read from the APK's assets. Empty on failure. */
     fun articles(context: Context, code: String): List<Article> {
         val lang = if (LANGUAGES.any { it.first == code }) code else "en"

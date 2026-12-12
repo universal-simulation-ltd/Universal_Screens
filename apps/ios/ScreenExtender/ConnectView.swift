@@ -108,16 +108,13 @@ struct ConnectView: View {
 
     @State private var addr = "127.0.0.1:9000"
     @State private var pin = ""
-    @State private var deviceName = ConnectionStore.loadDeviceName()
     @State private var saved: [SavedConnection] = ConnectionStore.load()
     @State private var showHidden = false
     @State private var showAdvanced = false
-    @State private var showAbout = false
-    @State private var showKnowledge = false
+    /// Tune this app (TuneView.swift): this iPhone's name, Appearance, Language,
+    /// the knowledge base and About, which used to sit under Advanced.
+    @State private var showTune = false
     @State private var showScanner = false
-    /// Advanced ▸ Appearance. The same key the app root applies, so changing it
-    /// here re-themes the whole window at once.
-    @AppStorage(Appearance.storageKey) private var appearance: Appearance = .light
     // "Cast to a browser": inline manual code entry under Advanced (the QR /
     // deep-link path skips this and casts straight away).
     @State private var castDraft = ""
@@ -181,10 +178,11 @@ struct ConnectView: View {
             // Debug builds only: `-openKnowledgeBase list` (or an article id)
             // on the launch arguments opens the reader, so it can be
             // screenshotted in the simulator without tapping through Advanced.
-            if UserDefaults.standard.string(forKey: KnowledgeView.debugOpenKey) != nil {
-                showAdvanced = true
-                showKnowledge = true
+            if UserDefaults.standard.string(forKey: KnowledgeView.debugOpenKey) != nil
+                || UserDefaults.standard.bool(forKey: "openTune") {
+                showTune = true
             }
+            if UserDefaults.standard.bool(forKey: "openAdvanced") { showAdvanced = true }
             #endif
         }
         .onDisappear { nearby.stop() }
@@ -285,6 +283,7 @@ struct ConnectView: View {
                     .padding(.vertical, 6)
             }
             .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
             .controlSize(.large)
         }
     }
@@ -426,123 +425,120 @@ struct ConnectView: View {
 
     private var advanced: some View {
         VStack(spacing: 12) {
-            Button {
-                withAnimation { showAdvanced.toggle() }
-            } label: {
-                HStack {
-                    Text("Advanced")
-                    Image(systemName: showAdvanced ? "chevron.down" : "chevron.right")
-                        .font(.caption.weight(.semibold))
+            // The two ways in that aren't a scan, folded away (most people just
+            // scan), and beside it Tune this app, which holds every setting.
+            HStack(spacing: 14) {
+                disclosure("Advanced", open: showAdvanced) {
+                    withAnimation { showAdvanced.toggle() }
                 }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                Text("·").foregroundStyle(.secondary)
+                disclosure("Tune this app", open: false) { showTune = true }
             }
-            .buttonStyle(.plain)
 
             if showAdvanced {
-                VStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        TextField(UIDevice.current.name, text: $deviceName)
-                            .autocorrectionDisabled()
-                            .textFieldStyle(.roundedBorder)
-                            .onChange(of: deviceName) { _, v in ConnectionStore.saveDeviceName(v) }
-                        Text("This device's name — labels the screen this \(UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "phone") adds on the host.")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 10) {
+                    groupLabel("Connect by address")
+                    FilledField(symbol: "network", placeholder: "Computer (ip:port)", text: $addr) {
+                        Button { showScanner = true } label: {
+                            Image(systemName: "qrcode.viewfinder").foregroundStyle(Color.brandOrange)
+                        }
+                        .accessibilityLabel("Scan the code")
                     }
-                    TextField("Host (ip:port)", text: $addr)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .keyboardType(.URL)
-                        .textFieldStyle(.roundedBorder)
-                    TextField("PIN (from the host)", text: $pin)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    FilledField(symbol: "key", placeholder: "PIN (on the computer)", text: $pin)
                         .keyboardType(.numberPad)
-                        .textFieldStyle(.roundedBorder)
                         .onChange(of: pin) { _, v in pin = String(v.filter(\.isNumber).prefix(4)) }
                     Button {
                         onPrepare(addr, Int(pin) ?? 0)
                     } label: {
-                        Text("Connect").frame(maxWidth: .infinity)
+                        Text("Connect").fontWeight(.semibold).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
                     .controlSize(.large)
                     .disabled(addr.isEmpty)
 
+                    Divider().padding(.vertical, 4)
+
                     // Cast to a browser: this phone becomes the remote for a browser
-                    // tab showing …/screens/receive. Uncommon (people usually just
-                    // scan the host's QR), so it lives here under Advanced — an
-                    // inline "Web code" box + the button beneath it (no popup).
-                    VStack(alignment: .leading, spacing: 4) {
-                        TextField("Web code", text: $castDraft)
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                            .textFieldStyle(.roundedBorder)
-                            .onChange(of: castDraft) { _, v in
-                                castDraft = String(v.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(8))
-                            }
-                        Button {
-                            if (4...8).contains(castDraft.count) { onCast(castDraft) }
-                        } label: {
-                            Label("Cast to a browser screen", systemImage: "rectangle.on.rectangle.angled")
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 4)
+                    // tab showing …/screens/receive. Uncommon, so it lives here: an
+                    // inline "Web code" box and the button beneath it (no popup).
+                    groupLabel("Cast to a browser screen")
+                    FilledField(symbol: "rectangle.on.rectangle.angled", placeholder: "Web code", text: $castDraft)
+                        .textInputAutocapitalization(.characters)
+                        .onChange(of: castDraft) { _, v in
+                            castDraft = String(v.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(8))
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
-                        .disabled(!(4...8).contains(castDraft.count))
-                        Text("Open …/screens/receive on the screen you want to drive, then enter the code it shows here.")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    // Appearance — Light (the default), Dark, or Match my device.
-                    // A menu rather than a segmented control: "Match my device"
-                    // does not fit a third of a phone's width untruncated.
-                    Divider()
-                    HStack {
-                        Label("Appearance", systemImage: "circle.lefthalf.filled")
-                            .font(.subheadline)
-                        Spacer()
-                        Picker("Appearance", selection: $appearance) {
-                            ForEach(Appearance.allCases) { choice in
-                                Text(choice.label).tag(choice)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        .tint(Color.brandOrange)
-                    }
-
-                    // About this app — last row of Advanced, the same place it
-                    // sits in every other app in the suite (and in the desktop
-                    // hosts' Actions menu). See AboutView.swift for why the
-                    // content is shared and the markup is not.
-                    //
-                    // The knowledge base sits just above About, as in the web
-                    // apps' Advanced menu and the Android client. The articles
-                    // are shared with every client — see KnowledgeView.swift.
-                    Divider()
                     Button {
-                        showKnowledge = true
+                        if (4...8).contains(castDraft.count) { onCast(castDraft) }
                     } label: {
-                        Label("Knowledge base", systemImage: "book")
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Cast to this screen").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.plain)
-                    .font(.subheadline)
-                    Button {
-                        showAbout = true
-                    } label: {
-                        Label("About this app", systemImage: "info.circle")
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .buttonStyle(.plain)
-                    .font(.subheadline)
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.large)
+                    .disabled(!(4...8).contains(castDraft.count))
+                    Text("Open …/screens/receive on the screen you want to drive, then enter the code it shows.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 .padding(14)
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
         }
-        .sheet(isPresented: $showAbout) { AboutView() }
-        .sheet(isPresented: $showKnowledge) { KnowledgeView() }
+        .sheet(isPresented: $showTune) { TuneView() }
+    }
+
+    /// The grey "Advanced ›" link that opens a fold (or a page).
+    private func disclosure(_ title: String, open: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text(title)
+                Image(systemName: open ? "chevron.down" : "chevron.right")
+                    .font(.caption.weight(.semibold))
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// The small grey capitals over a group, as "NEARBY" above the cards.
+    private func groupLabel(_ title: String) -> some View {
+        Text(title.uppercased())
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.leading, 2)
+    }
+}
+
+/// A field filled in the page's grey with rounded corners and a symbol in front:
+/// slicker than `.roundedBorder`, which read as a form. Android's FilledField
+/// (Ui.kt) is the same.
+private struct FilledField<Trailing: View>: View {
+    let symbol: String
+    let placeholder: String
+    @Binding var text: String
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .foregroundStyle(.secondary)
+                .frame(width: 22)
+            TextField(placeholder, text: $text)
+                .autocorrectionDisabled()
+            trailing()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 13)
+        .background(Color(.systemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+extension FilledField where Trailing == EmptyView {
+    init(symbol: String, placeholder: String, text: Binding<String>) {
+        self.init(symbol: symbol, placeholder: placeholder, text: text, trailing: { EmptyView() })
     }
 }
