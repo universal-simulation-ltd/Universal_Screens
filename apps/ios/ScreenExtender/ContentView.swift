@@ -296,6 +296,7 @@ struct ModePickerScreen: View {
 
     var body: some View {
         GeometryReader { geo in
+          ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 20) {
                     VStack(spacing: 4) {
@@ -326,9 +327,12 @@ struct ModePickerScreen: View {
                         .buttonStyle(.plain)
 
                         if showMore {
-                            ForEach(moreModes, id: \.self) { mode in
-                                ModeOption(mode) { onPick(mode, rememberChoice) }
+                            VStack(spacing: 10) {
+                                ForEach(moreModes, id: \.self) { mode in
+                                    ModeOption(mode) { onPick(mode, rememberChoice) }
+                                }
                             }
+                            .id("moreModes")
                         }
                     }
 
@@ -343,6 +347,8 @@ struct ModePickerScreen: View {
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: geo.size.height, alignment: .center)
             }
+            .onChange(of: showMore) { _, open in reveal("moreModes", in: proxy, when: open) }
+          }
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
     }

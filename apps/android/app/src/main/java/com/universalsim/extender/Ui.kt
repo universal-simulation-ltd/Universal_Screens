@@ -16,6 +16,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -115,6 +120,23 @@ fun DisclosureLink(text: String, open: Boolean, onClick: () -> Unit, modifier: M
             modifier = Modifier.size(18.dp),
         )
     }
+}
+
+/**
+ * The suite rule for folds (Click-opened panels scroll fully on screen): put
+ * this on what a fold reveals and, when it appears, the page scrolls until all
+ * of it is on screen (or its top, if it is taller than the screen). The short
+ * wait lets the fold lay out first.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Modifier.revealOnAppear(): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) {
+        delay(80)
+        requester.bringIntoView()
+    }
+    return this.bringIntoViewRequester(requester)
 }
 
 /** The faint chevron at the end of a tappable row. */

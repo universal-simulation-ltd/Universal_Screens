@@ -31,6 +31,7 @@ struct ClickerView: View {
         VStack(spacing: 0) {
             ConnectedHeader(mode: .clicker, onSwitchMode: onSwitchMode, onDisconnect: onDisconnect)
             Divider()
+            ScrollViewReader { proxy in
             ScrollView {
             VStack(spacing: 16) {
                 previewImage(current, height: 200)
@@ -48,9 +49,11 @@ struct ClickerView: View {
 
                 Button(showMore ? "Fewer options" : "More options") { showMore.toggle() }
                     .disabled(locked)
-                if showMore { moreOptions.disabled(locked) }
+                if showMore { moreOptions.disabled(locked).id("clickerMore") }
             }
             .padding(24)
+            }
+            .onChange(of: showMore) { _, open in reveal("clickerMore", in: proxy, when: open) }
             }
         }
         .onAppear {

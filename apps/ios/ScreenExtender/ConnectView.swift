@@ -147,6 +147,7 @@ struct ConnectView: View {
 
     var body: some View {
         GeometryReader { geo in
+          ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 24) {
                     hero
@@ -169,6 +170,8 @@ struct ConnectView: View {
                 // Centre the hero when it fits; grow + scroll when hosts overflow.
                 .frame(minHeight: geo.size.height, alignment: .center)
             }
+            .onChange(of: showAdvanced) { _, open in reveal("advancedFold", in: proxy, when: open) }
+          }
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .onAppear {
@@ -485,6 +488,7 @@ struct ConnectView: View {
                 }
                 .padding(14)
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .id("advancedFold")
             }
         }
         .sheet(isPresented: $showTune) { TuneView() }

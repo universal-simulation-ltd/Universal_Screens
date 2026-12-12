@@ -985,7 +985,7 @@ fun ConnectScreen(
             DisclosureLink("Tune this app", open = false, onClick = onOpenTune)
         }
         if (showAdvanced) {
-            GroupedCard {
+            GroupedCard(Modifier.revealOnAppear()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionLabel("Connect by address")
                     FilledField(
@@ -1195,8 +1195,10 @@ fun ModePickerScreen(addr: String, onPick: (Mode, Boolean) -> Unit, onBack: () -
 
         DisclosureLink("More options", open = showMore, onClick = { showMore = !showMore })
         if (showMore) {
-            listOf(Mode.SECOND_SCREEN).forEach { m ->
-                ModeOption(m) { onPick(m, rememberChoice) }
+            Column(Modifier.revealOnAppear(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(Mode.SECOND_SCREEN).forEach { m ->
+                    ModeOption(m) { onPick(m, rememberChoice) }
+                }
             }
         }
 
@@ -1444,19 +1446,21 @@ fun ClickerScreen(session: ExtenderSession, addr: String) {
             Text(if (showMore) "Fewer options" else "More options")
         }
         if (showMore) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Button(onClick = { session.tapKey(HidKeys.HOME) }, enabled = !locked) { Text("First") }
-                Button(onClick = { session.tapKey(HidKeys.END) }, enabled = !locked) { Text("Last") }
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                // No universal "blank" key: PowerPoint uses B (black), Keynote / Google
-                // Slides use '.' — so expose both (see docs/M6-presentation-clicker.md).
-                Button(onClick = { session.tapKey(HidKeys.B) }, enabled = !locked) { Text("Blank (PPT)") }
-                Button(onClick = { session.tapKey(HidKeys.PERIOD) }, enabled = !locked) { Text("Blank (.)") }
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Button(onClick = { session.tapKey(HidKeys.F5) }, enabled = !locked) { Text("Start (F5)") }
-                Button(onClick = { session.tapKey(HidKeys.ESCAPE) }, enabled = !locked) { Text("End (Esc)") }
+            Column(Modifier.revealOnAppear(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Button(onClick = { session.tapKey(HidKeys.HOME) }, enabled = !locked) { Text("First") }
+                    Button(onClick = { session.tapKey(HidKeys.END) }, enabled = !locked) { Text("Last") }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    // No universal "blank" key: PowerPoint uses B (black), Keynote / Google
+                    // Slides use '.' — so expose both (see docs/M6-presentation-clicker.md).
+                    Button(onClick = { session.tapKey(HidKeys.B) }, enabled = !locked) { Text("Blank (PPT)") }
+                    Button(onClick = { session.tapKey(HidKeys.PERIOD) }, enabled = !locked) { Text("Blank (.)") }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Button(onClick = { session.tapKey(HidKeys.F5) }, enabled = !locked) { Text("Start (F5)") }
+                    Button(onClick = { session.tapKey(HidKeys.ESCAPE) }, enabled = !locked) { Text("End (Esc)") }
+                }
             }
         }
     }

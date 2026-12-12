@@ -27,6 +27,17 @@ extension Color {
 /// this client used to follow the OS with no choice at all. The Android client
 /// (`Theme.kt`) and the browser client (`index.html`) carry the same three
 /// choices with the same labels and the same stored words.
+/// The suite rule for folds (Click-opened panels scroll fully on screen): when a
+/// fold opens, scroll until what it revealed is on screen. Give the revealed
+/// view `.id(id)` inside a `ScrollViewReader`, and call this from
+/// `.onChange(of: open)`. The short wait lets the fold lay out first.
+func reveal(_ id: String, in proxy: ScrollViewProxy, when open: Bool) {
+    guard open else { return }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+        withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(id, anchor: .bottom) }
+    }
+}
+
 enum Appearance: String, CaseIterable, Identifiable {
     case light, dark, system
 
