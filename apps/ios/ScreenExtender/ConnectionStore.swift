@@ -79,6 +79,19 @@ enum ConnectionStore {
         save(list)
     }
 
+    /// Move the row for `from` to the address its computer is at now (found
+    /// nearby under the same name). A row already at `to` is folded into it.
+    static func readdress(from: String, to: String) {
+        guard from != to else { return }
+        var list = load()
+        guard let i = list.firstIndex(where: { $0.addr == from }) else { return }
+        var entry = list[i]
+        entry.addr = to
+        list.removeAll { $0.addr == from || $0.addr == to }
+        list.append(entry)
+        save(list)
+    }
+
     static func delete(addr: String) {
         save(load().filter { $0.addr != addr })
     }

@@ -116,6 +116,15 @@ object ConnectionStore {
         save(context, list)
     }
 
+    /** Move the row for [from] to the address its computer is at now (found
+     *  nearby under the same name). A row already at [to] is folded into it. */
+    fun readdress(context: Context, from: String, to: String) {
+        if (from == to) return
+        val list = load(context)
+        val entry = list.find { it.addr == from } ?: return
+        save(context, list.filterNot { it.addr == from || it.addr == to } + entry.copy(addr = to))
+    }
+
     fun delete(context: Context, addr: String) {
         save(context, load(context).filterNot { it.addr == addr })
     }

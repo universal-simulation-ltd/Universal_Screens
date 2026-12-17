@@ -886,6 +886,18 @@ fun ConnectScreen(
     }
 
     val visible = saved.filter { showHidden || !it.hidden }.sortedByDescending { it.lastConnected }
+    // A Nearby computer that is already saved is shown once, on its saved row
+    // with a Nearby chip, and connects as that row does: by easy connect where
+    // it has it, never through the PIN prompt (James, 2026-12-17: "It should
+    // just be in saved with a Unisim chip saying nearby and working with easy
+    // connect"). It is that row when the address matches, or else the computer
+    // name (its address may have changed since).
+    fun savedMatch(h: NearbyHost): SavedConnection? =
+        saved.firstOrNull { it.addr == h.addr }
+            ?: saved.filter { it.hostname.isNotBlank() && it.hostname.equals(h.name, ignoreCase = true) }
+                .maxByOrNull { it.lastConnected }
+    val nearbyOnly = nearby.filter { savedMatch(it) == null }
+    fun nearbyAddr(c: SavedConnection): String? = nearby.firstOrNull { savedMatch(it)?.addr == c.addr }?.addr
     val hasHidden = saved.any { it.hidden }
 
     Column(
@@ -938,9 +950,9 @@ fun ConnectScreen(
             )
         }
 
-        if (nearby.isNotEmpty()) {
+        if (nearbyOnly.isNotEmpty()) {
             SectionLabel("Nearby")
-            nearby.forEach { h ->
+            nearbyOnly.forEach { h ->
                 NearbyHostRow(host = h, onConnect = { nearbyPin = ""; nearbyTarget = h })
             }
         }
@@ -948,12 +960,24 @@ fun ConnectScreen(
         if (visible.isNotEmpty()) {
             SectionLabel("Saved computers")
             visible.forEach { c ->
+                val here = nearbyAddr(c)
                 SavedConnectionRow(
                     conn = c,
+                    nearby = here != null,
                     onConnect = {
+                        // Nearby at a new address: move the row there first, so
+                        // it stays one row (the pairing follows on connect, and
+                        // the account gets the new address when it connects).
+                        var addr = c.addr
+                        if (here != null && here != c.addr) {
+                            ConnectionStore.readdress(context, c.addr, here)
+                            accountScope.launch { Account.forget(context, c.addr) }
+                            addr = here
+                            reload()
+                        }
                         // Remembered mode → connect straight away; otherwise re-ask.
                         val m = runCatching { Mode.valueOf(c.mode) }.getOrNull()
-                        if (m != null) onConnect(c.addr, m, c.pin) else onPrepare(c.addr, c.pin)
+                        if (m != null) onConnect(addr, m, c.pin) else onPrepare(addr, c.pin)
                     },
                     onRename = { renameDraft = c.customName; renaming = c },
                     onToggleHide = { ConnectionStore.setHidden(context, c.addr, !c.hidden); reload() },
@@ -1133,6 +1157,22 @@ fun ConnectScreen(
     }
 }
 
+/** "Nearby" on a saved row whose computer is on this network now: the suite's
+ *  chip, the accent on its own light tint, as the mode chip. */
+@Composable
+private fun NearbyChip() {
+    Row(
+        modifier = Modifier
+            .background(BrandOrange.copy(alpha = 0.12f), RoundedCornerShape(50))
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Icon(painterResource(R.drawable.sym_lan), contentDescription = null, tint = BrandOrange, modifier = Modifier.size(12.dp))
+        Text("Nearby", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = BrandOrange)
+    }
+}
+
 /** One Nearby host: same card look as a saved row, but discovery-fed — no
  *  overflow menu (nothing to rename/forget; it vanishes when the host stops). */
 @Composable
@@ -1249,6 +1289,7 @@ private fun ModeOption(mode: Mode, onClick: () -> Unit) {
 @Composable
 private fun SavedConnectionRow(
     conn: SavedConnection,
+    nearby: Boolean = false,
     onConnect: () -> Unit,
     onRename: () -> Unit,
     onToggleHide: () -> Unit,
@@ -1281,7 +1322,10 @@ private fun SavedConnectionRow(
                         conn.hostname.isNotBlank() -> conn.hostname
                         else -> deviceFallback(conn.os)
                     }
-                    Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        if (nearby) NearbyChip()
+                    }
                     // Second line: the address (details), plus the remembered mode if
                     // there is one (tapping re-asks for the mode when there isn't).
                     val sub = if (conn.mode.isBlank()) conn.addr else "${conn.addr}  ·  ${modeLabel(conn.mode)}"

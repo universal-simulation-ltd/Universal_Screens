@@ -145,13 +145,36 @@ struct ConnectView: View {
         saved.filter { showHidden || !$0.hidden }.sorted { $0.lastConnected > $1.lastConnected }
     }
 
+    /// The saved computer a Nearby host is: the same address, or else the same
+    /// computer name (its address may have changed since). A Nearby computer
+    /// that is already saved is shown once, on its saved row with a Nearby
+    /// chip, and connects as that row does: by easy connect where it has it,
+    /// never through the PIN prompt (James, 2026-12-17: "It should just be in
+    /// saved with a Unisim chip saying nearby and working with easy connect").
+    private func savedMatch(_ host: NearbyHost) -> SavedConnection? {
+        if let same = saved.first(where: { $0.addr == host.addr }) { return same }
+        return saved
+            .filter { !$0.hostname.isEmpty && $0.hostname.caseInsensitiveCompare(host.name) == .orderedSame }
+            .max { $0.lastConnected < $1.lastConnected }
+    }
+
+    /// Nearby hosts that are not saved yet: only these get the Nearby group.
+    private var nearbyOnly: [NearbyHost] {
+        nearby.hosts.filter { savedMatch($0) == nil }
+    }
+
+    /// Where a saved computer is on the network right now, if it is nearby.
+    private func nearbyAddr(_ row: SavedConnection) -> String? {
+        nearby.hosts.first { savedMatch($0)?.addr == row.addr }?.addr
+    }
+
     var body: some View {
         GeometryReader { geo in
           ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 24) {
                     hero
-                    if !nearby.hosts.isEmpty { nearbyHosts }
+                    if !nearbyOnly.isEmpty { nearbyHosts }
                     if !visible.isEmpty { savedHosts }
                     if saved.contains(where: \.hidden) {
                         Button(showHidden ? "Hide hidden hosts" : "Show hidden hosts") {
@@ -300,7 +323,7 @@ struct ConnectView: View {
                 .foregroundStyle(.secondary)
                 .padding(.leading, 4)
             VStack(spacing: 10) {
-                ForEach(nearby.hosts) { host in nearbyRow(host) }
+                ForEach(nearbyOnly) { host in nearbyRow(host) }
             }
         }
     }
@@ -361,11 +384,19 @@ struct ConnectView: View {
     }
 
     private func savedRow(_ host: SavedConnection) -> some View {
-        Button {
+        let here = nearbyAddr(host)
+        return Button {
+            // Nearby at a new address: move the row there first, so it is
+            // still the one row (the pairing follows on connect).
+            var addr = host.addr
+            if let here, here != host.addr {
+                ConnectionStore.readdress(from: host.addr, to: here)
+                addr = here
+            }
             if let m = Mode(rawValue: host.mode) {
-                onConnect(host.addr, m, host.pin)
+                onConnect(addr, m, host.pin)
             } else {
-                onPrepare(host.addr, host.pin)
+                onPrepare(addr, host.pin)
             }
         } label: {
             HStack(spacing: 14) {
@@ -374,9 +405,12 @@ struct ConnectView: View {
                     .frame(width: 44, height: 44)
                     .background(Color.brandOrange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(savedTitle(host))
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(.primary)
+                    HStack(spacing: 6) {
+                        Text(savedTitle(host))
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(.primary)
+                        if here != nil { nearbyChip }
+                    }
                     Text(host.mode.isEmpty ? host.addr : "\(host.addr)  ·  \(modeLabel(host.mode))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -422,6 +456,20 @@ struct ConnectView: View {
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
+    }
+
+    /// "Nearby" on a saved row whose computer is on this network now: the
+    /// suite's chip, the accent on its own light tint, as the mode chip.
+    private var nearbyChip: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "dot.radiowaves.left.and.right")
+            Text("Nearby")
+        }
+        .font(.caption2.weight(.semibold))
+        .padding(.horizontal, 7).padding(.vertical, 3)
+        .background(Color.brandOrange.opacity(0.12), in: Capsule())
+        .foregroundStyle(Color.brandOrange)
+        .accessibilityLabel("Nearby")
     }
 
     // MARK: - Advanced (manual entry)
