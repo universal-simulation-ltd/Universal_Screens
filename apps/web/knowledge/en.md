@@ -69,7 +69,7 @@ Devices with easy connect reconnect without a PIN anyway. Your own PIN helps if 
 
 ## Paired devices
 
-**Actions ▸ Paired devices** on a Mac or Windows PC, or under **⚙** on Linux, lists the devices that have paired with the computer. A tick means easy connect: untick a device and it needs the PIN again. **Forget all paired devices** makes every one of them enter the PIN again. Do it if a phone or computer that paired is lost, or no longer yours.
+**Actions ▸ Paired devices** on a Mac or Windows PC, or under **⚙** on Linux, lists the devices that have paired with the computer. A tick means easy connect: untick a device and it needs the PIN again. **Forget all paired devices** makes every one of them enter the PIN again. Do it if a phone or computer that paired is lost, or no longer yours. Each time a device connects by easy connect, the computer says so in its window, and on a Mac or Windows PC with a notification too. Click **Manage paired devices**, or the notification, to open this list.
 
 While a device has easy connect, closing the window on a Mac or Windows PC keeps the host running (in the Dock on a Mac, minimised on the taskbar on Windows), and it starts when you sign in to the computer, so your phone can connect at any time. Two switches under **Paired devices** turn each of those off. On Linux the host still stops when you close its window.
 

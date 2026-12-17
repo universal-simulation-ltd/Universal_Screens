@@ -4,6 +4,38 @@ Newest entry first. Each dated `## Update` overrides anything older that conflic
 A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top.
 
+## Update — 2026-12-17 (Windows: easy connect built here; "Easy connect was used" toast)
+
+- **Easy connect compiles and tests on Windows** (`8101ca1`..`9031779`, the Mac
+  could not cross-build `ring` / `openh264-sys2`): `extender-host-windows`
+  builds debug and release (static CRT, as `build-installer.ps1`) with no new
+  warnings; tests pass for host-windows, host-ui (58), transport and core.
+  Nothing needed fixing.
+- **New: the toast** (`crates/host-windows/src/notify.rs`), the Windows half of
+  the Mac's notification. Each easy-connect arrival posts "Easy connect was
+  used" through host-ui's `set_easy_connect_notifier`; a click calls
+  `request_manage_paired()` and restores the window from the taskbar
+  (`ShowWindow`/`SetForegroundWindow` on the HWND the GUI records each frame).
+  Posted under AppUserModelID `UNISIM.UniversalScreens`, registered at start in
+  `HKCU\Software\Classes\AppUserModelId\…` (DisplayName + IconUri) and by the
+  installer's new `[Registry]` section (deleted on uninstall). The process keeps
+  its default AUMID, so taskbar grouping and pinned shortcuts don't change.
+- **Verified:** `cargo test -p extender-host-windows -- --ignored a_real_toast`
+  posts a real toast: the notifier's `Setting` is Enabled, Windows keeps it in
+  `History` under our AUMID and records `LastNotificationAddedTime`.
+  ⚠️ **Not seen on screen** (another app's sticky notification sat in front)
+  and **the click is untested**. The GUI was not launched: its saved
+  `auto_connect` is true, so a `target\` exe would start serving on 0.0.0.0
+  and raise a firewall prompt. A toast clicked from the notification centre
+  after the host quits does nothing (no COM activator, by choice).
+- Knowledge base, 8 languages: the Paired devices article says the computer
+  tells you each time easy connect is used, with a notification on Mac and
+  Windows; `knowledge.test.mjs` passes.
+- **Still left:** the Linux build of the easy connect edits (Linux box), and the
+  whole flow driven by hand on SPECTRE: pair with the code, answer Allow easy
+  connect?, close the window (minimises), sign out/in (starts minimised from
+  the Run key), reconnect without the code (window notice + toast, click it).
+
 ## Update — 2026-12-07 (local Windows build of main installed on SPECTRE)
 
 - **Installed on SPECTRE:** a local build of `d630458` from

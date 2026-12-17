@@ -67,6 +67,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         options,
         Box::new(move |cc| {
             let mut app = HostApp::new(cc);
+            // "Easy connect was used" as a Windows notification too.
+            crate::notify::init();
             // Keep the Run value in step: the app may have moved, or easy
             // connect been switched off while it was not running.
             app.sync_sign_in();
@@ -968,6 +970,8 @@ impl eframe::App for HostApp {
         // Colour the title bar to match the app (not the OS), when the theme changes.
         let dark = ctx.style().visuals.dark_mode;
         if let Some(hwnd) = window_hwnd(frame) {
+            // For a click on the "Easy connect was used" toast to restore.
+            crate::notify::set_window(hwnd);
             if self.caption_dark != Some(dark) {
                 self.caption_dark = Some(dark);
                 set_title_bar(hwnd, ctx.style().visuals.panel_fill, dark);
@@ -1000,7 +1004,8 @@ impl eframe::App for HostApp {
         if show_easy_connect_question(ctx, "from anywhere on your network, even when this window is closed").is_some() {
             self.sync_sign_in();
         }
-        // "Easy connect was used", and the Paired devices window it opens.
+        // "Easy connect was used", and the Paired devices window it (or a
+        // click on the toast, see notify.rs) opens.
         let background = &mut self.background;
         if extender_host_ui::show_easy_connect_notice(ctx, &mut self.paired_panel, |ui, easy| {
             background.ui(ui, easy, "on the taskbar")

@@ -37,6 +37,12 @@ windows = { version = "0.62", features = [
     "Win32_Graphics_Dwm",
     # Starting at sign-in for easy connect: the per-user Run key (src/background.rs).
     "Win32_System_Registry",
+    # "Easy connect was used" as a toast (src/notify.rs).
+    "UI_Notifications",
+    "Data_Xml_Dom",
+    "Foundation",
+    "Win32_System_Com",
+    "Foundation_Collections",
 ] }
 # Snapshots: encode the captured screen to JPEG. PNG: decode the embedded UNI·SIM
 # logo for the connection QR.

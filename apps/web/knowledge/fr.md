@@ -69,7 +69,7 @@ Les appareils avec connexion facile se reconnectent de toute façon sans code PI
 
 ## Appareils associés
 
-**Actions ▸ Paired devices** sur un Mac ou un PC Windows, ou sous **⚙** sous Linux, liste les appareils associés à l'ordinateur. Une coche signifie connexion facile : décochez un appareil et il lui faudra de nouveau le code PIN. **Forget all paired devices** oblige chacun d'eux à saisir de nouveau le code PIN. Faites-le si un téléphone ou un ordinateur associé est perdu, ou ne vous appartient plus.
+**Actions ▸ Paired devices** sur un Mac ou un PC Windows, ou sous **⚙** sous Linux, liste les appareils associés à l'ordinateur. Une coche signifie connexion facile : décochez un appareil et il lui faudra de nouveau le code PIN. **Forget all paired devices** oblige chacun d'eux à saisir de nouveau le code PIN. Faites-le si un téléphone ou un ordinateur associé est perdu, ou ne vous appartient plus. Chaque fois qu'un appareil se connecte par connexion facile, l'ordinateur l'indique dans sa fenêtre et, sur un Mac ou un PC Windows, par une notification aussi. Cliquez sur **Manage paired devices**, ou sur la notification, pour ouvrir cette liste.
 
 Tant qu'un appareil a la connexion facile, fermer la fenêtre sur un Mac ou un PC Windows laisse l'hôte en marche (dans le Dock sur un Mac, réduit dans la barre des tâches sous Windows), et il démarre quand vous ouvrez votre session sur l'ordinateur, pour que votre téléphone puisse se connecter à tout moment. Deux interrupteurs sous **Paired devices** désactivent chacun de ces comportements. Sous Linux, l'hôte s'arrête toujours quand vous fermez sa fenêtre.
 

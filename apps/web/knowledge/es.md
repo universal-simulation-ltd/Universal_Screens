@@ -69,7 +69,7 @@ Los dispositivos con conexión fácil vuelven a conectarse sin PIN de todos modo
 
 ## Dispositivos vinculados
 
-**Actions ▸ Paired devices** en un Mac o un PC con Windows, o en **⚙** en Linux, muestra los dispositivos vinculados con el ordenador. Una marca indica conexión fácil: quite la marca de un dispositivo y volverá a necesitar el PIN. **Forget all paired devices** hace que todos ellos tengan que volver a introducir el PIN. Hágalo si pierde un teléfono u ordenador vinculado, o si ya no es suyo.
+**Actions ▸ Paired devices** en un Mac o un PC con Windows, o en **⚙** en Linux, muestra los dispositivos vinculados con el ordenador. Una marca indica conexión fácil: quite la marca de un dispositivo y volverá a necesitar el PIN. **Forget all paired devices** hace que todos ellos tengan que volver a introducir el PIN. Hágalo si pierde un teléfono u ordenador vinculado, o si ya no es suyo. Cada vez que un dispositivo se conecta con conexión fácil, el ordenador lo indica en su ventana y, en un Mac o un PC con Windows, también con una notificación. Haga clic en **Manage paired devices**, o en la notificación, para abrir esta lista.
 
 Mientras un dispositivo tenga conexión fácil, cerrar la ventana en un Mac o un PC con Windows mantiene el host en marcha (en el Dock en un Mac, minimizado en la barra de tareas en Windows), y se inicia cuando usted inicia sesión en el ordenador, para que su teléfono pueda conectarse en cualquier momento. Dos interruptores en **Paired devices** desactivan cada una de esas opciones. En Linux, el host sigue deteniéndose cuando cierra su ventana.
 

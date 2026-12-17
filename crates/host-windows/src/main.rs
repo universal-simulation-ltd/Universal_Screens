@@ -10,6 +10,7 @@ mod background;
 mod discovery;
 mod firewall;
 mod gui;
+mod notify;
 mod qr;
 mod snapshot;
 mod stream;

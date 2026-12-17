@@ -107,6 +107,13 @@ Name: "{group}\{#AppName}";     Filename: "{app}\{#HostExe}"; IconFilename: "{ap
 Name: "{group}\Read me";        Filename: "{app}\README.txt"; Components: host
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#HostExe}"; IconFilename: "{app}\app-icon.ico"; Tasks: desktopicon; Components: host
 
+[Registry]
+; The "Easy connect was used" toast posts under this AppUserModelID
+; (crates/host-windows/src/notify.rs, which writes the same values at start so
+; a moved app re-points its icon). Declared here so uninstalling removes it.
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\UNISIM.UniversalScreens"; ValueType: string; ValueName: "DisplayName"; ValueData: "{#AppName}"; Flags: uninsdeletekey; Components: host
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\UNISIM.UniversalScreens"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\app-icon.ico"; Components: host
+
 [Run]
 Filename: "{app}\{#HostExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent; Components: host
 

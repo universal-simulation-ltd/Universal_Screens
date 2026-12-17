@@ -69,7 +69,7 @@ I dispositivi con connessione facile si ricollegano comunque senza PIN. Un PIN t
 
 ## Dispositivi associati
 
-**Actions ▸ Paired devices** su un Mac o un PC Windows, oppure sotto **⚙** su Linux, elenca i dispositivi associati al computer. Un segno di spunta indica la connessione facile: togli la spunta a un dispositivo e gli servirà di nuovo il PIN. **Forget all paired devices** costringe ognuno di loro a inserire di nuovo il PIN. Fallo se un telefono o un computer associato va perso, o non è più tuo.
+**Actions ▸ Paired devices** su un Mac o un PC Windows, oppure sotto **⚙** su Linux, elenca i dispositivi associati al computer. Un segno di spunta indica la connessione facile: togli la spunta a un dispositivo e gli servirà di nuovo il PIN. **Forget all paired devices** costringe ognuno di loro a inserire di nuovo il PIN. Fallo se un telefono o un computer associato va perso, o non è più tuo. Ogni volta che un dispositivo si collega con la connessione facile, il computer lo segnala nella sua finestra e, su un Mac o un PC Windows, anche con una notifica. Fai clic su **Manage paired devices**, o sulla notifica, per aprire questo elenco.
 
 Finché un dispositivo ha la connessione facile, chiudere la finestra su un Mac o un PC Windows lascia l'host in esecuzione (nel Dock su un Mac, ridotto a icona sulla barra delle applicazioni su Windows), e si avvia quando accedi al computer, così il telefono può collegarsi in qualsiasi momento. Due interruttori sotto **Paired devices** disattivano ciascuna di queste cose. Su Linux l'host si chiude ancora quando chiudi la sua finestra.
 

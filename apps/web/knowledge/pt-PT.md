@@ -69,7 +69,7 @@ Os dispositivos com ligação fácil voltam a ligar-se sem PIN de qualquer forma
 
 ## Dispositivos emparelhados
 
-**Actions ▸ Paired devices** num Mac ou PC com Windows, ou em **⚙** no Linux, mostra os dispositivos emparelhados com o computador. Um visto indica ligação fácil: retire o visto de um dispositivo e ele volta a precisar do PIN. **Forget all paired devices** obriga cada um deles a introduzir de novo o PIN. Faça-o se perder um telemóvel ou computador emparelhado, ou se deixar de ser seu.
+**Actions ▸ Paired devices** num Mac ou PC com Windows, ou em **⚙** no Linux, mostra os dispositivos emparelhados com o computador. Um visto indica ligação fácil: retire o visto de um dispositivo e ele volta a precisar do PIN. **Forget all paired devices** obriga cada um deles a introduzir de novo o PIN. Faça-o se perder um telemóvel ou computador emparelhado, ou se deixar de ser seu. Sempre que um dispositivo se liga por ligação fácil, o computador indica-o na janela e, num Mac ou PC com Windows, também com uma notificação. Clique em **Manage paired devices**, ou na notificação, para abrir esta lista.
 
 Enquanto um dispositivo tiver ligação fácil, fechar a janela num Mac ou PC com Windows mantém o anfitrião em execução (na Dock num Mac, minimizado na barra de tarefas no Windows), e este arranca quando inicia sessão no computador, para que o seu telemóvel se possa ligar a qualquer momento. Dois interruptores em **Paired devices** desativam cada uma dessas opções. No Linux, o anfitrião continua a parar quando fecha a janela.
 

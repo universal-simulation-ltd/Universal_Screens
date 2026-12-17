@@ -69,7 +69,7 @@ Dispositivos com conexão fácil se reconectam sem PIN de qualquer forma. Um PIN
 
 ## Dispositivos pareados
 
-**Actions ▸ Paired devices** em um Mac ou PC com Windows, ou em **⚙** no Linux, lista os dispositivos pareados com o computador. Uma marca de seleção indica conexão fácil: desmarque um dispositivo e ele vai precisar do PIN de novo. **Forget all paired devices** faz com que todos eles precisem digitar o PIN de novo. Faça isso se um celular ou computador pareado for perdido ou não for mais seu.
+**Actions ▸ Paired devices** em um Mac ou PC com Windows, ou em **⚙** no Linux, lista os dispositivos pareados com o computador. Uma marca de seleção indica conexão fácil: desmarque um dispositivo e ele vai precisar do PIN de novo. **Forget all paired devices** faz com que todos eles precisem digitar o PIN de novo. Faça isso se um celular ou computador pareado for perdido ou não for mais seu. Sempre que um dispositivo se conecta por conexão fácil, o computador avisa na janela dele e, em um Mac ou PC com Windows, também com uma notificação. Clique em **Manage paired devices**, ou na notificação, para abrir esta lista.
 
 Enquanto um dispositivo tiver conexão fácil, fechar a janela em um Mac ou PC com Windows mantém o host funcionando (no Dock no Mac, minimizado na barra de tarefas no Windows), e ele inicia quando você entra no computador, para que seu celular possa se conectar a qualquer momento. Duas chaves em **Paired devices** desativam cada uma dessas coisas. No Linux, o host ainda para quando você fecha a janela dele.
 
