@@ -2,8 +2,10 @@
 //!
 //! Run: cargo run -p extender-host-macos               (GUI, default 0.0.0.0:9000)
 //!      cargo run -p extender-host-macos -- 0.0.0.0:9000  (headless)
+//!      cargo run -p extender-host-macos -- --background  (GUI, window hidden: a sign-in start)
 //! Requires Screen Recording + Accessibility permissions on first run.
 
+mod background;
 mod discovery;
 mod gui;
 mod host;
@@ -33,7 +35,7 @@ pub(crate) enum HostEvent {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     match std::env::args().nth(1) {
-        Some(addr) if addr != "--gui" => run_cli(&addr),
+        Some(addr) if addr != "--gui" && addr != extender_host_ui::BACKGROUND_ARG => run_cli(&addr),
         _ => gui::run(),
     }
 }

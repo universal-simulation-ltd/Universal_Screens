@@ -247,6 +247,11 @@ impl eframe::App for HostApp {
         // the mouse.
         ctx.request_repaint_after(Duration::from_secs(1));
 
+        // "Allow easy connect?" for a device that just paired with the code.
+        // This host does not keep running with its window closed (host-ui's
+        // `background`), so it says so.
+        let _ = extender_host_ui::show_easy_connect_question(ctx, "from anywhere on your network while this window is open");
+
         egui::CentralPanel::default().show(ctx, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
                 ui.add_space(6.0);
@@ -280,7 +285,7 @@ impl eframe::App for HostApp {
                                 }
                             });
                             ui.menu_button("🔗  Paired devices", |ui| {
-                                self.paired_panel.ui(ui);
+                                let _ = self.paired_panel.ui(ui);
                             });
                         })
                         .response

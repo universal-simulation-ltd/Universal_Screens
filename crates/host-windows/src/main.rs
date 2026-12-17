@@ -6,6 +6,7 @@
 //! Run: cargo run -p extender-host-windows [-- BIND_ADDR]   (default 0.0.0.0:9000)
 //! Windows-only (uses Win32 `SendInput`); will not compile on other platforms.
 
+mod background;
 mod discovery;
 mod firewall;
 mod gui;
@@ -69,7 +70,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // An explicit bind address (used by scripts) runs headless on the console;
     // no argument launches the GUI host window.
     match std::env::args().nth(1) {
-        Some(addr) if addr != "--gui" => run_cli(&addr),
+        Some(addr) if addr != "--gui" && addr != extender_host_ui::BACKGROUND_ARG => run_cli(&addr),
         _ => gui::run(),
     }
 }

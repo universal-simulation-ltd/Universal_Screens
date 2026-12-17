@@ -12,10 +12,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
+use std::time::{Duration, Instant};
+
 use eframe::egui;
 use serde::{Deserialize, Serialize};
 
+use crate::background;
 use crate::{serve_loop, HostEvent};
+use extender_host_ui::{easy_connect_in_use, show_easy_connect_question, BackgroundPrefs, BACKGROUND_KEY};
 
 // The window chrome and helpers this host shares with the Windows one. See that
 // crate's docs for what deliberately stays forked (HostApp, RecentConn,
@@ -58,6 +62,12 @@ struct HostApp {
     /// "Paired devices": who reconnects without the PIN, and Forget. See
     /// host-ui's `pairing` module.
     paired_panel: extender_host_ui::PairedDevicesPanel,
+    /// Keep running in the Dock with the window closed, and start at sign-in,
+    /// while a device has easy connect (host-ui's `background`).
+    background: BackgroundPrefs,
+    /// When the window was last hidden to the Dock (None = showing). The Dock
+    /// click that brings it back is noticed in `update`.
+    hidden_since: Option<Instant>,
     /// Actions ▸ Advanced ▸ Knowledge base. The articles are the shared ones in
     /// `apps/web/knowledge/`, embedded by host-ui.
     knowledge: KnowledgeReader,
@@ -143,6 +153,8 @@ impl HostApp {
             own_pin,
             own_pin_editor: OwnPinEditor::default(),
             paired_panel: extender_host_ui::PairedDevicesPanel::default(),
+            background: storage.and_then(|s| eframe::get_value(s, BACKGROUND_KEY)).unwrap_or_default(),
+            hidden_since: None,
             knowledge: KnowledgeReader::with_language(
                 storage.and_then(|s| eframe::get_value::<String>(s, KB_LANGUAGE_KEY)),
             ),
@@ -261,6 +273,41 @@ impl HostApp {
         }
         if ctx.input(|i| i.pointer.any_click() || i.key_pressed(egui::Key::Escape)) {
             self.qr_zoom = None;
+        }
+    }
+
+    /// Start at sign-in exactly when a device has easy connect and that has
+    /// not been switched off. Called at start and after every change. Only an
+    /// installed app touches the login item: a `cargo run` build would point it
+    /// at a binary in `target/`.
+    fn sync_sign_in(&self) {
+        if !background::is_bundled() {
+            return;
+        }
+        let wanted = self.background.start_at_sign_in(easy_connect_in_use());
+        if let Err(e) = background::set_start_at_sign_in(wanted) {
+            eprintln!("could not change starting at sign-in ({e})");
+        }
+    }
+
+    /// Hide the window and the app to the Dock, still serving.
+    fn hide_to_dock(&mut self, ctx: &egui::Context) {
+        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        background::App::hide();
+        self.hidden_since = Some(Instant::now());
+    }
+
+    /// While hidden: bring the window back once the app is unhidden (a Dock
+    /// click, opening it again, Cmd-Tab), and otherwise check twice a second.
+    /// The grace period lets the hide itself land first.
+    fn watch_dock(&mut self, ctx: &egui::Context) {
+        let Some(since) = self.hidden_since else { return };
+        if since.elapsed() > Duration::from_millis(600) && !background::App::is_hidden() {
+            self.hidden_since = None;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        } else {
+            ctx.request_repaint_after(Duration::from_millis(500));
         }
     }
 
@@ -667,7 +714,12 @@ impl HostApp {
                     }
                 });
                 ui.menu_button("🔗  Paired devices", |ui| {
-                    self.paired_panel.ui(ui);
+                    let mut changed = self.paired_panel.ui(ui);
+                    let easy = self.paired_panel.any_easy_connect();
+                    changed |= self.background.ui(ui, easy, "in the Dock");
+                    if changed {
+                        self.sync_sign_in();
+                    }
                 });
                 ui.horizontal(|ui| {
                     ui.label("Port");
@@ -932,6 +984,7 @@ impl eframe::App for HostApp {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         eframe::set_value(storage, VIEWER_KEY, &self.viewer.prefs());
         eframe::set_value(storage, "auto_connect", &self.auto_connect);
+        eframe::set_value(storage, BACKGROUND_KEY, &self.background);
         eframe::set_value(storage, "dark_mode", &self.dark_mode);
         eframe::set_value(storage, OWN_PIN_KEY, &self.own_pin);
         eframe::set_value(storage, KB_LANGUAGE_KEY, &self.knowledge.language);
@@ -961,11 +1014,26 @@ impl eframe::App for HostApp {
             None => egui::ThemePreference::System,
         });
 
+        // Closing the window keeps the host running in the Dock while a device
+        // has easy connect (and it is serving); otherwise it quits as before.
+        if ctx.input(|i| i.viewport().close_requested())
+            && self.running
+            && self.background.keep_running(easy_connect_in_use())
+        {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.hide_to_dock(ctx);
+        }
+        self.watch_dock(ctx);
+
         // The sign-in window, when the profile menu's account row opened it.
         // Draws nothing otherwise, and drains its worker thread either way.
         show_account_window(ctx, &mut self.account);
         // The knowledge base, when Actions ▸ Advanced opened it.
         show_knowledge_window(ctx, &mut self.knowledge);
+        // "Allow easy connect?" for a device that just paired with the code.
+        if show_easy_connect_question(ctx, "from anywhere on your network, even when this window is closed").is_some() {
+            self.sync_sign_in();
+        }
 
         paint_brand_strip(ctx);
 
@@ -1049,7 +1117,7 @@ impl eframe::App for HostApp {
                             ui.label(egui::RichText::new("What's protected").strong());
                             ui.label("• A 4-digit pairing PIN is required to connect — scanning the QR fills it in automatically.");
                             ui.label("• The PIN changes every time the host starts, unless you choose your own in the Actions menu.");
-                            ui.label("• The host only accepts connections while this window is open; close it to stop.");
+                            ui.label("• The host only accepts connections while it is running. Once a device has easy connect, closing this window keeps it running in the Dock: quit it from the Dock to stop.");
                             // ⚠️ CORRECTED 2026-08-29 — see the twin comment in
                             // host-windows. The old bullets said the traffic was
                             // unencrypted and the PIN "not encryption"; both
@@ -1064,7 +1132,8 @@ impl eframe::App for HostApp {
                             ui.label("• The PIN is what the encryption is built on, so anyone who has it (or sees the QR) can connect and control this Mac.");
                             ui.label("• An old client that predates the encryption can still connect in plaintext; the host logs a warning when one does.");
                             ui.label("• A PIN you chose keeps working until you change it, for anyone who has learned it.");
-                            ui.label("• That pause is for everyone: while someone keeps guessing, your own devices have to wait too. And there's no per-device approval.");
+                            ui.label("• That pause is for everyone: while someone keeps guessing, your own devices have to wait too.");
+                            ui.label("• A device you allow easy connect can connect without the PIN whenever the host is running, so allow only your own, and untick it under Paired devices if it is lost.");
                             ui.label("• The host listens on all network interfaces on its port.");
                             ui.add_space(6.0);
                             ui.small("Tip: regenerate the PIN (Actions menu) after sharing your screen.");
@@ -1121,14 +1190,26 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     } else if let Some(rgba) = crate::qr::app_icon_rgba(64) {
         viewport = viewport.with_icon(egui::IconData { rgba, width: 64, height: 64 });
     }
+    // Started at sign-in for easy connect: serve, with no window, from the Dock.
+    let in_background = extender_host_ui::started_in_background();
+    if in_background {
+        viewport = viewport.with_visible(false);
+    }
     let options = eframe::NativeOptions { viewport, ..Default::default() };
     eframe::run_native(
         "Universal Screens Host",
         options,
-        Box::new(|cc| {
+        Box::new(move |cc| {
             let mut app = HostApp::new(cc);
+            // Keep the login item in step: the app may have moved, or easy
+            // connect been switched off while it was not running.
+            app.sync_sign_in();
+            if in_background {
+                background::App::hide();
+                app.hidden_since = Some(Instant::now());
+            }
             #[cfg_attr(not(debug_assertions), allow(unused_mut))]
-            let mut autostart = app.auto_connect;
+            let mut autostart = app.auto_connect || in_background;
             // Debug builds only: SCREENS_OPEN_KB=list (or an article id, and
             // SCREENS_KB_LANGUAGE=fr for a language) opens the knowledge base
             // at start, so the reader can be screenshotted without clicking

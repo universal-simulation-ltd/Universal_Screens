@@ -18,7 +18,20 @@
 //! version 1
 //! identity <secret, 64 hex> <public, 64 hex>
 //! peer <public, 64 hex> <paired at, unix seconds> <label, rest of line>
+//! no-easy-connect <public, 64 hex>
 //! ```
+//!
+//! ## Easy connect (hosts only)
+//!
+//! A host that pairs a device with the code asks its owner whether to **allow
+//! easy connect**: coming back by key alone, with no code. Until that is
+//! answered yes the device is listed but waiting, written as a
+//! `no-easy-connect` line, and a reconnect by key is told to pair again
+//! ([`PairingStore::allows_easy_connect`]). A `peer` with no such line is
+//! allowed, which is what every file written before the question existed
+//! means: those devices keep coming back as they always did. A version that
+//! predates this skips the unknown line and lets the device in, as it did
+//! before.
 //!
 //! ⚠️ **It holds a secret key.** It is written `0600` on unix and lives in the
 //! per-user config folder on Windows. Anyone who copies it can impersonate this
@@ -96,6 +109,10 @@ pub struct PairedPeer {
     pub paired_at: u64,
     /// Free text for a person: the address it paired from, a device name.
     pub label: String,
+    /// Whether it may come back by key alone, without the code. Always true on
+    /// a client (it trusts the hosts it paired with); on a host, only once the
+    /// owner has allowed easy connect for it.
+    pub easy_connect: bool,
 }
 
 /// This device's identity plus the peers it trusts, optionally backed by a file.
@@ -193,16 +210,63 @@ impl PairingStore {
         self.peers.iter().any(|p| &p.key == key)
     }
 
+    /// Whether `key` may connect by key alone, with no code: paired, and easy
+    /// connect allowed for it.
+    #[must_use]
+    pub fn allows_easy_connect(&self, key: &[u8; KEY_LEN]) -> bool {
+        self.peers.iter().any(|p| &p.key == key && p.easy_connect)
+    }
+
+    /// Whether `key` is paired but its easy connect question is unanswered (or
+    /// was answered "not now"): what a host asks about after the hello.
+    #[must_use]
+    pub fn awaits_easy_connect(&self, key: &[u8; KEY_LEN]) -> bool {
+        self.peers.iter().any(|p| &p.key == key && !p.easy_connect)
+    }
+
     /// Remember `key` as paired (refreshing its label and time if already
     /// known), and save.
     ///
     /// # Errors
     /// If the file cannot be written. The in-memory list is updated regardless.
     pub fn remember(&mut self, key: [u8; KEY_LEN], label: &str) -> io::Result<()> {
+        self.remember_as(key, label, true)
+    }
+
+    /// A host's half of [`remember`](Self::remember): `key` has just paired
+    /// with the code. A device new to the list waits for its owner to allow
+    /// easy connect; one already on it keeps the answer it has (a phone that
+    /// lost its own pairing file and pairs again is not asked twice).
+    ///
+    /// # Errors
+    /// If the file cannot be written. The in-memory list is updated regardless.
+    pub fn remember_pairing(&mut self, key: [u8; KEY_LEN], label: &str) -> io::Result<()> {
+        let allowed = self.allows_easy_connect(&key);
+        self.remember_as(key, label, allowed)
+    }
+
+    fn remember_as(&mut self, key: [u8; KEY_LEN], label: &str, easy_connect: bool) -> io::Result<()> {
         let label: String = label.chars().filter(|c| !c.is_control()).take(120).collect();
         self.peers.retain(|p| p.key != key);
-        self.peers.push(PairedPeer { key, paired_at: unix_now(), label });
+        self.peers.push(PairedPeer { key, paired_at: unix_now(), label, easy_connect });
         self.save()
+    }
+
+    /// Answer the easy connect question for a paired `key`: allowed, it comes
+    /// back with no code; not, it needs the code each time. The file is
+    /// re-read first, so a pairing or a "Forget" made elsewhere is not undone.
+    /// Returns whether `key` was on the list.
+    ///
+    /// # Errors
+    /// If the file cannot be re-read or written.
+    pub fn set_easy_connect(&mut self, key: &[u8; KEY_LEN], allowed: bool) -> io::Result<bool> {
+        self.reload()?;
+        let Some(peer) = self.peers.iter_mut().find(|p| &p.key == key) else { return Ok(false) };
+        if peer.easy_connect != allowed {
+            peer.easy_connect = allowed;
+            self.save()?;
+        }
+        Ok(true)
     }
 
     /// Give an already-paired `key` a new label — the device name its hello
@@ -265,6 +329,9 @@ impl PairingStore {
         );
         for p in &self.peers {
             text.push_str(&format!("peer {} {} {}\n", to_hex(&p.key), p.paired_at, p.label));
+            if !p.easy_connect {
+                text.push_str(&format!("no-easy-connect {}\n", to_hex(&p.key)));
+            }
         }
         write_private(path, text.as_bytes())
     }
@@ -296,7 +363,8 @@ fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
 fn parse(text: &str) -> io::Result<(Identity, Vec<PairedPeer>)> {
     let bad = |why: &str| io::Error::new(io::ErrorKind::InvalidData, format!("pairing file: {why}"));
     let mut identity = None;
-    let mut peers = Vec::new();
+    let mut peers: Vec<PairedPeer> = Vec::new();
+    let mut waiting = Vec::new();
     for line in text.lines() {
         let line = line.trim_end();
         if line.is_empty() || line.starts_with('#') {
@@ -318,10 +386,18 @@ fn parse(text: &str) -> io::Result<(Identity, Vec<PairedPeer>)> {
                 let key = fields.next().and_then(from_hex).ok_or_else(|| bad("bad peer key"))?;
                 let paired_at = fields.next().and_then(|t| t.parse().ok()).unwrap_or(0);
                 let label = fields.next().unwrap_or("").to_owned();
-                peers.push(PairedPeer { key, paired_at, label });
+                peers.push(PairedPeer { key, paired_at, label, easy_connect: true });
+            }
+            "no-easy-connect" => {
+                waiting.push(from_hex(rest).ok_or_else(|| bad("bad no-easy-connect key"))?);
             }
             // An unknown record from a later version is skipped, not fatal.
             _ => {}
+        }
+    }
+    for peer in &mut peers {
+        if waiting.contains(&peer.key) {
+            peer.easy_connect = false;
         }
     }
     Ok((identity.ok_or_else(|| bad("no identity"))?, peers))
@@ -473,6 +549,58 @@ mod tests {
         let reopened = PairingStore::open(&path).unwrap();
         assert_eq!(reopened.peers().len(), 1, "a newline in a label must not add a peer");
         let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn a_new_pairing_waits_for_easy_connect_and_the_answer_is_kept() {
+        let path = temp_path("easy");
+        let mut store = PairingStore::open(&path).unwrap();
+        store.remember_pairing([7u8; 32], "192.168.1.20").unwrap();
+        assert!(store.is_paired(&[7u8; 32]));
+        assert!(!store.allows_easy_connect(&[7u8; 32]), "unanswered is not allowed");
+        assert!(store.awaits_easy_connect(&[7u8; 32]));
+
+        // Waiting survives a reopen.
+        let mut other = PairingStore::open(&path).unwrap();
+        assert!(other.awaits_easy_connect(&[7u8; 32]));
+
+        // Allowed in one copy (the window) reaches the other (the accept loop).
+        assert!(other.set_easy_connect(&[7u8; 32], true).unwrap());
+        store.reload().unwrap();
+        assert!(store.allows_easy_connect(&[7u8; 32]));
+
+        // Pairing with the code again keeps the answer.
+        store.remember_pairing([7u8; 32], "Pixel 8").unwrap();
+        assert!(PairingStore::open(&path).unwrap().allows_easy_connect(&[7u8; 32]));
+
+        // And it can be taken back.
+        assert!(store.set_easy_connect(&[7u8; 32], false).unwrap());
+        assert!(!PairingStore::open(&path).unwrap().allows_easy_connect(&[7u8; 32]));
+        assert!(!store.set_easy_connect(&[8u8; 32], true).unwrap(), "an unpaired key is not added");
+        assert!(!store.is_paired(&[8u8; 32]));
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// Every file written before the question existed: its devices came back
+    /// with no code, and must keep doing so after the update.
+    #[test]
+    fn devices_paired_before_easy_connect_existed_keep_it() {
+        let path = temp_path("easy-old");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let id = to_hex(&[1u8; 32]);
+        fs::write(&path, format!("{HEADER}\nversion 1\nidentity {id} {id}\npeer {} 1790000000 Pixel 8\n", to_hex(&[7u8; 32])))
+            .unwrap();
+        let store = PairingStore::open(&path).unwrap();
+        assert!(store.allows_easy_connect(&[7u8; 32]));
+        assert_eq!(store.peers()[0].label, "Pixel 8");
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn a_client_trusts_the_hosts_it_remembers() {
+        let mut store = PairingStore::ephemeral().unwrap();
+        store.remember([7u8; 32], "192.168.1.20:9000").unwrap();
+        assert!(store.allows_easy_connect(&[7u8; 32]));
     }
 
     #[test]

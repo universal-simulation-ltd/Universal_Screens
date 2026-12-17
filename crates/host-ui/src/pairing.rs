@@ -1,14 +1,21 @@
-//! The host's paired devices: where they are kept, and the window panel that
-//! lists them and forgets them.
+//! The host's paired devices: where they are kept, the question each new one
+//! raises, and the window panel that lists them and forgets them.
 //!
-//! A device that pairs with the code once (SPAKE2 — see
-//! `crates/transport/src/handshake.rs`) is remembered by its key and comes back
-//! without the code, even after the host restarts with a new PIN. So the PIN no
-//! longer decides who can connect *again*; this list does, and "Forget" is how a
-//! lost phone stops being able to. One copy here, so the three hosts cannot
+//! A device that pairs with the code (SPAKE2, see
+//! `crates/transport/src/handshake.rs`) is remembered by its key. Whether it may
+//! come back **without** the code is the owner's call, asked once in the host
+//! window: **Allow easy connect?** (2026-12-17). Until that is answered yes it
+//! needs the code every time; once it is, it comes back with no code, even after
+//! the host restarts with a new PIN. So the PIN no longer decides who can
+//! connect *again*; this list does, and unticking a device, or "Forget", is how
+//! a lost phone stops being able to. One copy here, so the three hosts cannot
 //! disagree about it.
+//!
+//! Devices paired before the question existed keep easy connect: they already
+//! came back without the code, and an update must not strand them.
 
 use std::path::PathBuf;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
@@ -42,7 +49,9 @@ pub fn pairing_store() -> PairingStore {
     }
 }
 
-/// Put a paired device's name on its line in the list.
+/// Put a paired device's name on its line in the list, and if it has just
+/// paired with the code and easy connect is not yet allowed for it, ask the
+/// owner (see [`show_easy_connect_question`]).
 ///
 /// The handshake that remembers a device runs before its hello, so it can only
 /// file it under its address; the hello then says what the device is called.
@@ -52,9 +61,103 @@ pub fn pairing_store() -> PairingStore {
 /// failure leaves the address, which is what the list showed before.
 pub fn name_paired_device(store: &mut PairingStore, auth: PeerAuth, platform: ClientPlatform, label: &str) {
     let Some(key) = auth.key() else { return };
-    if let Err(e) = store.rename(&key, &paired_label(platform, label)) {
+    let label = paired_label(platform, label);
+    if let Err(e) = store.rename(&key, &label) {
         eprintln!("could not name the paired device ({e})");
     }
+    // Only a pairing made with the code just now raises the question: a device
+    // that came back by key already has easy connect.
+    if matches!(auth, PeerAuth::Paired { .. }) && store.awaits_easy_connect(&key) {
+        ask_easy_connect(key, label);
+    }
+}
+
+/// A device that has just paired with the code, waiting for its owner's answer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct EasyConnectAsk {
+    key: [u8; 32],
+    label: String,
+}
+
+/// The questions waiting for the window. The accept loop runs on its own
+/// thread in all three hosts, so this is how a pairing there reaches the
+/// window without threading a new handle through each host's serve loop.
+static ASKS: Mutex<Vec<EasyConnectAsk>> = Mutex::new(Vec::new());
+/// The window's context, so a new question repaints it at once.
+static WINDOW: OnceLock<egui::Context> = OnceLock::new();
+
+fn ask_easy_connect(key: [u8; 32], label: String) {
+    if let Ok(mut asks) = ASKS.lock() {
+        asks.retain(|a| a.key != key);
+        asks.push(EasyConnectAsk { key, label });
+    }
+    if let Some(ctx) = WINDOW.get() {
+        ctx.request_repaint();
+    }
+}
+
+/// Whether any paired device has easy connect: what keeping the host running
+/// with its window closed, and starting it at sign-in, are for.
+#[must_use]
+pub fn easy_connect_in_use() -> bool {
+    pairing_path()
+        .and_then(|p| PairingStore::open(&p).ok())
+        .is_some_and(|s| s.peers().iter().any(|p| p.easy_connect))
+}
+
+/// "Allow easy connect?", asked once for each device that pairs with the code,
+/// in the middle of the host window. `where_it_works` finishes the sentence
+/// about when it can connect: each host says what is true of it (Windows and
+/// macOS keep running with the window closed; Linux does not).
+///
+/// Unanswered means not allowed: the device keeps needing the code. "Not now"
+/// leaves it that way, and it is asked again the next time it pairs.
+///
+/// Returns `Some(allowed)` on the frame the owner answers.
+pub fn show_easy_connect_question(ctx: &egui::Context, where_it_works: &str) -> Option<bool> {
+    let _ = WINDOW.get_or_init(|| ctx.clone());
+    let ask = ASKS.lock().ok()?.first().cloned()?;
+    let mut answer = None;
+    egui::Window::new("Allow easy connect?")
+        .id(egui::Id::new("easy_connect_question"))
+        .collapsible(false)
+        .resizable(false)
+        .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+        .show(ctx, |ui| {
+            ui.set_max_width(320.0);
+            let who = if ask.label.trim().is_empty() { "This device" } else { ask.label.as_str() };
+            ui.label(egui::RichText::new(format!("{who} connected with the code.")).strong());
+            ui.add_space(4.0);
+            ui.label(format!(
+                "With easy connect it connects to this computer without the code from now on, \
+                 {where_it_works}. Handy for your own phone in another room."
+            ));
+            ui.add_space(4.0);
+            ui.small("Only allow devices that are yours. You can turn it off for any device under Paired devices.");
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                if ui.button(egui::RichText::new("Allow easy connect").strong()).clicked() {
+                    answer = Some(true);
+                }
+                if ui.button("Not now").clicked() {
+                    answer = Some(false);
+                }
+            });
+        });
+    let allowed = answer?;
+    if allowed {
+        let saved = pairing_path()
+            .ok_or_else(|| std::io::Error::other("no config folder"))
+            .and_then(|p| PairingStore::open(&p))
+            .and_then(|mut s| s.set_easy_connect(&ask.key, true));
+        if let Err(e) = saved {
+            eprintln!("could not allow easy connect ({e})");
+        }
+    }
+    if let Ok(mut asks) = ASKS.lock() {
+        asks.retain(|a| a.key != ask.key);
+    }
+    Some(allowed)
 }
 
 /// The name for the paired list. Only the browser client reports no platform,
@@ -68,8 +171,8 @@ fn paired_label(platform: ClientPlatform, label: &str) -> String {
     }
 }
 
-/// "Paired devices" — who can reconnect without the PIN, and the button that
-/// changes that.
+/// "Paired devices": who can reconnect without the PIN (easy connect, per
+/// device), and the button that forgets them all.
 #[derive(Default)]
 pub struct PairedDevicesPanel {
     /// The list as last read, and when, so an open menu does not re-read the
@@ -95,24 +198,37 @@ impl PairedDevicesPanel {
         self.cached.as_ref().map_or(&[], |(_, p)| p.as_slice())
     }
 
-    /// Draw the panel (inside a menu).
-    pub fn ui(&mut self, ui: &mut egui::Ui) {
+    /// Whether any listed device has easy connect (from the cached read).
+    pub fn any_easy_connect(&mut self) -> bool {
+        self.peers().iter().any(|p| p.easy_connect)
+    }
+
+    /// Draw the panel (inside a menu). Returns whether an easy connect switch
+    /// was changed, so the host can start or stop running in the background.
+    pub fn ui(&mut self, ui: &mut egui::Ui) -> bool {
         ui.set_max_width(320.0);
+        let mut changed = false;
         let peers = self.peers().to_vec();
         ui.label(egui::RichText::new(paired_count(peers.len())).strong());
         ui.small(
-            "A device that connects once with the PIN is remembered, and reconnects \
-             without it — even after the PIN changes.",
+            "A device connects the first time with the code. Ticked devices have easy connect: \
+             they connect without the code from then on, even after it changes.",
         );
         if !peers.is_empty() {
             ui.add_space(4.0);
             for peer in peers.iter().rev().take(8) {
-                let label = if peer.label.trim().is_empty() { "a device" } else { peer.label.as_str() };
-                ui.small(format!(
-                    "• {label} — paired {} (key {})",
-                    civil_date(peer.paired_at),
-                    extender_transport::pairing::short(&peer.key)
-                ));
+                let label = if peer.label.trim().is_empty() { "A device" } else { peer.label.as_str() };
+                let mut easy = peer.easy_connect;
+                ui.horizontal(|ui| {
+                    if ui.checkbox(&mut easy, label).changed() {
+                        changed |= set_easy_connect(&peer.key, easy);
+                    }
+                    ui.small(format!(
+                        "paired {} (key {})",
+                        civil_date(peer.paired_at),
+                        extender_transport::pairing::short(&peer.key)
+                    ));
+                });
             }
             if peers.len() > 8 {
                 ui.small(format!("…and {} more", peers.len() - 8));
@@ -120,7 +236,7 @@ impl PairedDevicesPanel {
             ui.add_space(4.0);
             if ui.button("Forget all paired devices").clicked() {
                 self.outcome = Some(forget_all());
-                self.cached = None;
+                changed = true;
             }
             ui.small(
                 "Every device will need the PIN again. Do this if a phone or computer \
@@ -129,6 +245,24 @@ impl PairedDevicesPanel {
         }
         if let Some(outcome) = &self.outcome {
             ui.small(outcome.as_str());
+        }
+        if changed {
+            self.cached = None;
+        }
+        changed
+    }
+}
+
+fn set_easy_connect(key: &[u8; 32], allowed: bool) -> bool {
+    let result = pairing_path()
+        .ok_or_else(|| std::io::Error::other("no config folder"))
+        .and_then(|p| PairingStore::open(&p))
+        .and_then(|mut s| s.set_easy_connect(key, allowed));
+    match result {
+        Ok(found) => found,
+        Err(e) => {
+            eprintln!("could not change easy connect ({e})");
+            false
         }
     }
 }
@@ -174,6 +308,25 @@ pub fn civil_date(unix: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_pairing_raises_the_question_and_a_returning_device_does_not() {
+        let mut store = PairingStore::ephemeral().unwrap();
+        store.remember_pairing([5u8; 32], "10.0.0.9").unwrap();
+        name_paired_device(&mut store, PeerAuth::Paired { key: [5u8; 32] }, ClientPlatform::Android, "Pixel 8");
+        let asked = |key: [u8; 32]| ASKS.lock().unwrap().iter().any(|a| a.key == key);
+        assert!(asked([5u8; 32]), "paired with the code, not yet allowed: asked");
+
+        // Allowed already (paired before the question existed): not asked.
+        store.remember([6u8; 32], "10.0.0.10").unwrap();
+        name_paired_device(&mut store, PeerAuth::Paired { key: [6u8; 32] }, ClientPlatform::Ios, "iPhone");
+        assert!(!asked([6u8; 32]));
+        // A device back by key is never asked.
+        store.remember_pairing([4u8; 32], "10.0.0.11").unwrap();
+        name_paired_device(&mut store, PeerAuth::Known { key: [4u8; 32] }, ClientPlatform::Ios, "iPad");
+        assert!(!asked([4u8; 32]));
+        ASKS.lock().unwrap().retain(|a| a.key != [5u8; 32]);
+    }
 
     #[test]
     fn dates_are_civil() {

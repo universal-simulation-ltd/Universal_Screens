@@ -36,6 +36,10 @@ apple-cf        = "0.9.3"
 core-graphics   = { version = "0.23.2", features = ["highsierra"] }
 screencapturekit = "6.0.1"
 videotoolbox    = "0.18.0"
+# The same versions winit 0.30 already links: hiding the app to the Dock and
+# noticing the Dock click that brings it back (src/background.rs).
+objc2-app-kit   = { version = "0.2", features = ["NSApplication", "NSResponder"] }
+objc2-foundation = { version = "0.2", features = ["NSThread"] }
 
 [target.'cfg(target_os="macos")'.build-dependencies]
 cc = "1"

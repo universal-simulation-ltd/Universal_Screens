@@ -30,7 +30,7 @@ fn main() {
     let host_addr = host.local_addr().expect("host addr").to_string();
     // One identity and paired list for the testbed's whole life, in memory, so
     // a tab that paired on one connection can reconnect by key on the next —
-    // what a real host does with its file.
+    // what a real host does with its file once easy connect is allowed.
     let store = Arc::new(Mutex::new(PairingStore::ephemeral().expect("identity")));
     thread::spawn(move || {
         for sock in host.incoming().flatten() {
@@ -38,7 +38,15 @@ fn main() {
             thread::spawn(move || {
                 let accepted = {
                     let mut store = store.lock().expect("store");
-                    extender_transport::accept_with(sock, pin, &mut store, "testbed")
+                    let accepted = extender_transport::accept_with(sock, pin, &mut store, "testbed");
+                    // Its owner allows easy connect at once, as a real host's
+                    // window would be asked to.
+                    if let Ok(conn) = &accepted {
+                        if let extender_transport::PeerAuth::Paired { key } = conn.auth() {
+                            let _ = store.set_easy_connect(&key, true);
+                        }
+                    }
+                    accepted
                 };
                 let mut conn = match accepted {
                     Ok(conn) => conn,

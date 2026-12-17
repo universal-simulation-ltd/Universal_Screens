@@ -36,11 +36,16 @@ pub mod account;
 pub use account::{account_menu_row, show_account_window, UserAccount};
 mod secret_store;
 
+pub mod background;
+pub use background::{started_in_background, BackgroundPrefs, BACKGROUND_ARG, BACKGROUND_KEY};
+
 pub mod knowledge;
 pub use knowledge::{show_knowledge_window, KnowledgeReader, KB_LANGUAGE_KEY};
 
 pub mod pairing;
-pub use pairing::{name_paired_device, pairing_store, PairedDevicesPanel};
+pub use pairing::{
+    easy_connect_in_use, name_paired_device, pairing_store, show_easy_connect_question, PairedDevicesPanel,
+};
 
 pub mod remote;
 pub use remote::{RemoteAccessPanel, REMOTE_CLIENT_URL};

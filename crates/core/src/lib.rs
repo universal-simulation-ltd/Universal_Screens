@@ -766,6 +766,11 @@ mod tests {
                 match transport::accept_with(sock, pin, &mut store, "test") {
                     Ok(mut conn) => {
                         auths.push(Some(conn.auth()));
+                        // The host's owner allows easy connect, as the
+                        // window's question would.
+                        if let transport::PeerAuth::Paired { key } = conn.auth() {
+                            store.set_easy_connect(&key, true).unwrap();
+                        }
                         let _hello: ClientHello = protocol::read_framed(&mut conn).unwrap();
                         protocol::write_framed(
                             &mut conn,

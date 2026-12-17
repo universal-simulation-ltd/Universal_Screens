@@ -110,7 +110,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // An explicit bind address (used by scripts) runs headless on the console;
     // no argument launches the GUI host window.
     match std::env::args().nth(1) {
-        Some(addr) if addr != "--gui" => run_cli(&addr),
+        Some(addr) if addr != "--gui" && addr != extender_host_ui::BACKGROUND_ARG => run_cli(&addr),
         _ => gui::run(),
     }
 }

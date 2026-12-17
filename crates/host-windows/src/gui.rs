@@ -20,7 +20,9 @@ use windows::Win32::Graphics::Dwm::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{CreateIcon, SendMessageW, WM_SETICON};
 
+use crate::background;
 use crate::{serve_loop, HostEvent};
+use extender_host_ui::{easy_connect_in_use, show_easy_connect_question, BackgroundPrefs, BACKGROUND_KEY};
 
 // The window chrome and helpers this host shares with the macOS one. See that
 // crate's docs for what deliberately stays forked (HostApp, RecentConn,
@@ -54,13 +56,25 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(rgba) = crate::qr::app_icon_rgba(64) {
         viewport = viewport.with_icon(egui::IconData { rgba, width: 64, height: 64 });
     }
+    // Started at sign-in for easy connect: serve, minimised to the taskbar.
+    let in_background = extender_host_ui::started_in_background();
+    if in_background {
+        viewport = viewport.with_visible(false);
+    }
     let options = eframe::NativeOptions { viewport, ..Default::default() };
     eframe::run_native(
         "Universal Screens Host",
         options,
-        Box::new(|cc| {
+        Box::new(move |cc| {
             let mut app = HostApp::new(cc);
-            if app.auto_connect {
+            // Keep the Run value in step: the app may have moved, or easy
+            // connect been switched off while it was not running.
+            app.sync_sign_in();
+            if in_background {
+                cc.egui_ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+                cc.egui_ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+            }
+            if app.auto_connect || in_background {
                 app.start(&cc.egui_ctx);
             }
             Ok(Box::new(app))
@@ -95,6 +109,9 @@ struct HostApp {
     /// "Paired devices": who reconnects without the PIN, and Forget. See
     /// host-ui's `pairing` module.
     paired_panel: extender_host_ui::PairedDevicesPanel,
+    /// Keep running on the taskbar with the window closed, and start at
+    /// sign-in, while a device has easy connect (host-ui's `background`).
+    background: BackgroundPrefs,
     /// Actions ▸ Advanced ▸ Knowledge base. The articles are the shared ones in
     /// `apps/web/knowledge/`, embedded by host-ui.
     knowledge: KnowledgeReader,
@@ -187,6 +204,7 @@ impl HostApp {
             own_pin,
             own_pin_editor: OwnPinEditor::default(),
             paired_panel: extender_host_ui::PairedDevicesPanel::default(),
+            background: storage.and_then(|s| eframe::get_value(s, BACKGROUND_KEY)).unwrap_or_default(),
             knowledge: KnowledgeReader::with_language(
                 storage.and_then(|s| eframe::get_value::<String>(s, KB_LANGUAGE_KEY)),
             ),
@@ -282,6 +300,19 @@ impl HostApp {
         }
         if ctx.input(|i| i.pointer.any_click() || i.key_pressed(egui::Key::Escape)) {
             self.qr_zoom = None;
+        }
+    }
+
+    /// Start at sign-in exactly when a device has easy connect and that has
+    /// not been switched off. Called at start and after every change. Only the
+    /// installed app touches the Run key: a `cargo run` build lives in `target\`.
+    fn sync_sign_in(&self) {
+        if !background::is_installed() {
+            return;
+        }
+        let wanted = self.background.start_at_sign_in(easy_connect_in_use());
+        if let Err(e) = background::set_start_at_sign_in(wanted) {
+            eprintln!("could not change starting at sign-in ({e})");
         }
     }
 
@@ -705,7 +736,12 @@ impl HostApp {
                     }
                 });
                 ui.menu_button("🔗  Paired devices", |ui| {
-                    self.paired_panel.ui(ui);
+                    let mut changed = self.paired_panel.ui(ui);
+                    let easy = self.paired_panel.any_easy_connect();
+                    changed |= self.background.ui(ui, easy, "on the taskbar");
+                    if changed {
+                        self.sync_sign_in();
+                    }
                 });
                 ui.horizontal(|ui| {
                     ui.label("Port");
@@ -813,7 +849,7 @@ impl HostApp {
                         ui.label(egui::RichText::new("What's protected").strong());
                         ui.label("• A 4-digit pairing PIN is required to connect — scanning the QR fills it in automatically.");
                         ui.label("• The PIN changes every time the host starts, unless you choose your own in the Actions menu.");
-                        ui.label("• The host only accepts connections while this window is open; close it to stop.");
+                        ui.label("• The host only accepts connections while it is running. Once a device has easy connect, closing this window keeps it running on the taskbar, unless you tick \"Quit when this window is closed\" under Paired devices.");
                         // ⚠️ CORRECTED 2026-08-29. These two bullets said
                         // "Traffic is sent unencrypted over your local network
                         // (no TLS)" and "the PIN is a basic gate, not
@@ -832,7 +868,8 @@ impl HostApp {
                         ui.label("• The PIN is what the encryption is built on, so anyone who has it (or sees the QR) can connect and control this PC.");
                         ui.label("• An old client that predates the encryption can still connect in plaintext; the host logs a warning when one does.");
                         ui.label("• A PIN you chose keeps working until you change it, for anyone who has learned it.");
-                        ui.label("• That pause is for everyone: while someone keeps guessing, your own devices have to wait too. And there's no login or per-device approval.");
+                        ui.label("• That pause is for everyone: while someone keeps guessing, your own devices have to wait too.");
+                        ui.label("• A device you allow easy connect can connect without the PIN whenever the host is running, so allow only your own, and untick it under Paired devices if it is lost.");
                         ui.label("• The host listens on all network interfaces on its port.");
                         ui.add_space(6.0);
                         ui.small("Tip: regenerate the PIN (Actions menu) after showing your screen to others.");
@@ -894,6 +931,7 @@ impl eframe::App for HostApp {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         eframe::set_value(storage, VIEWER_KEY, &self.viewer.prefs());
         eframe::set_value(storage, "auto_connect", &self.auto_connect);
+        eframe::set_value(storage, BACKGROUND_KEY, &self.background);
         eframe::set_value(storage, "dark_mode", &self.dark_mode);
         eframe::set_value(storage, OWN_PIN_KEY, &self.own_pin);
         eframe::set_value(storage, KB_LANGUAGE_KEY, &self.knowledge.language);
@@ -947,6 +985,21 @@ impl eframe::App for HostApp {
         show_account_window(ctx, &mut self.account);
         // The knowledge base, when Actions ▸ Advanced opened it.
         show_knowledge_window(ctx, &mut self.knowledge);
+
+        // Closing the window keeps the host running, minimised to the taskbar,
+        // while a device has easy connect (and it is serving); otherwise it
+        // quits as before.
+        if ctx.input(|i| i.viewport().close_requested())
+            && self.running
+            && self.background.keep_running(easy_connect_in_use())
+        {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+        }
+        // "Allow easy connect?" for a device that just paired with the code.
+        if show_easy_connect_question(ctx, "from anywhere on your network, even when this window is closed").is_some() {
+            self.sync_sign_in();
+        }
 
         paint_brand_strip(ctx);
 

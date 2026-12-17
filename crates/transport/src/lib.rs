@@ -573,7 +573,8 @@ fn accept_v2(
         if expected_pin != 0 {
             // Best effort: a failed save still lets this session in; the device
             // simply pairs again next time.
-            let _ = store.remember(client_key, peer_label);
+            // It waits there until its owner allows easy connect for it.
+            let _ = store.remember_pairing(client_key, peer_label);
         }
         stream.write_all(&session.seal(&[VERDICT_OK])?)?;
         stream.flush()?;
@@ -600,7 +601,9 @@ fn accept_v2(
     hs.read_message(&m3, &mut scratch).map_err(noise_err)?;
     let client_key = remote_static_key(&hs)?;
     let mut session = Session::from_transport(hs.into_transport_mode().map_err(noise_err)?);
-    if expected_pin != 0 && !store.is_paired(&client_key) {
+    // Paired is not enough: its owner must have allowed easy connect for it
+    // (see `pairing`). Until then it pairs with the code each time.
+    if expected_pin != 0 && !store.allows_easy_connect(&client_key) {
         // Say so inside the tunnel, so the client knows to ask for the code
         // rather than reporting a broken connection. Not a guess: no code was
         // tested.
@@ -1354,8 +1357,10 @@ mod tests {
     #[test]
     fn a_remembered_device_reconnects_with_no_code_even_after_the_pin_changed() {
         let me = Identity::generate().unwrap();
-        let (c, _h, store) = pair_once(4321, 4321, PairingStore::ephemeral().unwrap(), &me);
+        let (c, _h, mut store) = pair_once(4321, 4321, PairingStore::ephemeral().unwrap(), &me);
         let (_, host_key) = c.unwrap();
+        // Its owner said yes to easy connect.
+        assert!(store.set_easy_connect(&me.public(), true).unwrap());
 
         // The host restarted with a fresh PIN; the device has no code at all.
         let (addr, host) = v2_host(9876, store);
@@ -1365,6 +1370,31 @@ mod tests {
         assert_eq!(key, host_key);
         assert_eq!(server.auth(), PeerAuth::Known { key: me.public() });
         round_trip(&mut client, &mut server);
+    }
+
+    /// Pairing with the code is not, by itself, leave to come back without it:
+    /// until the host's owner allows easy connect, a reconnect by key is told
+    /// to pair again, and that is not counted as a guess.
+    #[test]
+    fn a_device_without_easy_connect_is_told_to_pair_again() {
+        let me = Identity::generate().unwrap();
+        let (c, _h, store) = pair_once(4321, 4321, PairingStore::ephemeral().unwrap(), &me);
+        let (_, host_key) = c.unwrap();
+        assert!(store.awaits_easy_connect(&me.public()), "unanswered");
+
+        let (addr, host) = v2_host(9876, store);
+        let err = connect_known(client_sock(addr), &me, vec![host_key]).err().expect("not allowed yet");
+        assert_eq!(failure(&err), Some(Failure::NotPaired), "{err}");
+        let (h, mut store) = host.join().unwrap();
+        assert!(!is_pin_rejection(&h.err().expect("refused")), "no code was tested");
+
+        // Allowed, then taken back: refused again.
+        store.set_easy_connect(&me.public(), true).unwrap();
+        store.set_easy_connect(&me.public(), false).unwrap();
+        let (addr, host) = v2_host(9876, store);
+        let err = connect_known(client_sock(addr), &me, vec![host_key]).err().expect("taken back");
+        assert_eq!(failure(&err), Some(Failure::NotPaired), "{err}");
+        let _ = host.join().unwrap();
     }
 
     #[test]
