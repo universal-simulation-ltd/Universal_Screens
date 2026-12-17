@@ -121,6 +121,16 @@ impl Sessions {
     /// Draw the "Connected now" list. Shows a quiet line when nothing is
     /// connected, so the place to look is always there.
     pub fn ui(&self, ui: &mut egui::Ui) {
+        self.draw(ui, true);
+    }
+
+    /// The list without its "Connected now (n)" heading, for a window that
+    /// puts its own label over it (the macOS home screen's grouped cards).
+    pub fn rows_ui(&self, ui: &mut egui::Ui) {
+        self.draw(ui, false);
+    }
+
+    fn draw(&self, ui: &mut egui::Ui, heading: bool) {
         let rows: Vec<(u64, String, String, bool, bool)> = match self.inner.lock() {
             Ok(list) => list
                 .iter()
@@ -137,9 +147,15 @@ impl Sessions {
             Err(_) => Vec::new(),
         };
 
-        ui.label(egui::RichText::new(format!("Connected now ({})", rows.len())).strong());
+        if heading {
+            ui.label(egui::RichText::new(format!("Connected now ({})", rows.len())).strong());
+        }
         if rows.is_empty() {
-            ui.small("Nothing is connected to this computer.");
+            if heading {
+                ui.small("Nothing is connected to this computer.");
+            } else {
+                ui.weak("Nothing is connected to this computer.");
+            }
             return;
         }
         let mut end = None;

@@ -27,9 +27,9 @@ use extender_host_ui::{easy_connect_in_use, show_easy_connect_question, Backgrou
 use extender_host_ui::{
     account_menu_row, show_account_window, UserAccount,
     show_knowledge_window, KnowledgeReader, KB_LANGUAGE_KEY,
-    about_panel, connect_url, device_icon, first_free_port, gen_pin, nearby_orbit,
+    about_panel, connect_url, device_icon, first_free_port, gen_pin,
     paint_brand_strip, platform_display, platform_tag, sep_dot, startup_pin, style_navbar,
-    DeviceKind, OwnPinChange, OwnPinEditor, BASE_PORT, BRAND, CHANGELOG, CHANGELOG_URL,
+    DeviceKind, OwnPinChange, OwnPinEditor, BASE_PORT, CHANGELOG, CHANGELOG_URL,
     OPENSOURCE_ROOT, OPENSOURCE_URL, OWN_PIN_KEY, RECENT_MAX, SIBLING_APPS, VIEWER_KEY,
 };
 
@@ -80,6 +80,12 @@ struct HostApp {
     address: Option<String>,
     logo: Option<egui::TextureHandle>,
     app_logo: Option<egui::TextureHandle>,
+    /// The big app icon at the top of the home screen.
+    hero_logo: Option<egui::TextureHandle>,
+    /// The "Advanced ›" fold on the home screen.
+    show_advanced: bool,
+    /// Scroll the Advanced fold on screen on the frame after it opens.
+    reveal_advanced: bool,
     /// The signed-out profile disc — painted once, then cached like the logos.
     avatar: Option<egui::TextureHandle>,
     wifi: Option<crate::wifi::WifiInfo>,
@@ -124,6 +130,7 @@ struct HostApp {
 
 impl HostApp {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        ios_look::install_fonts(&cc.egui_ctx);
         let storage = cc.storage;
         let recent: Vec<RecentConn> =
             storage.and_then(|s| eframe::get_value(s, "recent")).unwrap_or_default();
@@ -163,7 +170,11 @@ impl HostApp {
             auto_connect: storage
                 .and_then(|s| eframe::get_value(s, "auto_connect"))
                 .unwrap_or(true),
-            dark_mode: storage.and_then(|s| eframe::get_value(s, "dark_mode")).unwrap_or(None),
+            // Light until the person picks otherwise, as the phone apps open
+            // (the suite rule). A saved choice, "follow the system" included, is kept.
+            dark_mode: storage
+                .and_then(|s| eframe::get_value::<Option<bool>>(s, "dark_mode"))
+                .unwrap_or(Some(false)),
             port: storage.and_then(|s| eframe::get_value(s, "port")).unwrap_or_default(),
             running: false,
             stop: Arc::new(AtomicBool::new(false)),
@@ -172,6 +183,9 @@ impl HostApp {
             address: None,
             logo: None,
             app_logo: None,
+            hero_logo: None,
+            show_advanced: false,
+            reveal_advanced: false,
             avatar: None,
             wifi: crate::wifi::current_wifi(),
             combined_qr: None,
@@ -429,158 +443,212 @@ impl HostApp {
         self.combined_qr = None;
     }
 
-    /// Single connect step: one QR that works for any camera (opens the site →
-    /// deep-links into the app or shows the download page) and for the in-app
-    /// scanner (connects directly). Wi-Fi details shown as text below the QR.
+    /// The home screen, laid out like the phone apps' (2026-12-17, James: "make
+    /// the mac app a lot more coherent with the iphone app"): a grouped grey
+    /// page, the app icon and name as the hero, white rounded cards, small grey
+    /// capitals over each group, and the rarer things folded under "Advanced ›".
+    /// The look lives in `ios_look` at the bottom of this file.
     fn show_connect(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
-        ui.add_space(8.0);
-        ui.label(egui::RichText::new("Scan to connect").strong().size(26.0));
-        ui.add_space(4.0);
-        ui.label(
-            egui::RichText::new("Use your phone camera or the Universal Screens app")
-                .strong()
-                .size(15.0),
-        );
-        // What the scan is FOR — a stranger opening this window otherwise sees
-        // a QR and no reason to scan it (2026-10-05, first-run pass). The line
-        // above already covers "no app yet": a camera scan lands on
-        // …/screens/connect, which offers the store links.
-        ui.add_space(2.0);
-        ui.label(
-            "Your phone becomes a clicker, trackpad, remote control or second screen \
-             for this Mac.",
-        );
-        ui.add_space(10.0);
+        let dark = ui.visuals().dark_mode;
 
-        if self.running && self.address.is_some() {
-            if self.combined_qr.is_none() {
-                if let Some(addr) = &self.address {
-                    let url = connect_url(addr, self.pin, self.wifi.as_ref().map(crate::wifi::as_qr));
-                    if let Some(image) = crate::qr::branded_qr_app(&url) {
-                        self.combined_qr = Some(ctx.load_texture(
-                            "combined_qr",
-                            image,
-                            egui::TextureOptions::LINEAR,
-                        ));
-                    }
+        // Hero: the app icon (click: this Mac's name), the name, what to do.
+        ui.vertical_centered(|ui| {
+            ui.add_space(18.0);
+            if self.hero_logo.is_none() {
+                if let Some(img) = crate::qr::app_icon_image(192) {
+                    self.hero_logo = Some(ctx.load_texture("hero-logo", img, egui::TextureOptions::LINEAR));
                 }
             }
-            if let Some(id) = self.combined_qr.as_ref().map(egui::TextureHandle::id) {
-                self.qr_image(ui, id, 200.0);
-            }
-        } else if !self.running {
-            if ui
-                .add(
-                    egui::Button::new(
-                        egui::RichText::new("▶  Start hosting")
-                            .color(egui::Color32::WHITE)
-                            .size(15.0),
+            if let Some(id) = self.hero_logo.as_ref().map(egui::TextureHandle::id) {
+                let resp = ui
+                    .add(
+                        egui::Image::from_texture(egui::load::SizedTexture::new(id, egui::vec2(88.0, 88.0)))
+                            .rounding(20.0)
+                            .sense(egui::Sense::click()),
                     )
-                    .fill(BRAND)
-                    .min_size(egui::vec2(180.0, 36.0))
-                    .rounding(10.0),
-                )
-                .clicked()
-            {
-                self.start(ctx);
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text("Click to show this Mac's name");
+                if resp.clicked() {
+                    self.show_pc_info = !self.show_pc_info;
+                }
             }
-        }
+            ui.add_space(10.0);
+            ui.label(egui::RichText::new("Universal Screens").font(ios_look::bold(28.0)));
+            if self.show_pc_info {
+                ui.label(egui::RichText::new(format!("This Mac: {}", crate::host_name())).color(ios_look::muted(dark)));
+            }
+            ui.add_space(2.0);
+            ui.label(
+                egui::RichText::new("Scan with your phone to connect")
+                    .size(15.0)
+                    .color(ios_look::muted(dark)),
+            );
+        });
+        ui.add_space(14.0);
+
+        // The code, in its own card.
+        ios_look::card(ui, dark, |ui| {
+            ui.vertical_centered(|ui| {
+                if self.running && self.address.is_some() {
+                    if self.combined_qr.is_none() {
+                        if let Some(addr) = &self.address {
+                            let url = connect_url(addr, self.pin, self.wifi.as_ref().map(crate::wifi::as_qr));
+                            if let Some(image) = crate::qr::branded_qr_app(&url) {
+                                self.combined_qr =
+                                    Some(ctx.load_texture("combined_qr", image, egui::TextureOptions::LINEAR));
+                            }
+                        }
+                    }
+                    if let Some(id) = self.combined_qr.as_ref().map(egui::TextureHandle::id) {
+                        self.qr_image(ui, id, 200.0);
+                    }
+                } else if !self.running {
+                    ui.add_space(6.0);
+                    if ios_look::prominent_button(ui, "▶  Start hosting").clicked() {
+                        self.start(ctx);
+                    }
+                    ui.add_space(4.0);
+                    ui.label(
+                        egui::RichText::new(self.status.lock().unwrap().clone())
+                            .small()
+                            .color(ios_look::muted(dark)),
+                    );
+                }
+                ui.add_space(8.0);
+                // What the scan is FOR: a stranger opening this window otherwise
+                // sees a code and no reason to scan it (2026-10-05).
+                ui.label(
+                    egui::RichText::new(
+                        "Your phone becomes a clicker, trackpad, remote control or second screen for this Mac.",
+                    )
+                    .color(ios_look::muted(dark)),
+                );
+            });
+        });
 
         if let Some(wifi) = &self.wifi {
-            ui.add_space(8.0);
-            ui.label(egui::RichText::new(format!("Network: {}", wifi.ssid)).strong());
-            if let Some(masked) = wifi.masked_password() {
-                let shown = if self.wifi_show_password {
-                    wifi.password.clone().unwrap_or_default()
-                } else {
-                    masked
-                };
-                let hint = if self.wifi_show_password { "Click to hide" } else { "Click to reveal" };
-                let resp = ui
-                    .add(egui::Label::new(format!("Password: {shown}")).sense(egui::Sense::click()))
-                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .on_hover_text(hint);
-                if resp.clicked() {
-                    self.wifi_show_password = !self.wifi_show_password;
-                }
-            } else {
-                ui.label("Password: (tap to join / open network)");
-            }
-        }
-
-        // Nearby — other Universal Screens hosts discovered on the LAN via UDP
-        // multicast. Primary use case: Mac → Mac / Mac → PC (no camera to scan a
-        // QR). Drawn as the portal-style orbit: this Mac in the centre, each
-        // peer a node circling it — click a node to connect.
-        let nearby = self.discovered_peers.lock().unwrap().clone();
-        if !nearby.is_empty() {
-            ui.add_space(6.0);
-            ui.separator();
-            ui.add_space(4.0);
-            ui.label(egui::RichText::new("Nearby").strong());
-            if let Some(peer) = nearby_orbit(ui, &nearby, "This Mac") {
-                self.viewer.choose(&peer.addr, peer.port);
-            }
-        }
-
-        ui.add_space(8.0);
-        self.viewer.ui(ui);
-
-        ui.add_space(8.0);
-        egui::CollapsingHeader::new("More details").default_open(false).show(ui, |ui| {
-            if self.running {
-                if let Some(address) = self.address.clone() {
-                    ui.small("Already on the network? Type the address and PIN:");
-                    ui.heading(&address);
-                    let pin_text = if self.show_pin {
-                        format!("PIN {:04}", self.pin)
-                    } else {
-                        "PIN ••••".to_owned()
-                    };
-                    let hint = if self.show_pin { "Click to hide" } else { "Click to reveal" };
+            ios_look::group_label(ui, dark, "Network");
+            ios_look::card(ui, dark, |ui| {
+                ui.label(egui::RichText::new(&wifi.ssid).strong());
+                if let Some(masked) = wifi.masked_password() {
+                    let shown = if self.wifi_show_password { wifi.password.clone().unwrap_or_default() } else { masked };
+                    let hint = if self.wifi_show_password { "Click to hide" } else { "Click to reveal" };
                     let resp = ui
                         .add(
-                            egui::Label::new(egui::RichText::new(pin_text).heading())
+                            egui::Label::new(egui::RichText::new(format!("Password: {shown}")).color(ios_look::muted(dark)))
                                 .sense(egui::Sense::click()),
                         )
                         .on_hover_cursor(egui::CursorIcon::PointingHand)
                         .on_hover_text(hint);
                     if resp.clicked() {
+                        self.wifi_show_password = !self.wifi_show_password;
+                    }
+                } else {
+                    ui.label(egui::RichText::new("Open network").color(ios_look::muted(dark)));
+                }
+            });
+        }
+
+        // Nearby: other Universal Screens hosts on the network, as the phone
+        // app lists them. Click one to show it here.
+        let nearby = self.discovered_peers.lock().unwrap().clone();
+        if !nearby.is_empty() {
+            ios_look::group_label(ui, dark, "Nearby");
+            for peer in &nearby {
+                let addr = format!("{}:{}", peer.addr, peer.port);
+                if ios_look::row_card(ui, dark, "📡", &peer.name, &addr, Some("Show here")).clicked() {
+                    self.viewer.choose(&peer.addr, peer.port);
+                    self.show_advanced = true;
+                    self.reveal_advanced = true;
+                }
+            }
+        }
+
+        // Typing it in, and who is connected.
+        if self.running {
+            if let Some(address) = self.address.clone() {
+                ios_look::group_label(ui, dark, "Or type it in");
+                ios_look::card(ui, dark, |ui| {
+                    ui.label(egui::RichText::new(&address).size(20.0).strong());
+                    let pin_text = if self.show_pin { format!("PIN {:04}", self.pin) } else { "PIN ••••".to_owned() };
+                    let hint = if self.show_pin { "Click to hide" } else { "Click to reveal" };
+                    let resp = ui
+                        .add(egui::Label::new(egui::RichText::new(pin_text).size(20.0)).sense(egui::Sense::click()))
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text(hint);
+                    if resp.clicked() {
                         self.show_pin = !self.show_pin;
                     }
-                }
-            } else {
-                ui.label(format!("Status: {}", self.status.lock().unwrap()));
+                });
             }
-            if self.running {
-                ui.add_space(6.0);
-                self.sessions.ui(ui);
+            ios_look::group_label(ui, dark, "Connected now");
+            ios_look::card(ui, dark, |ui| self.sessions.rows_ui(ui));
+        }
+
+        // Second-screen displays, while there are any.
+        if !self.vdisplays.lock().unwrap().entries.is_empty() {
+            self.show_virtual_displays(ui);
+        }
+
+        // "Advanced ›": the things most people never need, folded away, as on
+        // the phone.
+        ui.add_space(14.0);
+        ui.vertical_centered(|ui| {
+            if ios_look::disclosure(ui, dark, "Advanced", self.show_advanced).clicked() {
+                self.show_advanced = !self.show_advanced;
+                self.reveal_advanced = self.show_advanced;
             }
+        });
+        if self.show_advanced {
+            self.show_recent(ui, dark);
+            ios_look::group_label(ui, dark, "Another computer");
+            ios_look::card(ui, dark, |ui| self.viewer.ui(ui));
+            ios_look::group_label(ui, dark, "Remote access");
+            ios_look::card(ui, dark, |ui| {
+                let port = if self.running {
+                    self.address
+                        .as_deref()
+                        .and_then(|a| a.rsplit_once(':'))
+                        .and_then(|(_, p)| p.parse::<u16>().ok())
+                } else {
+                    None
+                };
+                self.remote.ui(ui, port);
+            });
+            if self.vdisplays.lock().unwrap().entries.is_empty() {
+                self.show_virtual_displays(ui);
+            }
+            // The suite rule for folds: an opened one scrolls fully on screen.
+            if std::mem::take(&mut self.reveal_advanced) {
+                ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
+            }
+        }
+        ui.add_space(18.0);
+    }
 
-            ui.add_space(6.0);
-
-            let recent = self.recent.lock().unwrap().clone();
-            if !recent.is_empty() {
-                ui.separator();
-                ui.label("Recent connections");
-                let mut rename_peer: Option<(String, String)> = None; // (peer, new name)
-                for conn in recent.iter().take(3) {
-                    // Main label is the friendly name (with device in brackets) when
-                    // set, else the device type; the IP shows underneath.
-                    let label = match &conn.name {
-                        Some(n) if !n.trim().is_empty() => {
-                            format!("{} ({})", n.trim(), platform_display(&conn.platform))
-                        }
-                        _ => platform_display(&conn.platform).to_string(),
-                    };
-                    ui.horizontal(|ui| {
-                        device_icon(ui, DeviceKind::from_tag(&conn.platform), 18.0);
-                        ui.vertical(|ui| {
-                            ui.label(egui::RichText::new(label.as_str()).strong());
-                            ui.small(conn.peer.as_str());
-                        });
-                        // Rename opens an inline editor (closed by default), same as
-                        // the virtual-displays panel.
+    /// Recent connections, with Rename, in the Advanced fold.
+    fn show_recent(&mut self, ui: &mut egui::Ui, dark: bool) {
+        let recent = self.recent.lock().unwrap().clone();
+        if recent.is_empty() {
+            return;
+        }
+        ios_look::group_label(ui, dark, "Recent connections");
+        let mut rename_peer: Option<(String, String)> = None; // (peer, new name)
+        ios_look::card(ui, dark, |ui| {
+            for conn in recent.iter().take(3) {
+                // The friendly name (with the device in brackets) when set, else
+                // the device type; the address underneath.
+                let label = match &conn.name {
+                    Some(n) if !n.trim().is_empty() => format!("{} ({})", n.trim(), platform_display(&conn.platform)),
+                    _ => platform_display(&conn.platform).to_string(),
+                };
+                ui.horizontal(|ui| {
+                    device_icon(ui, DeviceKind::from_tag(&conn.platform), 18.0);
+                    ui.vertical(|ui| {
+                        ui.label(egui::RichText::new(label.as_str()).strong());
+                        ui.label(egui::RichText::new(conn.peer.as_str()).small().color(ios_look::muted(dark)));
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.button("Rename").clicked() {
                             if self.renaming_peer.as_deref() == Some(conn.peer.as_str()) {
                                 self.renaming_peer = None;
@@ -591,45 +659,29 @@ impl HostApp {
                             }
                         }
                     });
-                    if self.renaming_peer.as_deref() == Some(conn.peer.as_str()) {
-                        ui.horizontal(|ui| {
-                            ui.text_edit_singleline(&mut self.rename_draft);
-                            if ui.button("Apply").clicked() {
-                                rename_peer = Some((conn.peer.clone(), self.rename_draft.clone()));
-                            }
-                            if ui.button("Cancel").clicked() {
-                                self.renaming_peer = None;
-                            }
-                        });
-                        ui.small("Leave blank to reset to the device name.");
-                    }
-                }
-                if let Some((peer, new_name)) = rename_peer {
-                    let trimmed = new_name.trim();
-                    let mut list = self.recent.lock().unwrap();
-                    if let Some(c) = list.iter_mut().find(|c| c.peer == peer) {
-                        c.name = if trimmed.is_empty() { None } else { Some(trimmed.to_owned()) };
-                    }
-                    self.renaming_peer = None;
+                });
+                if self.renaming_peer.as_deref() == Some(conn.peer.as_str()) {
+                    ui.horizontal(|ui| {
+                        ui.text_edit_singleline(&mut self.rename_draft);
+                        if ui.button("Apply").clicked() {
+                            rename_peer = Some((conn.peer.clone(), self.rename_draft.clone()));
+                        }
+                        if ui.button("Cancel").clicked() {
+                            self.renaming_peer = None;
+                        }
+                    });
+                    ui.small("Leave blank to reset to the device name.");
                 }
             }
         });
-
-        ui.add_space(8.0);
-        // Remote access is also how a screen reaches a browser on the SAME
-        // network: the old "Cast to a browser screen" panel dialled a code from
-        // /screens/receive, which cannot show video, so it is gone (2026-10-10).
-        egui::CollapsingHeader::new("Remote access (other networks)").default_open(false).show(ui, |ui| {
-            let port = if self.running {
-                self.address
-                    .as_deref()
-                    .and_then(|a| a.rsplit_once(':'))
-                    .and_then(|(_, p)| p.parse::<u16>().ok())
-            } else {
-                None
-            };
-            self.remote.ui(ui, port);
-        });
+        if let Some((peer, new_name)) = rename_peer {
+            let trimmed = new_name.trim();
+            let mut list = self.recent.lock().unwrap();
+            if let Some(c) = list.iter_mut().find(|c| c.peer == peer) {
+                c.name = if trimmed.is_empty() { None } else { Some(trimmed.to_owned()) };
+            }
+            self.renaming_peer = None;
+        }
     }
 
     fn show_navbar(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
@@ -666,7 +718,7 @@ impl HostApp {
                 )));
             }
             ui.menu_button(
-                egui::RichText::new("Universal Screens").strong().size(15.0),
+                ios_look::suite_title(dark),
                 |ui| {
                     ui.label(egui::RichText::new("Geeky").strong());
                     ui.label(egui::RichText::new("UNI·SIM open-source").weak().small());
@@ -870,12 +922,9 @@ impl HostApp {
             )
         };
 
-        ui.add_space(12.0);
-        egui::CollapsingHeader::new(
-            egui::RichText::new(format!("Virtual displays ({})", entries.len())).strong(),
-        )
-        .default_open(!entries.is_empty())
-        .show(ui, |ui| {
+        let dark = ui.visuals().dark_mode;
+        ios_look::group_label(ui, dark, &format!("Virtual displays ({})", entries.len()));
+        ios_look::card(ui, dark, |ui| {
             let mut remove_id: Option<u32> = None;
             let mut apply_name = false;
             let mut place: Option<(u32, String, extender_protocol::DisplaySide)> = None;
@@ -1038,6 +1087,11 @@ impl eframe::App for HostApp {
         paint_brand_strip(ctx);
 
         let dark = ctx.style().visuals.dark_mode;
+        // Text in the phone's black (or white), not egui's grey.
+        ctx.style_mut(|s| {
+            s.visuals.widgets.noninteractive.fg_stroke.color =
+                if dark { egui::Color32::from_rgb(0xf5, 0xf5, 0xf7) } else { egui::Color32::from_rgb(0x11, 0x11, 0x13) };
+        });
         let border = if dark {
             egui::Color32::from_rgb(0x33, 0x3a, 0x46)
         } else {
@@ -1047,7 +1101,7 @@ impl eframe::App for HostApp {
             .exact_height(56.0)
             .frame(
                 egui::Frame::none()
-                    .fill(ctx.style().visuals.panel_fill)
+                    .fill(ios_look::card_fill(dark))
                     .inner_margin(egui::Margin {
                         left: 16.0,
                         right: 12.0,
@@ -1069,7 +1123,7 @@ impl eframe::App for HostApp {
             .exact_height(36.0)
             .frame(
                 egui::Frame::none()
-                    .fill(ctx.style().visuals.panel_fill)
+                    .fill(ios_look::card_fill(dark))
                     .inner_margin(egui::Margin { left: 16.0, right: 12.0, top: 6.0, bottom: 6.0 })
                     .stroke(egui::Stroke::NONE),
             )
@@ -1142,27 +1196,14 @@ impl eframe::App for HostApp {
                 });
             });
 
-        egui::CentralPanel::default().show(ctx, |ui| {
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                ui.vertical_centered(|ui| {
-                    let resp = device_icon(ui, DeviceKind::Mac, 28.0)
-                        .on_hover_cursor(egui::CursorIcon::PointingHand)
-                        .on_hover_text("Click to show this Mac's name");
-                    if resp.clicked() {
-                        self.show_pc_info = !self.show_pc_info;
-                    }
-                    if self.show_pc_info {
-                        ui.label(format!("This Mac: macOS · {}", crate::host_name()));
-                    }
-                });
-
-                ui.vertical_centered(|ui| {
+        let page = ios_look::page(dark);
+        egui::CentralPanel::default()
+            .frame(egui::Frame::none().fill(page).inner_margin(egui::Margin::symmetric(20.0, 0.0)))
+            .show(ctx, |ui| {
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     self.show_connect(ctx, ui);
                 });
-
-                self.show_virtual_displays(ui);
             });
-        });
 
         // Draw the enlarged-QR overlay last so it sits above the whole window.
         self.show_qr_overlay(ctx);
@@ -1298,6 +1339,171 @@ fn primary_lan_ip() -> Option<Ipv4Addr> {
     match socket.local_addr().ok()?.ip() {
         std::net::IpAddr::V4(ip) => Some(ip),
         _ => None,
+    }
+}
+
+/// The phone apps' look, drawn in egui (2026-12-17): the iPhone's grouped-list
+/// colours, white rounded cards, small grey capitals over each group, rows
+/// with an orange-tinted tile, and the orange capsule button. See
+/// `apps/ios/ScreenExtender/ConnectView.swift`, which this follows.
+mod ios_look {
+    use eframe::egui;
+    use extender_host_ui::BRAND;
+
+    /// The page behind the cards (iOS systemGroupedBackground).
+    pub fn page(dark: bool) -> egui::Color32 {
+        if dark { egui::Color32::BLACK } else { egui::Color32::from_rgb(0xf2, 0xf2, 0xf7) }
+    }
+
+    /// A card, and the bars at the top and bottom (secondarySystemGroupedBackground).
+    pub fn card_fill(dark: bool) -> egui::Color32 {
+        if dark { egui::Color32::from_rgb(0x1c, 0x1c, 0x1e) } else { egui::Color32::WHITE }
+    }
+
+    /// Secondary text.
+    pub fn muted(dark: bool) -> egui::Color32 {
+        if dark { egui::Color32::from_rgb(0x8e, 0x8e, 0x93) } else { egui::Color32::from_rgb(0x6c, 0x6c, 0x70) }
+    }
+
+    /// A white card the width of the column.
+    pub fn card<R>(ui: &mut egui::Ui, dark: bool, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+        egui::Frame::none()
+            .fill(card_fill(dark))
+            .rounding(16.0)
+            .inner_margin(egui::Margin::same(14.0))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                add(ui)
+            })
+            .inner
+    }
+
+    /// The small grey capitals over a group, as "NEARBY" on the phone.
+    pub fn group_label(ui: &mut egui::Ui, dark: bool, text: &str) {
+        ui.add_space(18.0);
+        ui.horizontal(|ui| {
+            ui.add_space(4.0);
+            ui.label(egui::RichText::new(text.to_uppercase()).font(bold(11.5)).color(muted(dark)));
+        });
+        ui.add_space(2.0);
+    }
+
+    /// One row as its own card: a tinted tile, a title over a grey line, and an
+    /// orange word on the right. The whole card is the button.
+    pub fn row_card(
+        ui: &mut egui::Ui,
+        dark: bool,
+        glyph: &str,
+        title: &str,
+        subtitle: &str,
+        action: Option<&str>,
+    ) -> egui::Response {
+        let shown = egui::Frame::none()
+            .fill(card_fill(dark))
+            .rounding(16.0)
+            .inner_margin(egui::Margin::same(12.0))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    let (tile, _) = ui.allocate_exact_size(egui::vec2(40.0, 40.0), egui::Sense::hover());
+                    ui.painter().rect_filled(tile, 10.0, tint(dark));
+                    ui.painter().text(
+                        tile.center(),
+                        egui::Align2::CENTER_CENTER,
+                        glyph,
+                        egui::FontId::proportional(20.0),
+                        ui.visuals().text_color(),
+                    );
+                    ui.add_space(6.0);
+                    ui.vertical(|ui| {
+                        ui.label(egui::RichText::new(title).font(bold(15.0)));
+                        ui.label(egui::RichText::new(subtitle).small().color(muted(dark)));
+                    });
+                    if let Some(action) = action {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(egui::RichText::new(action).font(bold(14.0)).color(BRAND));
+                        });
+                    }
+                });
+            });
+        ui.add_space(8.0);
+        ui.interact(shown.response.rect, ui.make_persistent_id(("row", subtitle)), egui::Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+    }
+
+    /// The orange capsule, as "Scan to connect" on the phone.
+    pub fn prominent_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
+        ui.add(
+            egui::Button::new(egui::RichText::new(text).color(egui::Color32::WHITE).font(bold(16.0)))
+                .fill(BRAND)
+                .rounding(22.0)
+                .min_size(egui::vec2(ui.available_width().min(300.0), 44.0)),
+        )
+    }
+
+    /// The grey "Advanced ›" that opens a fold.
+    pub fn disclosure(ui: &mut egui::Ui, dark: bool, title: &str, open: bool) -> egui::Response {
+        let mark = if open { "⏷" } else { "›" };
+        ui.add(
+            egui::Label::new(egui::RichText::new(format!("{title}  {mark}")).size(14.0).color(muted(dark)))
+                .sense(egui::Sense::click()),
+        )
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+    }
+
+    /// "UNIVERSAL" over "Screens", as the phone apps' bar names the app.
+    pub fn suite_title(dark: bool) -> egui::WidgetText {
+        let mut job = egui::text::LayoutJob::default();
+        let small = if dark { egui::Color32::from_rgb(0xcb, 0xd5, 0xe1) } else { egui::Color32::from_rgb(0x33, 0x41, 0x55) };
+        job.append(
+            "UNIVERSAL\n",
+            0.0,
+            egui::TextFormat { font_id: egui::FontId::proportional(10.0), color: small, ..Default::default() },
+        );
+        job.append(
+            "Screens  ⏷",
+            0.0,
+            egui::TextFormat { font_id: bold(17.0), color: BRAND, ..Default::default() },
+        );
+        job.into()
+    }
+
+    /// The Mac's own system font (SF, as the iPhone app draws in) for all text,
+    /// and a bold face for headings, which egui's built-in font lacks. egui's
+    /// own fonts stay behind them for any symbol SF does not have. Missing
+    /// files leave egui's fonts as they were.
+    pub fn install_fonts(ctx: &egui::Context) {
+        let mut fonts = egui::FontDefinitions::default();
+        if let Ok(bytes) = std::fs::read("/System/Library/Fonts/SFNS.ttf") {
+            fonts.font_data.insert("sf".into(), egui::FontData::from_owned(bytes));
+            if let Some(list) = fonts.families.get_mut(&egui::FontFamily::Proportional) {
+                list.insert(0, "sf".into());
+            }
+        }
+        if let Ok(bytes) = std::fs::read("/System/Library/Fonts/HelveticaNeue.ttc") {
+            let mut bold = egui::FontData::from_owned(bytes);
+            bold.index = BOLD_INDEX;
+            fonts.font_data.insert("bold".into(), bold);
+            let mut list = vec!["bold".to_owned()];
+            list.extend(fonts.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default());
+            fonts.families.insert(egui::FontFamily::Name("bold".into()), list);
+        } else {
+            let same = fonts.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default();
+            fonts.families.insert(egui::FontFamily::Name("bold".into()), same);
+        }
+        ctx.set_fonts(fonts);
+    }
+
+    /// Helvetica Neue Bold in the system's HelveticaNeue.ttc.
+    const BOLD_INDEX: u32 = 1;
+
+    /// The bold face at `size`, for headings.
+    pub fn bold(size: f32) -> egui::FontId {
+        egui::FontId::new(size, egui::FontFamily::Name("bold".into()))
+    }
+
+    fn tint(dark: bool) -> egui::Color32 {
+        egui::Color32::from_rgba_unmultiplied(BRAND.r(), BRAND.g(), BRAND.b(), if dark { 46 } else { 31 })
     }
 }
 
