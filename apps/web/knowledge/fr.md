@@ -53,11 +53,11 @@ Chaque machine à laquelle vous vous connectez est enregistrée : la fois suivan
 id: the-pin
 group: Comment ça marche
 title: À quoi sert le code PIN ?
-summary: Il associe un appareil à l'hôte la première fois. Ensuite, l'appareil est reconnu.
+summary: Il associe un appareil à l'hôte la première fois. Autorisez la connexion facile, et l'appareil revient sans lui.
 ---
 Un appareil a besoin du code PIN à 4 chiffres de l'hôte la première fois qu'il se connecte. Scanner le QR code le remplit pour vous.
 
-Le code PIN prouve que votre appareil a le droit d'entrer, sans jamais être envoyé. Une fois un appareil associé, l'appareil et l'hôte se souviennent l'un de l'autre, et il se reconnecte ensuite sans code PIN, même après un changement de code. L'article sur le chiffrement explique comment.
+Le code PIN prouve que votre appareil a le droit d'entrer, sans jamais être envoyé. Une fois un appareil associé, l'appareil et l'hôte se souviennent l'un de l'autre. L'ordinateur demande alors **Allow easy connect?** Répondez oui, et cet appareil se reconnecte désormais sans code PIN, même après un changement de code. Choisissez **Not now**, et il lui faudra le code PIN à chaque fois. L'article sur le chiffrement explique comment.
 
 ## Un nouveau code à chaque fois
 
@@ -65,11 +65,13 @@ Sauf si vous choisissez le vôtre, l'hôte tire un nouveau code PIN à chaque d�
 
 ## Choisir le vôtre
 
-Les appareils associés se reconnectent de toute façon sans code PIN. Votre propre code est utile si vous voulez associer de nouveaux appareils sans lire un nouveau code à l'écran, et pour les applications en version 0.3 ou antérieure, qui demandent toujours le code actuel à chaque fois. Définissez-le avec **Actions ▸ Use my own PIN** sur un Mac ou un PC Windows, ou sous **⚙** sous Linux. C'est désactivé par défaut. 0000 n'est pas accepté, car sur la connexion il signifie « pas de code PIN ». Un code que vous avez choisi reste valable jusqu'à ce que vous le changiez, pour quiconque l'a appris.
+Les appareils avec connexion facile se reconnectent de toute façon sans code PIN. Votre propre code est utile si vous voulez associer de nouveaux appareils sans lire un nouveau code à l'écran, et pour les applications en version 0.3 ou antérieure, qui demandent toujours le code actuel à chaque fois. Définissez-le avec **Actions ▸ Use my own PIN** sur un Mac ou un PC Windows, ou sous **⚙** sous Linux. C'est désactivé par défaut. 0000 n'est pas accepté, car sur la connexion il signifie « pas de code PIN ». Un code que vous avez choisi reste valable jusqu'à ce que vous le changiez, pour quiconque l'a appris.
 
 ## Appareils associés
 
-**Actions ▸ Paired devices** sur un Mac ou un PC Windows, ou sous **⚙** sous Linux, liste les appareils associés à l'ordinateur. **Forget all paired devices** oblige chacun d'eux à saisir de nouveau le code PIN. Faites-le si un téléphone ou un ordinateur associé est perdu, ou ne vous appartient plus.
+**Actions ▸ Paired devices** sur un Mac ou un PC Windows, ou sous **⚙** sous Linux, liste les appareils associés à l'ordinateur. Une coche signifie connexion facile : décochez un appareil et il lui faudra de nouveau le code PIN. **Forget all paired devices** oblige chacun d'eux à saisir de nouveau le code PIN. Faites-le si un téléphone ou un ordinateur associé est perdu, ou ne vous appartient plus.
+
+Tant qu'un appareil a la connexion facile, fermer la fenêtre sur un Mac ou un PC Windows laisse l'hôte en marche (dans le Dock sur un Mac, réduit dans la barre des tâches sous Windows), et il démarre quand vous ouvrez votre session sur l'ordinateur, pour que votre téléphone puisse se connecter à tout moment. Deux interrupteurs sous **Paired devices** désactivent chacun de ces comportements. Sous Linux, l'hôte s'arrête toujours quand vous fermez sa fenêtre.
 
 ## Mauvais codes
 
@@ -77,7 +79,7 @@ Les trois premiers codes erronés d'affilée ne coûtent rien, pour qu'une faute
 
 ## Qui le connaît
 
-Toute personne qui a le code PIN, ou une photo du QR code, peut associer un appareil et contrôler l'ordinateur, et cet appareil reste associé jusqu'à ce que vous l'oubliiez. Il n'y a pas d'autorisation séparée pour chaque appareil. Après avoir partagé votre écran avec quelqu'un, générez un nouveau code et oubliez les appareils associés que vous ne reconnaissez pas.
+Toute personne qui a le code PIN, ou une photo du QR code, peut associer un appareil et contrôler l'ordinateur. Vous seul pouvez autoriser la connexion facile, depuis l'ordinateur : un appareil que vous n'avez pas autorisé aura donc de nouveau besoin du code PIN la prochaine fois. Après avoir partagé votre écran avec quelqu'un, générez un nouveau code et oubliez les appareils associés que vous ne reconnaissez pas.
 
 ---
 id: encryption
@@ -91,7 +93,7 @@ Oui. Dès que votre appareil atteint l'hôte, les deux effectuent un échange in
 
 La première fois qu'un appareil se connecte, il s'associe à l'hôte avec le code PIN. L'association utilise SPAKE2, un échange de clés authentifié par mot de passe : chaque côté intègre le code PIN dans un nouvel échange de clés, si bien que les deux peuvent prouver qu'ils connaissent le même code sans l'envoyer, ni rien qui se calcule à partir du seul code. Quelqu'un qui enregistre la connexion ne peut pas se servir de l'enregistrement pour deviner le code PIN. Quelqu'un qui essaie en direct n'a qu'un essai par connexion, et la pause de l'hôte après des codes erronés limite ces essais.
 
-Pendant l'association, l'hôte et l'appareil échangent des clés durables et se souviennent l'un de l'autre. Les connexions suivantes utilisent ces clés au lieu du code PIN : l'appareil se reconnecte sans lui, et quelqu'un qui n'a pas l'une de ces clés ne peut pas s'interposer dans la connexion. Chaque connexion crée aussi de nouvelles clés à usage unique : un enregistrement reste illisible même si une clé ou le code PIN est découvert plus tard.
+Pendant l'association, l'hôte et l'appareil échangent des clés durables et se souviennent l'un de l'autre. Une fois la connexion facile autorisée, les connexions suivantes utilisent ces clés au lieu du code PIN : l'appareil se reconnecte sans lui, et quelqu'un qui n'a pas l'une de ces clés ne peut pas s'interposer dans la connexion. Chaque connexion crée aussi de nouvelles clés à usage unique : un enregistrement reste illisible même si une clé ou le code PIN est découvert plus tard.
 
 ## Par le relais
 

@@ -53,11 +53,11 @@ Cada máquina à qual você se conecta fica salva, então da próxima vez basta 
 id: the-pin
 group: Como funciona
 title: Para que serve o PIN?
-summary: Ele pareia um dispositivo com o host na primeira vez. Depois disso, o dispositivo é lembrado.
+summary: Ele pareia um dispositivo com o host na primeira vez. Permita a conexão fácil, e o dispositivo volta sem ele.
 ---
 Um dispositivo precisa do PIN de 4 dígitos do host na primeira vez que se conecta. Ao escanear o QR code, ele é preenchido para você.
 
-O PIN prova que seu dispositivo pode entrar, sem nunca ser enviado. Depois que um dispositivo é pareado, ele e o host se lembram um do outro, e ele se reconecta sem o PIN, mesmo depois que o PIN muda. O artigo sobre criptografia explica como.
+O PIN prova que seu dispositivo pode entrar, sem nunca ser enviado. Depois que um dispositivo é pareado, ele e o host se lembram um do outro. O computador pergunta então **Allow easy connect?** Diga sim, e esse dispositivo passa a se reconectar sem o PIN, mesmo depois que o PIN muda. Escolha **Not now**, e ele vai precisar do PIN toda vez. O artigo sobre criptografia explica como.
 
 ## Um PIN novo a cada vez
 
@@ -65,11 +65,13 @@ A menos que você escolha o seu, o host gera um PIN novo sempre que é iniciado,
 
 ## Escolhendo o seu
 
-Dispositivos pareados se reconectam sem PIN de qualquer forma. Um PIN seu ajuda se você quer parear dispositivos novos sem ler um PIN novo na tela, e para apps da versão 0.3 e anteriores, que ainda precisam do PIN atual toda vez. Defina-o em **Actions ▸ Use my own PIN** em um Mac ou PC com Windows, ou em **⚙** no Linux. Isso vem desativado. 0000 não é aceito, porque na conexão significa "sem PIN". Um PIN escolhido por você continua valendo até você mudá-lo, para qualquer pessoa que o conheça.
+Dispositivos com conexão fácil se reconectam sem PIN de qualquer forma. Um PIN seu ajuda se você quer parear dispositivos novos sem ler um PIN novo na tela, e para apps da versão 0.3 e anteriores, que ainda precisam do PIN atual toda vez. Defina-o em **Actions ▸ Use my own PIN** em um Mac ou PC com Windows, ou em **⚙** no Linux. Isso vem desativado. 0000 não é aceito, porque na conexão significa "sem PIN". Um PIN escolhido por você continua valendo até você mudá-lo, para qualquer pessoa que o conheça.
 
 ## Dispositivos pareados
 
-**Actions ▸ Paired devices** em um Mac ou PC com Windows, ou em **⚙** no Linux, lista os dispositivos pareados com o computador. **Forget all paired devices** faz com que todos eles precisem digitar o PIN de novo. Faça isso se um celular ou computador pareado for perdido ou não for mais seu.
+**Actions ▸ Paired devices** em um Mac ou PC com Windows, ou em **⚙** no Linux, lista os dispositivos pareados com o computador. Uma marca de seleção indica conexão fácil: desmarque um dispositivo e ele vai precisar do PIN de novo. **Forget all paired devices** faz com que todos eles precisem digitar o PIN de novo. Faça isso se um celular ou computador pareado for perdido ou não for mais seu.
+
+Enquanto um dispositivo tiver conexão fácil, fechar a janela em um Mac ou PC com Windows mantém o host funcionando (no Dock no Mac, minimizado na barra de tarefas no Windows), e ele inicia quando você entra no computador, para que seu celular possa se conectar a qualquer momento. Duas chaves em **Paired devices** desativam cada uma dessas coisas. No Linux, o host ainda para quando você fecha a janela dele.
 
 ## Tentativas erradas
 
@@ -77,7 +79,7 @@ Os três primeiros PINs errados seguidos não têm consequência, para que um er
 
 ## Quem tem o PIN
 
-Qualquer pessoa com o PIN, ou com uma foto do QR code, pode parear um dispositivo e controlar o computador, e esse dispositivo continua pareado até você esquecê-lo. Não existe uma aprovação separada para cada dispositivo. Depois de compartilhar sua tela com alguém, gere um PIN novo e esqueça os dispositivos pareados que você não reconhece.
+Qualquer pessoa com o PIN, ou com uma foto do QR code, pode parear um dispositivo e controlar o computador. Só você pode permitir a conexão fácil, no computador, então um dispositivo que você não permitiu vai precisar do PIN de novo da próxima vez. Depois de compartilhar sua tela com alguém, gere um PIN novo e esqueça os dispositivos pareados que você não reconhece.
 
 ---
 id: encryption
@@ -91,7 +93,7 @@ Sim. Assim que seu dispositivo chega ao host, os dois fazem um handshake do Nois
 
 Na primeira vez que um dispositivo se conecta, ele é pareado com o host usando o PIN. O pareamento usa SPAKE2, uma troca de chaves autenticada por senha: cada lado mistura o PIN em uma troca de chaves nova, de modo que os dois provam que conhecem o mesmo PIN sem enviá-lo, nem nada que possa ser calculado só a partir do PIN. Quem grava a conexão não consegue usar a gravação para adivinhar o PIN. Quem tenta ao vivo tem uma tentativa por conexão, e a pausa do host depois de PINs errados limita essas tentativas.
 
-Durante o pareamento, o host e o dispositivo trocam chaves permanentes e se lembram um do outro. As conexões seguintes usam essas chaves no lugar do PIN, então o dispositivo se reconecta sem ele, e quem não tem uma dessas chaves não consegue se colocar no meio da conexão. Cada conexão também cria chaves novas de uso único, então uma gravação continua ilegível mesmo que uma chave ou o PIN sejam descobertos depois.
+Durante o pareamento, o host e o dispositivo trocam chaves permanentes e se lembram um do outro. Depois que você permite a conexão fácil, as conexões seguintes usam essas chaves no lugar do PIN, então o dispositivo se reconecta sem ele, e quem não tem uma dessas chaves não consegue se colocar no meio da conexão. Cada conexão também cria chaves novas de uso único, então uma gravação continua ilegível mesmo que uma chave ou o PIN sejam descobertos depois.
 
 ## Pelo servidor de retransmissão
 

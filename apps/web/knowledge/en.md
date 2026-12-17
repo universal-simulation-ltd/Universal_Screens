@@ -53,11 +53,11 @@ Each machine you connect to is saved, so next time it is one tap. In the phone a
 id: the-pin
 group: How it works
 title: What does the PIN do?
-summary: It pairs a device with the host the first time. After that, the device is remembered.
+summary: It pairs a device with the host the first time. Allow easy connect, and the device comes back without it.
 ---
 A device needs the host's 4-digit PIN the first time it connects. Scanning the QR code fills it in for you.
 
-The PIN proves your device is allowed in, without ever being sent. Once a device has paired, it and the host remember each other, and it reconnects without the PIN, even after the PIN changes. The article on encryption explains how.
+The PIN proves your device is allowed in, without ever being sent. Once a device has paired, it and the host remember each other. The computer then asks **Allow easy connect?** Say yes, and that device reconnects without the PIN from then on, even after the PIN changes. Say **Not now**, and it needs the PIN each time. The article on encryption explains how.
 
 ## A new PIN each time
 
@@ -65,11 +65,13 @@ Unless you choose your own, the host picks a fresh PIN every time it starts, fro
 
 ## Choosing your own
 
-Paired devices reconnect without a PIN anyway. Your own PIN helps if you want to pair new devices without reading a fresh one off the screen, and for apps from version 0.3 and earlier, which still need the current PIN every time. Set it with **Actions ▸ Use my own PIN** on a Mac or Windows PC, or under **⚙** on Linux. It is off by default. 0000 is not allowed, because on the connection it means "no PIN". A PIN you chose keeps working until you change it, for anyone who has learned it.
+Devices with easy connect reconnect without a PIN anyway. Your own PIN helps if you want to pair new devices without reading a fresh one off the screen, and for apps from version 0.3 and earlier, which still need the current PIN every time. Set it with **Actions ▸ Use my own PIN** on a Mac or Windows PC, or under **⚙** on Linux. It is off by default. 0000 is not allowed, because on the connection it means "no PIN". A PIN you chose keeps working until you change it, for anyone who has learned it.
 
 ## Paired devices
 
-**Actions ▸ Paired devices** on a Mac or Windows PC, or under **⚙** on Linux, lists the devices that have paired with the computer. **Forget all paired devices** makes every one of them enter the PIN again. Do it if a phone or computer that paired is lost, or no longer yours.
+**Actions ▸ Paired devices** on a Mac or Windows PC, or under **⚙** on Linux, lists the devices that have paired with the computer. A tick means easy connect: untick a device and it needs the PIN again. **Forget all paired devices** makes every one of them enter the PIN again. Do it if a phone or computer that paired is lost, or no longer yours.
+
+While a device has easy connect, closing the window on a Mac or Windows PC keeps the host running (in the Dock on a Mac, minimised on the taskbar on Windows), and it starts when you sign in to the computer, so your phone can connect at any time. Two switches under **Paired devices** turn each of those off. On Linux the host still stops when you close its window.
 
 ## Wrong guesses
 
@@ -77,7 +79,7 @@ The first three wrong PINs in a row cost nothing, so a typo does not lock you ou
 
 ## Who has it
 
-Anyone with the PIN, or a photo of the QR code, can pair a device and control the computer, and that device stays paired until you forget it. There is no separate approval for each device. After you have shared your screen with someone, regenerate the PIN, and forget any paired devices you do not recognise.
+Anyone with the PIN, or a photo of the QR code, can pair a device and control the computer. Only you can allow easy connect, at the computer, so a device you did not allow needs the PIN again next time. After you have shared your screen with someone, regenerate the PIN, and forget any paired devices you do not recognise.
 
 ---
 id: encryption
@@ -91,7 +93,7 @@ Yes. As soon as your device reaches the host, the two run a handshake from the N
 
 The first time a device connects, it pairs with the host using the PIN. Pairing uses SPAKE2, a password-authenticated key exchange: each side mixes the PIN into a fresh exchange of keys, so the two can prove they know the same PIN without sending it, or anything worked out from the PIN alone. Someone who records the connection cannot use the recording to guess the PIN. Someone guessing live gets one try per connection, and the host's pause after wrong PINs limits those tries.
 
-While pairing, the host and the device swap long-term keys and remember each other. Later connections use those keys instead of the PIN, so the device reconnects without it, and someone without one of those keys cannot sit in the middle of the connection. Each connection also makes fresh one-off keys, so a recording stays unreadable even if a key or the PIN becomes known later.
+While pairing, the host and the device swap long-term keys and remember each other. Once you allow easy connect, later connections use those keys instead of the PIN, so the device reconnects without it, and someone without one of those keys cannot sit in the middle of the connection. Each connection also makes fresh one-off keys, so a recording stays unreadable even if a key or the PIN becomes known later.
 
 ## Through the relay
 

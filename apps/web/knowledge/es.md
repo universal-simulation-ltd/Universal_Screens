@@ -53,11 +53,11 @@ Cada equipo al que se conecta queda guardado, así que la próxima vez basta con
 id: the-pin
 group: Cómo funciona
 title: ¿Para qué sirve el PIN?
-summary: Vincula un dispositivo con el host la primera vez. Después, el dispositivo queda recordado.
+summary: Vincula un dispositivo con el host la primera vez. Permita la conexión fácil y el dispositivo vuelve sin él.
 ---
 Un dispositivo necesita el PIN de 4 dígitos del host la primera vez que se conecta. Al escanear el código QR, se rellena solo.
 
-El PIN demuestra que su dispositivo puede entrar, sin enviarse nunca. Una vez vinculado un dispositivo, el dispositivo y el host se recuerdan mutuamente, y vuelve a conectarse sin el PIN, aunque el PIN haya cambiado. El artículo sobre el cifrado explica cómo.
+El PIN demuestra que su dispositivo puede entrar, sin enviarse nunca. Una vez vinculado un dispositivo, el dispositivo y el host se recuerdan mutuamente. El ordenador pregunta entonces **Allow easy connect?** Si dice que sí, ese dispositivo vuelve a conectarse sin el PIN a partir de entonces, aunque el PIN cambie. Si elige **Not now**, necesitará el PIN cada vez. El artículo sobre el cifrado explica cómo.
 
 ## Un PIN nuevo cada vez
 
@@ -65,11 +65,13 @@ Salvo que elija uno propio, el host genera un PIN nuevo cada vez que se inicia, 
 
 ## Elegir el suyo
 
-Los dispositivos vinculados vuelven a conectarse sin PIN de todos modos. Un PIN propio le resulta útil si quiere vincular dispositivos nuevos sin leer uno nuevo en la pantalla, y para las aplicaciones de la versión 0.3 y anteriores, que siguen necesitando el PIN actual cada vez. Se fija con **Actions ▸ Use my own PIN** en un Mac o un PC con Windows, o en **⚙** en Linux. Está desactivado de forma predeterminada. No se admite 0000, porque en la conexión significa «sin PIN». Un PIN que usted eligió sigue funcionando hasta que lo cambie, para cualquiera que lo conozca.
+Los dispositivos con conexión fácil vuelven a conectarse sin PIN de todos modos. Un PIN propio le resulta útil si quiere vincular dispositivos nuevos sin leer uno nuevo en la pantalla, y para las aplicaciones de la versión 0.3 y anteriores, que siguen necesitando el PIN actual cada vez. Se fija con **Actions ▸ Use my own PIN** en un Mac o un PC con Windows, o en **⚙** en Linux. Está desactivado de forma predeterminada. No se admite 0000, porque en la conexión significa «sin PIN». Un PIN que usted eligió sigue funcionando hasta que lo cambie, para cualquiera que lo conozca.
 
 ## Dispositivos vinculados
 
-**Actions ▸ Paired devices** en un Mac o un PC con Windows, o en **⚙** en Linux, muestra los dispositivos vinculados con el ordenador. **Forget all paired devices** hace que todos ellos tengan que volver a introducir el PIN. Hágalo si pierde un teléfono u ordenador vinculado, o si ya no es suyo.
+**Actions ▸ Paired devices** en un Mac o un PC con Windows, o en **⚙** en Linux, muestra los dispositivos vinculados con el ordenador. Una marca indica conexión fácil: quite la marca de un dispositivo y volverá a necesitar el PIN. **Forget all paired devices** hace que todos ellos tengan que volver a introducir el PIN. Hágalo si pierde un teléfono u ordenador vinculado, o si ya no es suyo.
+
+Mientras un dispositivo tenga conexión fácil, cerrar la ventana en un Mac o un PC con Windows mantiene el host en marcha (en el Dock en un Mac, minimizado en la barra de tareas en Windows), y se inicia cuando usted inicia sesión en el ordenador, para que su teléfono pueda conectarse en cualquier momento. Dos interruptores en **Paired devices** desactivan cada una de esas opciones. En Linux, el host sigue deteniéndose cuando cierra su ventana.
 
 ## Intentos erróneos
 
@@ -77,7 +79,7 @@ Los tres primeros PIN erróneos seguidos no tienen consecuencias, para que una e
 
 ## Quién lo tiene
 
-Cualquiera que tenga el PIN, o una foto del código QR, puede vincular un dispositivo y controlar el ordenador, y ese dispositivo sigue vinculado hasta que usted lo olvide. No hay una aprobación aparte para cada dispositivo. Después de compartir su pantalla con alguien, genere un PIN nuevo y olvide los dispositivos vinculados que no reconozca.
+Cualquiera que tenga el PIN, o una foto del código QR, puede vincular un dispositivo y controlar el ordenador. Solo usted puede permitir la conexión fácil, desde el ordenador, así que un dispositivo que no haya permitido necesitará el PIN de nuevo la próxima vez. Después de compartir su pantalla con alguien, genere un PIN nuevo y olvide los dispositivos vinculados que no reconozca.
 
 ---
 id: encryption
@@ -91,7 +93,7 @@ Sí. En cuanto su dispositivo llega al host, ambos realizan un intercambio inici
 
 La primera vez que un dispositivo se conecta, se vincula con el host mediante el PIN. La vinculación usa SPAKE2, un intercambio de claves autenticado por contraseña: cada lado incorpora el PIN a un intercambio de claves nuevo, de modo que ambos pueden demostrar que conocen el mismo PIN sin enviarlo, ni nada que se pueda calcular solo a partir del PIN. Quien grabe la conexión no puede usar la grabación para adivinar el PIN. Quien pruebe en directo tiene un intento por conexión, y la pausa del host tras los PIN erróneos limita esos intentos.
 
-Durante la vinculación, el host y el dispositivo intercambian claves permanentes y se recuerdan mutuamente. Las conexiones posteriores usan esas claves en lugar del PIN, así que el dispositivo vuelve a conectarse sin él, y quien no tenga una de esas claves no puede interponerse en la conexión. Además, cada conexión crea claves nuevas de un solo uso, así que una grabación sigue siendo ilegible aunque una clave o el PIN lleguen a conocerse más tarde.
+Durante la vinculación, el host y el dispositivo intercambian claves permanentes y se recuerdan mutuamente. Una vez que permite la conexión fácil, las conexiones posteriores usan esas claves en lugar del PIN, así que el dispositivo vuelve a conectarse sin él, y quien no tenga una de esas claves no puede interponerse en la conexión. Además, cada conexión crea claves nuevas de un solo uso, así que una grabación sigue siendo ilegible aunque una clave o el PIN lleguen a conocerse más tarde.
 
 ## A través del servidor de retransmisión
 

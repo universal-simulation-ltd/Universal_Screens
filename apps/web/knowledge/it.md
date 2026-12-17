@@ -53,11 +53,11 @@ Ogni computer a cui ti colleghi viene salvato, così la volta dopo basta un tocc
 id: the-pin
 group: Come funziona
 title: A cosa serve il PIN?
-summary: Associa un dispositivo all'host la prima volta. Dopo, il dispositivo viene riconosciuto.
+summary: Associa un dispositivo all'host la prima volta. Consenti la connessione facile e il dispositivo torna senza.
 ---
 Un dispositivo ha bisogno del PIN di 4 cifre dell'host la prima volta che si collega. Scansionando il codice QR viene inserito per te.
 
-Il PIN dimostra che il tuo dispositivo può entrare, senza essere mai inviato. Una volta associato un dispositivo, il dispositivo e l'host si ricordano a vicenda, e si ricollega senza PIN, anche dopo che il PIN è cambiato. L'articolo sulla cifratura spiega come.
+Il PIN dimostra che il tuo dispositivo può entrare, senza essere mai inviato. Una volta associato un dispositivo, il dispositivo e l'host si ricordano a vicenda. Il computer chiede allora **Allow easy connect?** Se rispondi sì, da quel momento quel dispositivo si ricollega senza PIN, anche dopo che il PIN cambia. Se scegli **Not now**, gli servirà il PIN ogni volta. L'articolo sulla cifratura spiega come.
 
 ## Un PIN nuovo ogni volta
 
@@ -65,11 +65,13 @@ A meno che tu non scelga il tuo, l'host genera un PIN nuovo a ogni avvio, dal ge
 
 ## Scegliere il tuo
 
-I dispositivi associati si ricollegano comunque senza PIN. Un PIN tuo serve se vuoi associare nuovi dispositivi senza leggerne uno nuovo sullo schermo, e per le app della versione 0.3 e precedenti, che chiedono ancora il PIN attuale ogni volta. Lo imposti con **Actions ▸ Use my own PIN** su un Mac o un PC Windows, oppure sotto **⚙** su Linux. È disattivato per impostazione predefinita. 0000 non è ammesso, perché nella connessione significa «nessun PIN». Un PIN scelto da te resta valido finché non lo cambi, per chiunque lo abbia scoperto.
+I dispositivi con connessione facile si ricollegano comunque senza PIN. Un PIN tuo serve se vuoi associare nuovi dispositivi senza leggerne uno nuovo sullo schermo, e per le app della versione 0.3 e precedenti, che chiedono ancora il PIN attuale ogni volta. Lo imposti con **Actions ▸ Use my own PIN** su un Mac o un PC Windows, oppure sotto **⚙** su Linux. È disattivato per impostazione predefinita. 0000 non è ammesso, perché nella connessione significa «nessun PIN». Un PIN scelto da te resta valido finché non lo cambi, per chiunque lo abbia scoperto.
 
 ## Dispositivi associati
 
-**Actions ▸ Paired devices** su un Mac o un PC Windows, oppure sotto **⚙** su Linux, elenca i dispositivi associati al computer. **Forget all paired devices** costringe ognuno di loro a inserire di nuovo il PIN. Fallo se un telefono o un computer associato va perso, o non è più tuo.
+**Actions ▸ Paired devices** su un Mac o un PC Windows, oppure sotto **⚙** su Linux, elenca i dispositivi associati al computer. Un segno di spunta indica la connessione facile: togli la spunta a un dispositivo e gli servirà di nuovo il PIN. **Forget all paired devices** costringe ognuno di loro a inserire di nuovo il PIN. Fallo se un telefono o un computer associato va perso, o non è più tuo.
+
+Finché un dispositivo ha la connessione facile, chiudere la finestra su un Mac o un PC Windows lascia l'host in esecuzione (nel Dock su un Mac, ridotto a icona sulla barra delle applicazioni su Windows), e si avvia quando accedi al computer, così il telefono può collegarsi in qualsiasi momento. Due interruttori sotto **Paired devices** disattivano ciascuna di queste cose. Su Linux l'host si chiude ancora quando chiudi la sua finestra.
 
 ## Tentativi sbagliati
 
@@ -77,7 +79,7 @@ I primi tre PIN sbagliati di fila non costano nulla, così un errore di battitur
 
 ## Chi lo conosce
 
-Chiunque abbia il PIN, o una foto del codice QR, può associare un dispositivo e controllare il computer, e quel dispositivo resta associato finché non lo dimentichi. Non c'è un'approvazione separata per ogni dispositivo. Dopo aver condiviso lo schermo con qualcuno, genera un PIN nuovo e dimentica i dispositivi associati che non riconosci.
+Chiunque abbia il PIN, o una foto del codice QR, può associare un dispositivo e controllare il computer. Solo tu puoi consentire la connessione facile, dal computer, quindi a un dispositivo che non hai consentito servirà di nuovo il PIN la volta successiva. Dopo aver condiviso lo schermo con qualcuno, genera un PIN nuovo e dimentica i dispositivi associati che non riconosci.
 
 ---
 id: encryption
@@ -91,7 +93,7 @@ Sì. Appena il tuo dispositivo raggiunge l'host, i due eseguono uno scambio iniz
 
 La prima volta che un dispositivo si collega, si associa all'host con il PIN. L'associazione usa SPAKE2, uno scambio di chiavi autenticato da password: ciascun lato mescola il PIN in un nuovo scambio di chiavi, così i due possono dimostrare di conoscere lo stesso PIN senza inviarlo, né inviare nulla che si possa calcolare dal solo PIN. Chi registra la connessione non può usare la registrazione per indovinare il PIN. Chi tenta dal vivo ha un tentativo per connessione, e la pausa dell'host dopo i PIN sbagliati limita quei tentativi.
 
-Durante l'associazione, l'host e il dispositivo si scambiano chiavi permanenti e si ricordano a vicenda. Le connessioni successive usano quelle chiavi al posto del PIN, così il dispositivo si ricollega senza, e chi non ha una di quelle chiavi non può mettersi in mezzo alla connessione. Ogni connessione crea inoltre chiavi nuove e usa e getta, quindi una registrazione resta illeggibile anche se una chiave o il PIN vengono scoperti in seguito.
+Durante l'associazione, l'host e il dispositivo si scambiano chiavi permanenti e si ricordano a vicenda. Una volta consentita la connessione facile, le connessioni successive usano quelle chiavi al posto del PIN, così il dispositivo si ricollega senza, e chi non ha una di quelle chiavi non può mettersi in mezzo alla connessione. Ogni connessione crea inoltre chiavi nuove e usa e getta, quindi una registrazione resta illeggibile anche se una chiave o il PIN vengono scoperti in seguito.
 
 ## Attraverso il server di inoltro
 

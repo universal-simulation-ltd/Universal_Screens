@@ -53,11 +53,11 @@ Jeder Rechner, mit dem Sie sich verbinden, wird gespeichert, beim nächsten Mal 
 id: the-pin
 group: So funktioniert es
 title: Wozu dient die PIN?
-summary: Sie koppelt ein Gerät beim ersten Mal mit dem Host. Danach wird das Gerät wiedererkannt.
+summary: Sie koppelt ein Gerät beim ersten Mal mit dem Host. Erlauben Sie die einfache Verbindung, kommt das Gerät danach ohne sie wieder.
 ---
 Ein Gerät braucht die 4-stellige PIN des Hosts, wenn es sich zum ersten Mal verbindet. Wenn Sie den QR-Code scannen, wird sie automatisch eingetragen.
 
-Die PIN beweist, dass Ihr Gerät hereindarf, ohne dass sie je gesendet wird. Ist ein Gerät gekoppelt, merken sich Gerät und Host einander, und das Gerät verbindet sich danach ohne PIN wieder, auch wenn sich die PIN geändert hat. Der Artikel zur Verschlüsselung erklärt, wie das funktioniert.
+Die PIN beweist, dass Ihr Gerät hereindarf, ohne dass sie je gesendet wird. Ist ein Gerät gekoppelt, merken sich Gerät und Host einander. Der Computer fragt dann **Allow easy connect?** Sagen Sie Ja, verbindet sich dieses Gerät von da an ohne PIN wieder, auch wenn sich die PIN ändert. Mit **Not now** braucht es jedes Mal die PIN. Der Artikel zur Verschlüsselung erklärt, wie das funktioniert.
 
 ## Jedes Mal eine neue PIN
 
@@ -65,11 +65,13 @@ Sofern Sie keine eigene wählen, erzeugt der Host bei jedem Start eine neue PIN 
 
 ## Eine eigene wählen
 
-Gekoppelte Geräte verbinden sich ohnehin ohne PIN wieder. Eine eigene PIN hilft, wenn Sie neue Geräte koppeln möchten, ohne jedes Mal eine neue PIN vom Bildschirm abzulesen, und für Apps der Version 0.3 und älter, die weiterhin bei jeder Verbindung die aktuelle PIN brauchen. Sie legen sie mit **Actions ▸ Use my own PIN** auf einem Mac oder Windows-PC fest, unter Linux unter **⚙**. Standardmäßig ist das ausgeschaltet. 0000 ist nicht erlaubt, weil es in der Verbindung „keine PIN“ bedeutet. Eine selbst gewählte PIN gilt, bis Sie sie ändern, für jeden, der sie kennt.
+Geräte mit einfacher Verbindung verbinden sich ohnehin ohne PIN wieder. Eine eigene PIN hilft, wenn Sie neue Geräte koppeln möchten, ohne jedes Mal eine neue PIN vom Bildschirm abzulesen, und für Apps der Version 0.3 und älter, die weiterhin bei jeder Verbindung die aktuelle PIN brauchen. Sie legen sie mit **Actions ▸ Use my own PIN** auf einem Mac oder Windows-PC fest, unter Linux unter **⚙**. Standardmäßig ist das ausgeschaltet. 0000 ist nicht erlaubt, weil es in der Verbindung „keine PIN“ bedeutet. Eine selbst gewählte PIN gilt, bis Sie sie ändern, für jeden, der sie kennt.
 
 ## Gekoppelte Geräte
 
-**Actions ▸ Paired devices** auf einem Mac oder Windows-PC, unter Linux unter **⚙**, listet die Geräte auf, die mit dem Computer gekoppelt sind. **Forget all paired devices** sorgt dafür, dass jedes von ihnen die PIN wieder eingeben muss. Tun Sie das, wenn ein gekoppeltes Handy oder ein gekoppelter Computer verloren geht oder nicht mehr Ihnen gehört.
+**Actions ▸ Paired devices** auf einem Mac oder Windows-PC, unter Linux unter **⚙**, listet die Geräte auf, die mit dem Computer gekoppelt sind. Ein Häkchen bedeutet einfache Verbindung: Entfernen Sie das Häkchen bei einem Gerät, braucht es wieder die PIN. **Forget all paired devices** sorgt dafür, dass jedes von ihnen die PIN wieder eingeben muss. Tun Sie das, wenn ein gekoppeltes Handy oder ein gekoppelter Computer verloren geht oder nicht mehr Ihnen gehört.
+
+Solange ein Gerät die einfache Verbindung hat, läuft der Host auf einem Mac oder Windows-PC weiter, wenn Sie das Fenster schließen (im Dock auf einem Mac, minimiert in der Taskleiste unter Windows), und er startet, wenn Sie sich am Computer anmelden, damit sich Ihr Handy jederzeit verbinden kann. Zwei Schalter unter **Paired devices** schalten beides jeweils aus. Unter Linux beendet sich der Host weiterhin, wenn Sie sein Fenster schließen.
 
 ## Falsche Eingaben
 
@@ -77,7 +79,7 @@ Die ersten drei falschen PINs hintereinander kosten nichts, damit ein Tippfehler
 
 ## Wer sie kennt
 
-Wer die PIN oder ein Foto des QR-Codes hat, kann ein Gerät koppeln und den Computer steuern, und dieses Gerät bleibt gekoppelt, bis Sie es vergessen lassen. Eine eigene Freigabe pro Gerät gibt es nicht. Nachdem Sie Ihren Bildschirm mit jemandem geteilt haben, erzeugen Sie eine neue PIN und lassen gekoppelte Geräte vergessen, die Sie nicht kennen.
+Wer die PIN oder ein Foto des QR-Codes hat, kann ein Gerät koppeln und den Computer steuern. Nur Sie können die einfache Verbindung erlauben, und zwar am Computer, daher braucht ein Gerät, das Sie nicht zugelassen haben, beim nächsten Mal wieder die PIN. Nachdem Sie Ihren Bildschirm mit jemandem geteilt haben, erzeugen Sie eine neue PIN und lassen gekoppelte Geräte vergessen, die Sie nicht kennen.
 
 ---
 id: encryption
@@ -91,7 +93,7 @@ Ja. Sobald Ihr Gerät den Host erreicht, führen beide einen Handshake aus dem N
 
 Wenn sich ein Gerät zum ersten Mal verbindet, koppelt es sich mit der PIN an den Host. Die Kopplung verwendet SPAKE2, einen passwortgestützten Schlüsselaustausch: Jede Seite bezieht die PIN in einen neuen Austausch von Schlüsseln ein, sodass beide beweisen können, dass sie dieselbe PIN kennen, ohne sie zu senden oder irgendetwas, das sich allein aus der PIN berechnen lässt. Wer die Verbindung mitschneidet, kann mit dem Mitschnitt die PIN nicht erraten. Wer live rät, hat pro Verbindung einen Versuch, und die Pause des Hosts nach falschen PINs begrenzt diese Versuche.
 
-Beim Koppeln tauschen Host und Gerät dauerhafte Schlüssel aus und merken sich einander. Spätere Verbindungen verwenden diese Schlüssel statt der PIN, sodass sich das Gerät ohne PIN wieder verbindet, und wer keinen dieser Schlüssel hat, kann sich nicht in die Verbindung einschalten. Jede Verbindung erzeugt außerdem neue Einmalschlüssel, sodass ein Mitschnitt unlesbar bleibt, selbst wenn ein Schlüssel oder die PIN später bekannt wird.
+Beim Koppeln tauschen Host und Gerät dauerhafte Schlüssel aus und merken sich einander. Sobald Sie die einfache Verbindung erlauben, verwenden spätere Verbindungen diese Schlüssel statt der PIN, sodass sich das Gerät ohne PIN wieder verbindet, und wer keinen dieser Schlüssel hat, kann sich nicht in die Verbindung einschalten. Jede Verbindung erzeugt außerdem neue Einmalschlüssel, sodass ein Mitschnitt unlesbar bleibt, selbst wenn ein Schlüssel oder die PIN später bekannt wird.
 
 ## Über den Relay-Server
 

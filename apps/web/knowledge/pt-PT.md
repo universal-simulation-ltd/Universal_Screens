@@ -53,11 +53,11 @@ Cada máquina a que se liga fica guardada, por isso da próxima vez basta um toq
 id: the-pin
 group: Como funciona
 title: Para que serve o PIN?
-summary: Emparelha um dispositivo com o anfitrião da primeira vez. A partir daí, o dispositivo é reconhecido.
+summary: Emparelha um dispositivo com o anfitrião da primeira vez. Permita a ligação fácil e o dispositivo volta sem ele.
 ---
 Um dispositivo precisa do PIN de 4 dígitos do anfitrião da primeira vez que se liga. Ao ler o código QR, é preenchido automaticamente.
 
-O PIN prova que o seu dispositivo pode entrar, sem nunca ser enviado. Depois de um dispositivo ser emparelhado, o dispositivo e o anfitrião lembram-se um do outro, e volta a ligar-se sem o PIN, mesmo depois de o PIN mudar. O artigo sobre a encriptação explica como.
+O PIN prova que o seu dispositivo pode entrar, sem nunca ser enviado. Depois de um dispositivo ser emparelhado, o dispositivo e o anfitrião lembram-se um do outro. O computador pergunta então **Allow easy connect?** Se disser que sim, esse dispositivo passa a ligar-se sem o PIN, mesmo depois de o PIN mudar. Se escolher **Not now**, vai precisar do PIN de cada vez. O artigo sobre a encriptação explica como.
 
 ## Um PIN novo de cada vez
 
@@ -65,11 +65,13 @@ A menos que escolha o seu, o anfitrião gera um PIN novo sempre que arranca, a p
 
 ## Escolher o seu
 
-Os dispositivos emparelhados voltam a ligar-se sem PIN de qualquer forma. Um PIN seu ajuda se quiser emparelhar dispositivos novos sem ler um PIN novo no ecrã, e para as apps da versão 0.3 e anteriores, que continuam a precisar do PIN atual de cada vez. Defina-o em **Actions ▸ Use my own PIN** num Mac ou PC com Windows, ou em **⚙** no Linux. Está desativado por predefinição. 0000 não é permitido, porque na ligação significa «sem PIN». Um PIN escolhido por si continua válido até o alterar, para qualquer pessoa que o conheça.
+Os dispositivos com ligação fácil voltam a ligar-se sem PIN de qualquer forma. Um PIN seu ajuda se quiser emparelhar dispositivos novos sem ler um PIN novo no ecrã, e para as apps da versão 0.3 e anteriores, que continuam a precisar do PIN atual de cada vez. Defina-o em **Actions ▸ Use my own PIN** num Mac ou PC com Windows, ou em **⚙** no Linux. Está desativado por predefinição. 0000 não é permitido, porque na ligação significa «sem PIN». Um PIN escolhido por si continua válido até o alterar, para qualquer pessoa que o conheça.
 
 ## Dispositivos emparelhados
 
-**Actions ▸ Paired devices** num Mac ou PC com Windows, ou em **⚙** no Linux, mostra os dispositivos emparelhados com o computador. **Forget all paired devices** obriga cada um deles a introduzir de novo o PIN. Faça-o se perder um telemóvel ou computador emparelhado, ou se deixar de ser seu.
+**Actions ▸ Paired devices** num Mac ou PC com Windows, ou em **⚙** no Linux, mostra os dispositivos emparelhados com o computador. Um visto indica ligação fácil: retire o visto de um dispositivo e ele volta a precisar do PIN. **Forget all paired devices** obriga cada um deles a introduzir de novo o PIN. Faça-o se perder um telemóvel ou computador emparelhado, ou se deixar de ser seu.
+
+Enquanto um dispositivo tiver ligação fácil, fechar a janela num Mac ou PC com Windows mantém o anfitrião em execução (na Dock num Mac, minimizado na barra de tarefas no Windows), e este arranca quando inicia sessão no computador, para que o seu telemóvel se possa ligar a qualquer momento. Dois interruptores em **Paired devices** desativam cada uma dessas opções. No Linux, o anfitrião continua a parar quando fecha a janela.
 
 ## Tentativas erradas
 
@@ -77,7 +79,7 @@ Os três primeiros PIN errados seguidos não têm consequências, para que um er
 
 ## Quem o conhece
 
-Qualquer pessoa com o PIN, ou com uma fotografia do código QR, pode emparelhar um dispositivo e controlar o computador, e esse dispositivo continua emparelhado até o esquecer. Não há uma aprovação separada para cada dispositivo. Depois de partilhar o ecrã com alguém, gere um PIN novo e esqueça os dispositivos emparelhados que não reconheça.
+Qualquer pessoa com o PIN, ou com uma fotografia do código QR, pode emparelhar um dispositivo e controlar o computador. Só o utilizador pode permitir a ligação fácil, no próprio computador, por isso um dispositivo que não tenha permitido volta a precisar do PIN da próxima vez. Depois de partilhar o ecrã com alguém, gere um PIN novo e esqueça os dispositivos emparelhados que não reconheça.
 
 ---
 id: encryption
@@ -91,7 +93,7 @@ Sim. Assim que o seu dispositivo chega ao anfitrião, os dois fazem um handshake
 
 Da primeira vez que um dispositivo se liga, emparelha-se com o anfitrião através do PIN. O emparelhamento usa SPAKE2, uma troca de chaves autenticada por palavra-passe: cada lado mistura o PIN numa troca de chaves nova, pelo que os dois provam que conhecem o mesmo PIN sem o enviar, nem nada que se possa calcular apenas a partir do PIN. Quem gravar a ligação não consegue usar a gravação para adivinhar o PIN. Quem tentar em direto tem uma tentativa por ligação, e a pausa do anfitrião depois de PIN errados limita essas tentativas.
 
-Durante o emparelhamento, o anfitrião e o dispositivo trocam chaves permanentes e lembram-se um do outro. As ligações seguintes usam essas chaves em vez do PIN, por isso o dispositivo volta a ligar-se sem ele, e quem não tiver uma dessas chaves não consegue meter-se no meio da ligação. Cada ligação cria ainda chaves novas de utilização única, por isso uma gravação continua ilegível mesmo que uma chave ou o PIN venham a ser conhecidos mais tarde.
+Durante o emparelhamento, o anfitrião e o dispositivo trocam chaves permanentes e lembram-se um do outro. Depois de permitir a ligação fácil, as ligações seguintes usam essas chaves em vez do PIN, por isso o dispositivo volta a ligar-se sem ele, e quem não tiver uma dessas chaves não consegue meter-se no meio da ligação. Cada ligação cria ainda chaves novas de utilização única, por isso uma gravação continua ilegível mesmo que uma chave ou o PIN venham a ser conhecidos mais tarde.
 
 ## Através do servidor de retransmissão
 

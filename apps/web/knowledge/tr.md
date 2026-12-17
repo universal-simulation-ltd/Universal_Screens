@@ -53,11 +53,11 @@ Ana bilgisayarın penceresindeki (Mac, Windows ya da Linux) **Remote access (oth
 id: the-pin
 group: Nasıl çalışır
 title: PIN ne işe yarar?
-summary: Bir cihazı ilk seferde ana bilgisayarla eşleştirir. Sonrasında cihaz hatırlanır.
+summary: Bir cihazı ilk seferde ana bilgisayarla eşleştirir. Kolay bağlantıya izin verirseniz cihaz sonrasında PIN olmadan geri gelir.
 ---
 Bir cihaz ilk kez bağlanırken ana bilgisayarın 4 haneli PIN'ine ihtiyaç duyar. QR kodunu taradığınızda PIN sizin için doldurulur.
 
-PIN, cihazınızın içeri girebileceğini hiç gönderilmeden kanıtlar. Bir cihaz eşleştikten sonra cihaz ve ana bilgisayar birbirini hatırlar; cihaz, PIN değişse bile PIN olmadan yeniden bağlanır. Şifreleme hakkındaki makale bunun nasıl olduğunu açıklar.
+PIN, cihazınızın içeri girebileceğini hiç gönderilmeden kanıtlar. Bir cihaz eşleştikten sonra cihaz ve ana bilgisayar birbirini hatırlar. Ardından bilgisayar **Allow easy connect?** diye sorar. Evet derseniz o cihaz bundan sonra, PIN değişse bile PIN olmadan yeniden bağlanır. **Not now** derseniz her seferinde PIN gerekir. Şifreleme hakkındaki makale bunun nasıl olduğunu açıklar.
 
 ## Her seferinde yeni bir PIN
 
@@ -65,11 +65,13 @@ Kendi PIN'inizi seçmediğiniz sürece ana bilgisayar her başladığında bilgi
 
 ## Kendi PIN'inizi seçmek
 
-Eşleşmiş cihazlar zaten PIN olmadan yeniden bağlanır. Kendi PIN'iniz, ekrandan her seferinde yeni bir PIN okumadan yeni cihazlar eşleştirmek istediğinizde ve her seferinde güncel PIN'e ihtiyaç duyan 0.3 ve önceki sürüm uygulamalar için işe yarar. Mac ya da Windows PC'de **Actions ▸ Use my own PIN** ile, Linux'ta ise **⚙** altında belirlersiniz. Varsayılan olarak kapalıdır. 0000'a izin verilmez, çünkü bağlantıda "PIN yok" anlamına gelir. Seçtiğiniz bir PIN, siz değiştirene kadar onu öğrenmiş herkes için geçerli kalır.
+Kolay bağlantısı olan cihazlar zaten PIN olmadan yeniden bağlanır. Kendi PIN'iniz, ekrandan her seferinde yeni bir PIN okumadan yeni cihazlar eşleştirmek istediğinizde ve her seferinde güncel PIN'e ihtiyaç duyan 0.3 ve önceki sürüm uygulamalar için işe yarar. Mac ya da Windows PC'de **Actions ▸ Use my own PIN** ile, Linux'ta ise **⚙** altında belirlersiniz. Varsayılan olarak kapalıdır. 0000'a izin verilmez, çünkü bağlantıda "PIN yok" anlamına gelir. Seçtiğiniz bir PIN, siz değiştirene kadar onu öğrenmiş herkes için geçerli kalır.
 
 ## Eşleşmiş cihazlar
 
-Mac ya da Windows PC'de **Actions ▸ Paired devices**, Linux'ta ise **⚙** altındaki aynı seçenek, bilgisayarla eşleşmiş cihazları listeler. **Forget all paired devices**, bu cihazların hepsinin PIN'i yeniden girmesini gerektirir. Eşleşmiş bir telefon ya da bilgisayar kaybolursa veya artık sizin değilse bunu yapın.
+Mac ya da Windows PC'de **Actions ▸ Paired devices**, Linux'ta ise **⚙** altındaki aynı seçenek, bilgisayarla eşleşmiş cihazları listeler. Onay işareti kolay bağlantı anlamına gelir: bir cihazın işaretini kaldırırsanız yeniden PIN gerekir. **Forget all paired devices**, bu cihazların hepsinin PIN'i yeniden girmesini gerektirir. Eşleşmiş bir telefon ya da bilgisayar kaybolursa veya artık sizin değilse bunu yapın.
+
+Bir cihazın kolay bağlantısı olduğu sürece, Mac ya da Windows PC'de pencereyi kapatmak ana bilgisayarı çalışır durumda tutar (Mac'te Dock'ta, Windows'ta görev çubuğuna küçültülmüş olarak) ve bilgisayarda oturum açtığınızda başlar; böylece telefonunuz her an bağlanabilir. **Paired devices** altındaki iki anahtar bunların her birini kapatır. Linux'ta ana bilgisayar, penceresini kapattığınızda yine durur.
 
 ## Yanlış denemeler
 
@@ -77,7 +79,7 @@ Arka arkaya ilk üç yanlış PIN'in hiçbir bedeli yoktur, böylece bir yazım 
 
 ## PIN kimde
 
-PIN'e ya da QR kodunun bir fotoğrafına sahip olan herkes bir cihaz eşleştirip bilgisayarı kontrol edebilir ve o cihaz, siz unutturana kadar eşleşmiş kalır. Her cihaz için ayrı bir onay adımı yoktur. Ekranınızı biriyle paylaştıktan sonra yeni bir PIN oluşturun ve tanımadığınız eşleşmiş cihazları unutturun.
+PIN'e ya da QR kodunun bir fotoğrafına sahip olan herkes bir cihaz eşleştirip bilgisayarı kontrol edebilir. Kolay bağlantıya yalnızca siz, bilgisayarın başında izin verebilirsiniz; bu yüzden izin vermediğiniz bir cihaz bir sonraki sefer yine PIN ister. Ekranınızı biriyle paylaştıktan sonra yeni bir PIN oluşturun ve tanımadığınız eşleşmiş cihazları unutturun.
 
 ---
 id: encryption
@@ -91,7 +93,7 @@ Evet. Cihazınız ana bilgisayara ulaşır ulaşmaz ikisi, şifreli bağlantıla
 
 Bir cihaz ilk kez bağlandığında PIN'i kullanarak ana bilgisayarla eşleşir. Eşleştirme, parola ile doğrulanan bir anahtar değişimi olan SPAKE2'yi kullanır: her iki taraf da PIN'i yeni bir anahtar değişimine katar; böylece ikisi, PIN'i ya da yalnızca PIN'den hesaplanabilecek herhangi bir şeyi göndermeden aynı PIN'i bildiklerini kanıtlar. Bağlantıyı kaydeden biri, bu kaydı PIN'i tahmin etmek için kullanamaz. Canlı olarak tahmin eden birinin her bağlantıda tek bir hakkı vardır ve ana bilgisayarın yanlış PIN'lerden sonraki beklemesi bu denemeleri sınırlar.
 
-Eşleştirme sırasında ana bilgisayar ve cihaz kalıcı anahtarlarını değiş tokuş eder ve birbirini hatırlar. Sonraki bağlantılar PIN yerine bu anahtarları kullanır; böylece cihaz PIN olmadan yeniden bağlanır ve bu anahtarlardan birine sahip olmayan biri bağlantının ortasına giremez. Her bağlantı ayrıca yeni, tek kullanımlık anahtarlar üretir; böylece bir kayıt, bir anahtar ya da PIN daha sonra öğrenilse bile okunamaz kalır.
+Eşleştirme sırasında ana bilgisayar ve cihaz kalıcı anahtarlarını değiş tokuş eder ve birbirini hatırlar. Kolay bağlantıya izin verdiğinizde, sonraki bağlantılar PIN yerine bu anahtarları kullanır; böylece cihaz PIN olmadan yeniden bağlanır ve bu anahtarlardan birine sahip olmayan biri bağlantının ortasına giremez. Her bağlantı ayrıca yeni, tek kullanımlık anahtarlar üretir; böylece bir kayıt, bir anahtar ya da PIN daha sonra öğrenilse bile okunamaz kalır.
 
 ## Aktarma sunucusu üzerinden
 
