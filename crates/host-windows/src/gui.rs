@@ -1000,6 +1000,13 @@ impl eframe::App for HostApp {
         if show_easy_connect_question(ctx, "from anywhere on your network, even when this window is closed").is_some() {
             self.sync_sign_in();
         }
+        // "Easy connect was used", and the Paired devices window it opens.
+        let background = &mut self.background;
+        if extender_host_ui::show_easy_connect_notice(ctx, &mut self.paired_panel, |ui, easy| {
+            background.ui(ui, easy, "on the taskbar")
+        }) {
+            self.sync_sign_in();
+        }
 
         paint_brand_strip(ctx);
 

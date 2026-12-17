@@ -69,7 +69,127 @@ pub fn name_paired_device(store: &mut PairingStore, auth: PeerAuth, platform: Cl
     // that came back by key already has easy connect.
     if matches!(auth, PeerAuth::Paired { .. }) && store.awaits_easy_connect(&key) {
         ask_easy_connect(key, label);
+    } else if matches!(auth, PeerAuth::Known { .. }) {
+        easy_connect_used(&label);
     }
+}
+
+/// Devices that have just come in by easy connect, with no code, for the
+/// window's notice (2026-12-17, James: "Even with easy connect, can we send a
+/// notification to say Easy Connect was used on this device, click here to
+/// manage authorisations"). Newest last; the notice's ✕ clears it.
+static USED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// A host's system notification for the same, where it has one (macOS).
+static NOTIFIER: OnceLock<fn(&str)> = OnceLock::new();
+/// Set when the owner asks to manage paired devices: from the notice, or by
+/// clicking the system notification. The window then shows Paired devices.
+static MANAGE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Give the host's system notification for "easy connect was used". It is
+/// called on the accept loop's thread with the device's name.
+pub fn set_easy_connect_notifier(notify: fn(&str)) {
+    let _ = NOTIFIER.set(notify);
+}
+
+/// Open the Paired devices window on the next frame (a click on the system
+/// notification).
+pub fn request_manage_paired() {
+    MANAGE.store(true, std::sync::atomic::Ordering::Relaxed);
+    if let Some(ctx) = WINDOW.get() {
+        ctx.request_repaint();
+    }
+}
+
+fn easy_connect_used(label: &str) {
+    if let Ok(mut used) = USED.lock() {
+        used.retain(|l| l != label);
+        used.push(label.to_owned());
+    }
+    if let Some(notify) = NOTIFIER.get() {
+        notify(label);
+    }
+    if let Some(ctx) = WINDOW.get() {
+        ctx.request_repaint();
+    }
+}
+
+/// What a system notification says when `label` came in by easy connect.
+#[must_use]
+pub fn easy_connect_used_text(label: &str) -> (String, String) {
+    let who = if label.trim().is_empty() { "A device" } else { label };
+    (
+        "Easy connect was used".to_owned(),
+        format!("{who} connected without the code. Click to manage paired devices."),
+    )
+}
+
+/// The notice that easy connect was used, and the Paired devices window it
+/// (or a click on the system notification) opens. `extra` draws below the
+/// list (a host's "When the window is closed" switches) and says whether it
+/// changed anything. Returns whether anything changed, so the host can start
+/// or stop running in the background.
+pub fn show_easy_connect_notice(
+    ctx: &egui::Context,
+    panel: &mut PairedDevicesPanel,
+    extra: impl FnOnce(&mut egui::Ui, bool) -> bool,
+) -> bool {
+    let _ = WINDOW.get_or_init(|| ctx.clone());
+    let used: Vec<String> = USED.lock().map(|u| u.clone()).unwrap_or_default();
+    if !used.is_empty() {
+        let mut close = false;
+        egui::Window::new("Easy connect was used")
+            .id(egui::Id::new("easy_connect_used"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 64.0))
+            .show(ctx, |ui| {
+                ui.set_max_width(320.0);
+                let who = match used.as_slice() {
+                    [one] => one.clone(),
+                    [.., last] => format!("{last} and {} more", used.len() - 1),
+                    [] => String::new(),
+                };
+                ui.label(format!("{who} connected without the code."));
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui.button(egui::RichText::new("Manage paired devices").strong()).clicked() {
+                        MANAGE.store(true, std::sync::atomic::Ordering::Relaxed);
+                        close = true;
+                    }
+                    if ui.button("×").on_hover_text("Put this away").clicked() {
+                        close = true;
+                    }
+                });
+            });
+        if close {
+            if let Ok(mut u) = USED.lock() {
+                u.clear();
+            }
+        }
+    }
+
+    let mut changed = false;
+    if MANAGE.load(std::sync::atomic::Ordering::Relaxed) {
+        let mut open = true;
+        egui::Window::new("Paired devices")
+            .id(egui::Id::new("paired_devices_window"))
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                changed |= panel.ui(ui);
+                let easy = panel.any_easy_connect();
+                changed |= extra(ui, easy);
+            });
+        if !open {
+            MANAGE.store(false, std::sync::atomic::Ordering::Relaxed);
+        }
+        if let Ok(mut u) = USED.lock() {
+            u.clear();
+        }
+    }
+    changed
 }
 
 /// A device that has just paired with the code, waiting for its owner's answer.
@@ -326,6 +446,8 @@ mod tests {
         name_paired_device(&mut store, PeerAuth::Known { key: [4u8; 32] }, ClientPlatform::Ios, "iPad");
         assert!(!asked([4u8; 32]));
         ASKS.lock().unwrap().retain(|a| a.key != [5u8; 32]);
+        // ...but its coming back is recorded for the "Easy connect was used" notice.
+        assert!(USED.lock().unwrap().iter().any(|l| l.contains("iPad")));
     }
 
     #[test]

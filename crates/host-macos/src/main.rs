@@ -6,6 +6,7 @@
 //! Requires Screen Recording + Accessibility permissions on first run.
 
 mod background;
+mod notify;
 mod discovery;
 mod gui;
 mod host;

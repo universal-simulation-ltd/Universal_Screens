@@ -1083,6 +1083,14 @@ impl eframe::App for HostApp {
         if show_easy_connect_question(ctx, "from anywhere on your network, even when this window is closed").is_some() {
             self.sync_sign_in();
         }
+        // "Easy connect was used", and the Paired devices window it (or a click
+        // on the system notification) opens.
+        let background = &mut self.background;
+        if extender_host_ui::show_easy_connect_notice(ctx, &mut self.paired_panel, |ui, easy| {
+            background.ui(ui, easy, "in the Dock")
+        }) {
+            self.sync_sign_in();
+        }
 
         paint_brand_strip(ctx);
 
@@ -1242,6 +1250,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         options,
         Box::new(move |cc| {
             let mut app = HostApp::new(cc);
+            // "Easy connect was used" notifications (installed app only).
+            if background::is_bundled() {
+                crate::notify::init();
+            }
             // Keep the login item in step: the app may have moved, or easy
             // connect been switched off while it was not running.
             app.sync_sign_in();

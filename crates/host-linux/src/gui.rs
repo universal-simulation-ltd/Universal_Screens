@@ -251,6 +251,8 @@ impl eframe::App for HostApp {
         // This host does not keep running with its window closed (host-ui's
         // `background`), so it says so.
         let _ = extender_host_ui::show_easy_connect_question(ctx, "from anywhere on your network while this window is open");
+        // "Easy connect was used", and the Paired devices window it opens.
+        let _ = extender_host_ui::show_easy_connect_notice(ctx, &mut self.paired_panel, |_, _| false);
 
         egui::CentralPanel::default().show(ctx, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {

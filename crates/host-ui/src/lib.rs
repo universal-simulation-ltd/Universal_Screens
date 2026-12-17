@@ -44,7 +44,8 @@ pub use knowledge::{show_knowledge_window, KnowledgeReader, KB_LANGUAGE_KEY};
 
 pub mod pairing;
 pub use pairing::{
-    easy_connect_in_use, name_paired_device, pairing_store, show_easy_connect_question, PairedDevicesPanel,
+    easy_connect_in_use, easy_connect_used_text, name_paired_device, pairing_store, request_manage_paired,
+    set_easy_connect_notifier, show_easy_connect_notice, show_easy_connect_question, PairedDevicesPanel,
 };
 
 pub mod remote;
