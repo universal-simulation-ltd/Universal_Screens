@@ -5,6 +5,7 @@
 //!      cargo run -p extender-host-macos -- --background  (GUI, window hidden: a sign-in start)
 //! Requires Screen Recording + Accessibility permissions on first run.
 
+mod awake;
 mod background;
 mod notify;
 mod discovery;
@@ -149,6 +150,8 @@ pub(crate) fn serve_loop(
                     // Listed under "Connected now" (with Disconnect) until this
                     // block ends.
                     let _session = sessions.begin(&conn, &name, platform, &peer, mode);
+                    // The display stays awake until the session ends (awake.rs).
+                    let _awake = awake::Awake::hold();
                     let result = match mode {
                         CaptureMode::ControlOnly => host::serve_control_only(conn),
                         _ => host::serve_session(conn, mode, w, h, scale, &name, vdisplays),
