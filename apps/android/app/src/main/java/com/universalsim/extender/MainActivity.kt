@@ -259,6 +259,9 @@ class MainActivity : ComponentActivity() {
                 // systemGroupedBackground), not Surface's default white.
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     AppRoot(deepLink = link, onDeepLinkHandled = { deepLink.value = null })
+                    // The welcome card, once to everyone (WelcomeCard.kt).
+                    var showWelcome by remember { mutableStateOf(!Welcome.seen(this@MainActivity)) }
+                    if (showWelcome) WelcomeCard(onClose = { Welcome.markSeen(this@MainActivity); showWelcome = false })
                 }
             }
         }

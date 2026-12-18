@@ -70,6 +70,8 @@ struct TuneView: View {
                         deviceName = ""
                         appearance = .light
                         savedLanguage = ""
+                        // The welcome card shows again.
+                        UserDefaults.standard.removeObject(forKey: WelcomeCard.seenKey)
                     } label: {
                         row("Reset to defaults", symbol: "arrow.counterclockwise")
                     }

@@ -254,6 +254,8 @@ fun TuneScreen(onClose: () -> Unit) {
                         appearance.set(Appearance.LIGHT)
                         Knowledge.clearLanguage(context)
                         language = Knowledge.language(context)
+                        // The welcome card shows again at the next launch.
+                        Welcome.reset(context)
                     },
                 )
             }
