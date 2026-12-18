@@ -97,6 +97,14 @@ fun WelcomeCard(onClose: () -> Unit) {
                     lineHeight = 22.sp,
                     textAlign = TextAlign.Center,
                 )
+                // The Universal Apps' sign-off (James, 2026-12-18), as SDK WelcomeCard `signOff`.
+                Text(
+                    "All free of charge. All free of ads.\nLove, UNI·SIM",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    lineHeight = 22.sp,
+                    textAlign = TextAlign.Center,
+                )
                 Text(
                     "Tap anywhere to start",
                     color = Color.White.copy(alpha = 0.85f),

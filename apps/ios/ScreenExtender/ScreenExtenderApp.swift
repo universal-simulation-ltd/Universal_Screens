@@ -82,6 +82,11 @@ struct WelcomeCard: View {
                     .font(.body)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                // The Universal Apps' sign-off (James, 2026-12-18), as SDK WelcomeCard `signOff`.
+                Text("All free of charge. All free of ads.\nLove, UNI·SIM")
+                    .font(.body)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("Tap anywhere to start")
                     .font(.subheadline.weight(.semibold))
                     .opacity(0.85)
