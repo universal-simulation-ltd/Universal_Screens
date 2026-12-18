@@ -448,6 +448,10 @@ pub fn about_panel(ui: &mut egui::Ui, version: &str) {
     about_heading(ui, "Support");
     ui.label("Questions, or something not working as it should?");
     ui.hyperlink_to("Contact us ↗", SUPPORT_URL);
+    ui.add_space(12.0);
+
+    // The suite's sign-off (James, 2026-12-18), as in the SDK About dialog.
+    ui.label("All free of charge. All free of ads.\nLove, UNI·SIM");
 }
 
 /// The small uppercase section label the About panel is built from — the same

@@ -99,6 +99,9 @@ fun AboutAppDialog(onDismiss: () -> Unit) {
                 Section("Support")
                 Text("Questions, or something not working as it should?")
                 Link("Contact us ↗", SUPPORT_URL, uriHandler::openUri)
+
+                // The suite's sign-off (James, 2026-12-18), as in the SDK About dialog.
+                Text("All free of charge. All free of ads.\nLove, UNI·SIM")
             }
         },
     )

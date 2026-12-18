@@ -63,6 +63,10 @@ struct AboutView: View {
                     section("Support")
                     Text("Questions, or something not working as it should?")
                     link("Contact us ↗", Self.supportURL)
+
+                    // The suite's sign-off (James, 2026-12-18), as in the SDK About dialog.
+                    Text("All free of charge. All free of ads.\nLove, UNI·SIM")
+                        .padding(.top, 16)
                 }
                 .font(.subheadline)
                 .frame(maxWidth: .infinity, alignment: .leading)
