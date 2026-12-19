@@ -20,6 +20,7 @@
 //!
 //! Linux-only (uses uinput); will not compile on other platforms.
 
+mod awake;
 mod capture;
 mod discovery;
 mod firewall;
@@ -197,6 +198,8 @@ pub(crate) fn serve_loop(
                                 peer: peer.clone(),
                                 platform: req.platform,
                             });
+                            // The display stays awake until the session ends (awake.rs).
+                            let _awake = awake::Awake::hold();
                             if let Err(e) = serve(conn, &req) {
                                 on_event(HostEvent::Error(format!("session with {peer} ended: {e}")));
                             }
