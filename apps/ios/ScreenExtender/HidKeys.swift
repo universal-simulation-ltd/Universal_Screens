@@ -11,4 +11,7 @@ enum HidKeys {
     static let f5: UInt32 = 0x3E // start slideshow (PowerPoint)
     static let b: UInt32 = 0x05 // blank (PowerPoint)
     static let period: UInt32 = 0x37 // blank (Keynote / Google Slides)
+    static let enter: UInt32 = 0x28 // Return, from the phone's keyboard
+    static let backspace: UInt32 = 0x2A // Delete, from the phone's keyboard
+    static let tab: UInt32 = 0x2B
 }

@@ -12,6 +12,7 @@
 		24B96F93C3F87B3E3111AAA4 /* SuiteBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7FA233BCC4289F5D5760925 /* SuiteBar.swift */; };
 		3ED1634971B6DCBB5DA3AD3C /* TrackpadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBAC1B91E7180AE554A02446 /* TrackpadView.swift */; };
 		3FA888C8DE891836DFA9D0E0 /* StreamView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B0294A9C457DA3B4C8C21B2 /* StreamView.swift */; };
+		DBF783CFDE8541C1BE1584F7 /* RemoteKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14C907C70D7948C899C321DA /* RemoteKeyboard.swift */; };
 		5558759155742B6D57AA13A7 /* SuiteTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F659D377674967E406B95FDE /* SuiteTheme.swift */; };
 		5BFDD788B2516A371DC5965F /* HidKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4353D077316F6FF60AD9ACD /* HidKeys.swift */; };
 		63126DBCC63302FB3D9E9DA7 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B7F90E6DF2BE64D9A919823 /* AboutView.swift */; };
@@ -47,6 +48,7 @@
 		7411DAA5AF0E8FE23AD2D7E7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		88BAE13F8414308703A542A5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		8B0294A9C457DA3B4C8C21B2 /* StreamView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamView.swift; sourceTree = "<group>"; };
+		14C907C70D7948C899C321DA /* RemoteKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteKeyboard.swift; sourceTree = "<group>"; };
 		90C537DE966AE1148B964BB9 /* KnowledgeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KnowledgeView.swift; sourceTree = "<group>"; };
 		9A9497346A10CA41374BF1A4 /* TuneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TuneView.swift; sourceTree = "<group>"; };
 		A7FA233BCC4289F5D5760925 /* SuiteBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuiteBar.swift; sourceTree = "<group>"; };
@@ -112,6 +114,7 @@
 				C4904DED7EA3D4CCDFCAE7F8 /* ScreenExtender.entitlements */,
 				60256A7FA4730057F55D6DA5 /* ScreenExtenderApp.swift */,
 				8B0294A9C457DA3B4C8C21B2 /* StreamView.swift */,
+				14C907C70D7948C899C321DA /* RemoteKeyboard.swift */,
 				A7FA233BCC4289F5D5760925 /* SuiteBar.swift */,
 				F659D377674967E406B95FDE /* SuiteTheme.swift */,
 				D04A28F1E51CAC96CD177E43 /* Theme.swift */,
@@ -220,6 +223,7 @@
 				AD959579904733AD7E9A0C6A /* RoomSession.swift in Sources */,
 				B8B6EF6783DDD2BC8421A914 /* ScreenExtenderApp.swift in Sources */,
 				3FA888C8DE891836DFA9D0E0 /* StreamView.swift in Sources */,
+				DBF783CFDE8541C1BE1584F7 /* RemoteKeyboard.swift in Sources */,
 				24B96F93C3F87B3E3111AAA4 /* SuiteBar.swift in Sources */,
 				5558759155742B6D57AA13A7 /* SuiteTheme.swift in Sources */,
 				8483FBFC5EA0715A9069E4E9 /* Theme.swift in Sources */,

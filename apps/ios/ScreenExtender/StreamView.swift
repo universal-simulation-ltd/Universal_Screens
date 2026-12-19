@@ -44,6 +44,8 @@ struct StreamView: View {
     @State private var pendingLeft: DispatchWorkItem?
     /// The gesture hint above the buttons, shown for the first few seconds.
     @State private var showHint = true
+    /// Remote control: the phone's keyboard is up, typing on the computer.
+    @State private var typing = false
 
     /// How long a tap on Left waits for a second tap, which would hold it instead.
     private let doubleTapWindow: TimeInterval = 0.3
@@ -60,6 +62,11 @@ struct StreamView: View {
                         offset = o
                     }
                     .ignoresSafeArea()
+                    RemoteKeyboard(session: session, active: $typing)
+                        .frame(width: 1, height: 1)
+                        .opacity(0.01)
+                        .accessibilityHidden(true)
+                        .allowsHitTesting(false)
                     controlHandle
                     buttonBar
                 }
@@ -197,6 +204,7 @@ struct StreamView: View {
                             hint: leftHeld ? "Tap to let go" : "Double-tap to hold",
                             active: leftHeld, action: leftTap)
                 mouseButton("Right", hint: nil, active: false) { click(1) }
+                keyboardButton
             }
         }
         .padding(.horizontal, 8)
@@ -206,6 +214,25 @@ struct StreamView: View {
                 withAnimation(.easeInOut(duration: 0.4)) { showHint = false }
             }
         }
+    }
+
+    /// Opens (or puts away) the phone's keyboard; what's typed goes to the
+    /// computer's focused field. Narrower than Left / Right.
+    private var keyboardButton: some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            typing.toggle()
+        } label: {
+            Image(systemName: typing ? "keyboard.chevron.compact.down" : "keyboard")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 64, height: 56)
+                .background(typing ? Color.brandFill : Color.black.opacity(0.6),
+                            in: RoundedRectangle(cornerRadius: 12))
+                .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(typing ? "Hide the keyboard" : "Type on the computer")
     }
 
     private func mouseButton(_ title: String, hint: String?, active: Bool,

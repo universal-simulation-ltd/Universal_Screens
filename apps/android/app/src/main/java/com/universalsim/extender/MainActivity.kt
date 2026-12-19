@@ -39,6 +39,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -1768,6 +1773,11 @@ private fun RemoteControlLayer(
     val zoom by rememberUpdatedState(scale)
     var leftHeld by remember { mutableStateOf(false) }
     var pendingLeft by remember { mutableStateOf<Job?>(null) }
+    // The phone's keyboard, typing on the computer (RemoteKeyboard.kt). Whether
+    // it is up is read from the insets, so Back or the keyboard's own hide key
+    // leave the button showing the right state.
+    var keyCatcher by remember { mutableStateOf<KeyCatcherView?>(null) }
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     var showHint by remember { mutableStateOf(true) }
     val tapSlop = 16f
     val tapMaxMs = 300L
@@ -1937,13 +1947,22 @@ private fun RemoteControlLayer(
             )
         }
 
+        // Takes the phone keyboard's input; 1 dp and see-through, never touched.
+        AndroidView(
+            factory = { ctx -> KeyCatcherView(ctx).also { keyCatcher = it } },
+            update = { it.session = session },
+            modifier = Modifier.size(1.dp).alpha(0.01f),
+        )
+
         // Left / Right, plus a zoom chip while zoomed. The column has no pointer
         // input of its own, so touches in its gaps still reach the surface.
+        // It rides above the keyboard while typing.
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
                 .padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -1982,8 +2001,28 @@ private fun RemoteControlLayer(
                     onTap = { onLeftTap() },
                 )
                 MouseButton(label = "Right", hint = null, active = false, modifier = Modifier.weight(1f)) { click(1) }
+                KeyboardButton(typing = typing) {
+                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    if (typing) keyCatcher?.hide() else keyCatcher?.show()
+                }
             }
         }
+    }
+}
+
+/** Opens (or puts away) the phone's keyboard; what's typed goes to the computer. */
+@Composable
+private fun KeyboardButton(typing: Boolean, onTap: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .width(64.dp)
+            .height(56.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (typing) Color(0xFFE05504) else Color.Black.copy(alpha = 0.6f))
+            .clickable(onClickLabel = if (typing) "Hide the keyboard" else "Type on the computer") { onTap() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("⌨", color = Color.White, fontSize = 24.sp)
     }
 }
 
