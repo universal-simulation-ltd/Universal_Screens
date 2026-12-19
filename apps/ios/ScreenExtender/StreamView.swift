@@ -200,6 +200,7 @@ struct StreamView: View {
                     .transition(.opacity)
             }
             HStack(spacing: 8) {
+                findPointerButton
                 mouseButton(leftHeld ? "Left held" : "Left",
                             hint: leftHeld ? "Tap to let go" : "Double-tap to hold",
                             active: leftHeld, action: leftTap)
@@ -212,6 +213,38 @@ struct StreamView: View {
         .onAppear {
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
                 withAnimation(.easeInOut(duration: 0.4)) { showHint = false }
+            }
+        }
+    }
+
+    /// Finds the pointer (James, 2026-12-19: "a button left of left click to
+    /// locate where the pointer is"). The phone only ever moves the pointer by
+    /// relative steps, so it can't know where it is; instead the pointer is
+    /// shaken quickly side to side and left exactly where it was. The movement
+    /// catches the eye on the picture, and a Mac (whose "Shake mouse pointer
+    /// to locate" is on by default) briefly shows it large.
+    private var findPointerButton: some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            shakePointer()
+        } label: {
+            Image(systemName: "scope")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 64, height: 56)
+                .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+                .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Find the pointer")
+    }
+
+    /// Ten quick strokes, right and left by turn, 30 ms apart, ending where it began.
+    private func shakePointer() {
+        let strokes: [Float] = [90, -180, 180, -180, 180, -180, 180, -180, 180, -90]
+        for (i, dx) in strokes.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.03) {
+                session.sendMouseMoveRelative(dx: dx, dy: 0)
             }
         }
     }

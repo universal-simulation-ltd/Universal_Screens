@@ -1993,6 +1993,10 @@ private fun RemoteControlLayer(
                 Spacer(Modifier.height(8.dp))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FindPointerButton {
+                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    scope.launch { shakePointer(session) }
+                }
                 MouseButton(
                     label = if (leftHeld) "Left held" else "Left",
                     hint = if (leftHeld) "Tap to let go" else "Double-tap to hold",
@@ -2007,6 +2011,37 @@ private fun RemoteControlLayer(
                 }
             }
         }
+    }
+}
+
+/**
+ * Finds the pointer (James, 2026-12-19: "a button left of left click to locate
+ * where the pointer is"). The phone only ever moves the pointer by relative
+ * steps, so it can't know where it is; instead it is shaken quickly side to
+ * side and left exactly where it was. The movement catches the eye on the
+ * picture, and a Mac ("Shake mouse pointer to locate", on by default) briefly
+ * shows it large. Matches the iPhone's `findPointerButton`.
+ */
+@Composable
+private fun FindPointerButton(onTap: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .width(64.dp)
+            .height(56.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.Black.copy(alpha = 0.6f))
+            .clickable(onClickLabel = "Find the pointer") { onTap() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("◎", color = Color.White, fontSize = 26.sp)
+    }
+}
+
+/** Ten quick strokes, right and left by turn, 30 ms apart, ending where it began. */
+private suspend fun shakePointer(session: ExtenderSession) {
+    for (dx in floatArrayOf(90f, -180f, 180f, -180f, 180f, -180f, 180f, -180f, 180f, -90f)) {
+        session.sendMouseMoveRelative(dx, 0f)
+        delay(30)
     }
 }
 
