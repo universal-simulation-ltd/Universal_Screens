@@ -38,6 +38,13 @@ open). Apply unisim style chips, dropdowns etc if suitable".
     readiness card comes first while uinput is missing; long dashes out of the
     host strings; the phones' PIN prompt names no fold at all (released 0.4.9
     hosts still say "More details").
+  - Then (James): where a second screen sits is a quadrant, not chips:
+    `look::side_picker`, the screen it sits against in the middle and a tile on
+    each side (chosen = accent with a display). Used for the Mac's virtual
+    displays ("Main screen", always a side) and "Be its second screen" ("Its
+    screen"; clicking the chosen side again goes back to where it was). Seen in
+    the viewer card; the Mac display list's copy needs a phone in second-screen
+    mode to show.
   - KB (8 languages): **Advanced ▸ Remote access**, **Settings** on Linux.
     Phones' nearby-PIN prompt no longer names "More details": **iOS and
     Android need their next build**.

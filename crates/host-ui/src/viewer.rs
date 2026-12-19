@@ -218,20 +218,20 @@ impl ViewerPanel {
                 // Only meaningful for "Be its second screen"; asked for only when
                 // chosen, because a host older than 0.4.8 can't take it.
                 ui.add_space(4.0);
-                ui.label("As its second screen, this sits:");
-                crate::look::chip_row(ui, |ui| {
-                    for (side, text) in [
-                        (None, "where it was"),
-                        (Some(extender_protocol::DisplaySide::Left), "left of it"),
-                        (Some(extender_protocol::DisplaySide::Right), "right of it"),
-                        (Some(extender_protocol::DisplaySide::Above), "above it"),
-                        (Some(extender_protocol::DisplaySide::Below), "below it"),
-                    ] {
-                        if crate::look::pick_chip(ui, text, self.side == side).clicked() {
-                            self.side = side;
-                        }
+                ui.label(format!(
+                    "As its second screen, this sits {}:",
+                    match self.side {
+                        None => "where it was",
+                        Some(extender_protocol::DisplaySide::Left) => "to the left",
+                        Some(extender_protocol::DisplaySide::Right) => "to the right",
+                        Some(extender_protocol::DisplaySide::Above) => "above",
+                        Some(extender_protocol::DisplaySide::Below) => "below",
                     }
-                });
+                ));
+                ui.add_space(4.0);
+                if let Some(side) = crate::look::side_picker(ui, "viewer_side", "Its screen", self.side, true) {
+                    self.side = side;
+                }
                 ui.add_space(8.0);
                 ui.horizontal_wrapped(|ui| {
                     if crate::look::button_enabled(ui, ready, "Show its screen", crate::look::Rank::Primary).clicked() {

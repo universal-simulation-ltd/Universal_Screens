@@ -980,26 +980,10 @@ impl HostApp {
                 // for the device and reapplied whenever its display is created.
                 let current = crate::placement::saved(device_base);
                 ui.label(egui::RichText::new("Sits").size(12.5).color(look::muted(dark)));
-                look::chip_row(ui, |ui| {
-                    for (side, text) in [
-                        (extender_protocol::DisplaySide::Left, "◀ Left"),
-                        (extender_protocol::DisplaySide::Right, "Right ▶"),
-                        (extender_protocol::DisplaySide::Above, "▲ Above"),
-                        (extender_protocol::DisplaySide::Below, "▼ Below"),
-                    ] {
-                        if look::pick_chip(ui, text, current == Some(side))
-                            .on_hover_text(format!("Put this screen {} of the Mac's main screen", match side {
-                                extender_protocol::DisplaySide::Left => "to the left",
-                                extender_protocol::DisplaySide::Right => "to the right",
-                                extender_protocol::DisplaySide::Above => "above",
-                                extender_protocol::DisplaySide::Below => "below",
-                            }))
-                            .clicked()
-                        {
-                            place = Some((*id, device_base.clone(), side));
-                        }
-                    }
-                });
+                ui.add_space(2.0);
+                if let Some(Some(side)) = look::side_picker(ui, ("sits", *id), "Main screen", current, false) {
+                    place = Some((*id, device_base.clone(), side));
+                }
 
                 // Inline rename editor for this display — only when opened.
                 if self.renaming_id == Some(*id) {

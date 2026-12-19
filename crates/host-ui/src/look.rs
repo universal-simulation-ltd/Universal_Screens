@@ -759,6 +759,70 @@ fn toggle_row(ui: &mut Ui, on: bool, text: &str, mark: bool) -> Response {
 
 // ── Dropdowns ────────────────────────────────────────────────────────────────
 
+/// Where a screen sits, picked on a map rather than from a list: the screen it
+/// is placed against in the middle (`centre`, e.g. "Main screen"), one tile on
+/// each side. The chosen side is filled in the accent with a display in it.
+/// With `clearable`, clicking the chosen side again clears the choice (None,
+/// "where it was"). Returns the new choice when one is clicked.
+pub fn side_picker(
+    ui: &mut Ui,
+    id: impl std::hash::Hash,
+    centre: &str,
+    current: Option<extender_protocol::DisplaySide>,
+    clearable: bool,
+) -> Option<Option<extender_protocol::DisplaySide>> {
+    use extender_protocol::DisplaySide as S;
+    let dark = ui.visuals().dark_mode;
+    let id = ui.make_persistent_id(id);
+    // Columns and rows: each side tile shares an edge's length with the middle,
+    // so a chosen tile reads as a screen pushed up against it.
+    let (side_w, mid_w, side_h, mid_h, gap) = (58.0, 92.0, 38.0, 56.0, 6.0);
+    let size = Vec2::new(side_w * 2.0 + mid_w + gap * 2.0, side_h * 2.0 + mid_h + gap * 2.0);
+    let (area, _) = ui.allocate_exact_size(size, Sense::hover());
+    let x = [area.left(), area.left() + side_w + gap, area.left() + side_w + mid_w + gap * 2.0];
+    let y = [area.top(), area.top() + side_h + gap, area.top() + side_h + mid_h + gap * 2.0];
+    let middle = Rect::from_min_size(Pos2::new(x[1], y[1]), Vec2::new(mid_w, mid_h));
+
+    // The screen it sits against: a plain display, named.
+    let p = ui.painter();
+    p.rect(middle, 8.0, field_fill(dark), Stroke::new(1.5_f32, line(dark)));
+    let label = p.layout(centre.to_owned(), FontId::proportional(11.5), muted(dark), mid_w - 10.0);
+    p.galley(middle.center() - label.size() / 2.0, label, muted(dark));
+
+    let mut picked = None;
+    for (side, rect, turn, name) in [
+        (S::Left, Rect::from_min_size(Pos2::new(x[0], y[1]), Vec2::new(side_w, mid_h)), 2.0, "Left"),
+        (S::Right, Rect::from_min_size(Pos2::new(x[2], y[1]), Vec2::new(side_w, mid_h)), 0.0, "Right"),
+        (S::Above, Rect::from_min_size(Pos2::new(x[1], y[0]), Vec2::new(mid_w, side_h)), 3.0, "Above"),
+        (S::Below, Rect::from_min_size(Pos2::new(x[1], y[2]), Vec2::new(mid_w, side_h)), 1.0, "Below"),
+    ] {
+        let on = current == Some(side);
+        let resp = ui.interact(rect, id.with(name), Sense::click());
+        let hover = ui.ctx().animate_bool_with_time(id.with((name, "h")), resp.hovered(), 0.12);
+        let fill_t = ui.ctx().animate_bool_with_time(id.with((name, "on")), on, 0.18);
+        let p = ui.painter();
+        let rest = card_fill(dark);
+        let fill = mix(mix(rest, tint(dark, 8.0, rest), hover), accent(dark), fill_t);
+        let border = mix(mix(line(dark), accent_text(dark), hover), accent(dark), fill_t);
+        p.rect(rect, 8.0, fill, Stroke::new(1.5_f32, border));
+        if fill_t > 0.5 {
+            let icon = Rect::from_center_size(rect.center(), Vec2::splat(rect.height().min(rect.width()) * 0.55));
+            Icon::Display.paint(p, icon, faded(Color32::WHITE, (fill_t - 0.5) * 2.0));
+        } else {
+            // An arrow pointing away from the middle: this way.
+            chevron(p, rect.center(), 4.5, turn, faded(mix(muted(dark), accent_text(dark), hover), 1.0 - fill_t * 2.0));
+        }
+        focus_ring(ui, &resp, rect, 8.0, false);
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::RadioButton, true, on, name));
+        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+        let resp = if on && clearable { resp.on_hover_text("Click again for where it was") } else { resp };
+        if resp.clicked() {
+            picked = Some(if on && clearable { None } else { Some(side) });
+        }
+    }
+    picked
+}
+
 /// A dropdown: a filled field showing `selected` with a chevron, opening a
 /// card-coloured list under it. Fill the list with [`dropdown_item`]s; a
 /// click on one closes the list.
