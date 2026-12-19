@@ -47,7 +47,7 @@ Each machine you connect to is saved, so next time it is one tap. In the phone a
 
 ## From another network
 
-**Remote access (other networks)** in the host's window (Mac, Windows or Linux) gives you a code. Enter it in the browser client under **Remote (across networks)**, with the host's PIN. The connection is relayed through UNI·SIM's server, so expect more lag than on your own network.
+**Advanced ▸ Remote access** in the host's window (Mac, Windows or Linux) gives you a code. Enter it in the browser client under **Remote (across networks)**, with the host's PIN. The connection is relayed through UNI·SIM's server, so expect more lag than on your own network.
 
 ---
 id: the-pin
@@ -65,11 +65,11 @@ Unless you choose your own, the host picks a fresh PIN every time it starts, fro
 
 ## Choosing your own
 
-Devices with easy connect reconnect without a PIN anyway. Your own PIN helps if you want to pair new devices without reading a fresh one off the screen, and for apps from version 0.3 and earlier, which still need the current PIN every time. Set it with **Actions ▸ Use my own PIN** on a Mac or Windows PC, or under **⚙** on Linux. It is off by default. 0000 is not allowed, because on the connection it means "no PIN". A PIN you chose keeps working until you change it, for anyone who has learned it.
+Devices with easy connect reconnect without a PIN anyway. Your own PIN helps if you want to pair new devices without reading a fresh one off the screen, and for apps from version 0.3 and earlier, which still need the current PIN every time. Set it with **Actions ▸ Use my own PIN** on a Mac or Windows PC, or under **Settings** on Linux. It is off by default. 0000 is not allowed, because on the connection it means "no PIN". A PIN you chose keeps working until you change it, for anyone who has learned it.
 
 ## Paired devices
 
-**Actions ▸ Paired devices** on a Mac or Windows PC, or under **⚙** on Linux, lists the devices that have paired with the computer. A tick means easy connect: untick a device and it needs the PIN again. **Forget all paired devices** makes every one of them enter the PIN again. Do it if a phone or computer that paired is lost, or no longer yours. Each time a device connects by easy connect, the computer says so in its window, and on a Mac or Windows PC with a notification too. Click **Manage paired devices**, or the notification, to open this list.
+**Actions ▸ Paired devices** on a Mac or Windows PC, or under **Settings** on Linux, lists the devices that have paired with the computer. A tick means easy connect: untick a device and it needs the PIN again. **Forget all paired devices** makes every one of them enter the PIN again. Do it if a phone or computer that paired is lost, or no longer yours. Each time a device connects by easy connect, the computer says so in its window, and on a Mac or Windows PC with a notification too. Click **Manage paired devices**, or the notification, to open this list.
 
 While a device has easy connect, closing the window on a Mac or Windows PC keeps the host running (in the Dock on a Mac, minimised on the taskbar on Windows), and it starts when you sign in to the computer, so your phone can connect at any time. Two switches under **Paired devices** turn each of those off. On Linux the host still stops when you close its window.
 

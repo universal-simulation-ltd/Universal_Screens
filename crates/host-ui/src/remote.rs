@@ -17,11 +17,14 @@
 //! code shown by `/screens/receive`, a page that cannot decode video. Showing
 //! this screen in a browser, on another network or the same one, is this panel.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
 use eframe::egui;
-use extender_web_bridge::{dial_room_observed, RoomEnd, DEFAULT_ROOM_URL};
+use extender_web_bridge::{dial_room_stoppable, RoomEnd, DEFAULT_ROOM_URL};
+
+use crate::look;
 
 /// Where the person at the other end goes. The browser client reads `?remote=`
 /// and fills the code in.
@@ -51,6 +54,7 @@ impl Phase {
 fn end_note(res: &std::io::Result<RoomEnd>) -> String {
     match res {
         Ok(RoomEnd::Ended) => "Remote session ended. Enable remote access again for a new code.".to_owned(),
+        Ok(RoomEnd::Stopped) => "Remote access stopped, and the code no longer works. Enable it again for a new one.".to_owned(),
         Ok(RoomEnd::Unpaired) => {
             "The code expired: nobody joined within 10 minutes. Enable remote access again for a new one."
                 .to_owned()
@@ -62,11 +66,14 @@ fn end_note(res: &std::io::Result<RoomEnd>) -> String {
 /// The panel's state. Hold one in the host's app struct and call [`Self::ui`].
 pub struct RemoteAccessPanel {
     phase: Arc<Mutex<Phase>>,
+    /// Set by "Stop remote access"; the room's thread sees it within a moment,
+    /// leaves the room and puts the panel back to `Idle`. One per code.
+    stop: Arc<AtomicBool>,
 }
 
 impl Default for RemoteAccessPanel {
     fn default() -> Self {
-        Self { phase: Arc::new(Mutex::new(Phase::Idle { note: None })) }
+        Self { phase: Arc::new(Mutex::new(Phase::Idle { note: None })), stop: Arc::new(AtomicBool::new(false)) }
     }
 }
 
@@ -79,49 +86,86 @@ impl RemoteAccessPanel {
     /// Draw the panel's contents. `host_port` is the port the host's listener
     /// is bound to, or `None` while the host is stopped.
     pub fn ui(&mut self, ui: &mut egui::Ui, host_port: Option<u16>) {
-        ui.small(
-            "Show this computer's screen in a browser anywhere — another network or this one — \
-             and drive it with a mouse and keyboard. Share the code below; they open \
-             opensource.unisim.co.uk/screens/app, enter it, then enter this host's PIN.",
+        let dark = ui.visuals().dark_mode;
+        ui.label(
+            egui::RichText::new(
+                "Show this computer's screen in a browser anywhere, on another network or this one, \
+                 and drive it with a mouse and keyboard. Share the code; they open \
+                 opensource.unisim.co.uk/screens/app, enter it, then enter this computer's PIN.",
+            )
+            .size(12.5)
+            .color(look::muted(dark)),
         );
         ui.add_space(4.0);
-        ui.small("⚠ Relayed through UNI·SIM's cloud (end-to-end encrypted, so the relay can't read it) — slower than a local connection.");
-        ui.add_space(4.0);
+        ui.label(
+            egui::RichText::new(
+                "Relayed through UNI·SIM's cloud (end-to-end encrypted, so the relay can't read it), \
+                 so slower than a local connection.",
+            )
+            .size(12.5)
+            .color(look::muted(dark)),
+        );
+        ui.add_space(10.0);
 
         let phase = self.phase.lock().map(|p| p.clone()).unwrap_or(Phase::Idle { note: None });
         match &phase {
             Phase::Waiting { code } | Phase::Connected { code } => {
-                ui.horizontal(|ui| {
-                    ui.label("Your code:");
-                    ui.label(egui::RichText::new(code).heading().strong());
-                    if ui.small_button("Copy").clicked() {
+                let stopping = self.stop.load(Ordering::Relaxed);
+                ui.label(egui::RichText::new("YOUR CODE").font(look::bold(11.0)).color(look::muted(dark)));
+                ui.label(egui::RichText::new(code).font(look::bold(30.0)).color(look::ink(dark)));
+                ui.add_space(2.0);
+                let (words, colour) = if stopping {
+                    ("Stopping…".to_owned(), look::muted(dark))
+                } else if matches!(phase, Phase::Connected { .. }) {
+                    ("Connected: someone is viewing this screen.".to_owned(), look::accent_text(dark))
+                } else {
+                    ("Waiting for them to connect. The code lapses after 10 minutes unused.".to_owned(), look::muted(dark))
+                };
+                ui.label(egui::RichText::new(words).size(12.5).color(colour));
+                ui.add_space(8.0);
+                look::chip_row(ui, |ui| {
+                    if look::chip(ui, "Copy code").clicked() {
                         ui.ctx().copy_text(code.clone());
                     }
-                    if ui.small_button("Copy link").clicked() {
+                    if look::chip(ui, "Copy link").clicked() {
                         ui.ctx().copy_text(format!("{REMOTE_CLIENT_URL}?remote={code}"));
                     }
                 });
-                if matches!(phase, Phase::Connected { .. }) {
-                    ui.label("Connected — someone is viewing this screen.");
-                } else {
-                    ui.label("Waiting for the remote to connect… (the code lapses after 10 minutes unused)");
+                ui.add_space(8.0);
+                let label = if matches!(phase, Phase::Connected { .. }) { "End remote session" } else { "Stop remote access" };
+                if look::button_enabled(ui, !stopping, label, look::Rank::Danger)
+                    .on_hover_text("The code stops working at once. Enable remote access again for a new one.")
+                    .clicked()
+                {
+                    self.stop();
                 }
             }
             Phase::Idle { note } => {
                 if let Some(note) = note {
-                    ui.label(note);
+                    ui.label(egui::RichText::new(note).size(12.5).color(look::muted(dark)));
+                    ui.add_space(6.0);
                 }
                 let label = if note.is_some() { "Enable remote access again" } else { "Enable remote access" };
-                if ui.add_enabled(host_port.is_some(), egui::Button::new(label)).clicked() {
+                if look::button_enabled(ui, host_port.is_some(), label, look::Rank::Primary).clicked() {
                     if let Some(port) = host_port {
                         self.start(ui.ctx().clone(), DEFAULT_ROOM_URL, port);
                     }
                 }
                 if host_port.is_none() {
-                    ui.small("Start the host first, then enable remote access.");
+                    ui.label(
+                        egui::RichText::new("Start the host first, then enable remote access.")
+                            .size(12.5)
+                            .color(look::muted(dark)),
+                    );
                 }
             }
         }
+    }
+
+    /// End the live code (and its session, if someone has joined). The room's
+    /// thread notices within a moment and puts the panel back to `Idle`.
+    pub fn stop(&self) {
+        self.stop.store(true, Ordering::Relaxed);
     }
 
     /// Mint a code and run the room on its own thread. `dial_room_observed`
@@ -133,6 +177,9 @@ impl RemoteAccessPanel {
         if let Ok(mut p) = self.phase.lock() {
             *p = Phase::Waiting { code: code.clone() };
         }
+        // A fresh flag per code: an old room still winding down keeps its own.
+        let stop = Arc::new(AtomicBool::new(false));
+        self.stop = Arc::clone(&stop);
         let phase = Arc::clone(&self.phase);
         let host_addr = format!("127.0.0.1:{port}");
         let room_url = room_url.to_owned();
@@ -146,9 +193,12 @@ impl RemoteAccessPanel {
                 }
                 paired_ctx.request_repaint();
             };
-            let res = dial_room_observed(&room_url, &code, &host_addr, &mut on_paired);
+            let res = dial_room_stoppable(&room_url, &code, &host_addr, &mut on_paired, &stop);
             if let Ok(mut p) = phase.lock() {
-                *p = Phase::Idle { note: Some(end_note(&res)) };
+                // Only if this room's code is still the one on show.
+                if p.code() == Some(code.as_str()) {
+                    *p = Phase::Idle { note: Some(end_note(&res)) };
+                }
             }
             ctx.request_repaint();
         });
@@ -166,7 +216,7 @@ mod tests {
 
     #[test]
     fn every_way_a_room_ends_says_how_to_get_a_new_code() {
-        for res in [Ok(RoomEnd::Ended), Ok(RoomEnd::Unpaired), Err(std::io::Error::other("room connect failed"))] {
+        for res in [Ok(RoomEnd::Ended), Ok(RoomEnd::Unpaired), Ok(RoomEnd::Stopped), Err(std::io::Error::other("room connect failed"))] {
             let note = end_note(&res);
             assert!(!note.is_empty());
             if res.is_ok() {

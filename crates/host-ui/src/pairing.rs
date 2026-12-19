@@ -152,11 +152,11 @@ pub fn show_easy_connect_notice(
                 ui.label(format!("{who} connected without the code."));
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.button(egui::RichText::new("Manage paired devices").strong()).clicked() {
+                    if crate::look::button(ui, "Manage paired devices", crate::look::Rank::Primary).clicked() {
                         MANAGE.store(true, std::sync::atomic::Ordering::Relaxed);
                         close = true;
                     }
-                    if ui.button("×").on_hover_text("Put this away").clicked() {
+                    if crate::look::button(ui, "Put away", crate::look::Rank::Quiet).clicked() {
                         close = true;
                     }
                 });
@@ -256,10 +256,10 @@ pub fn show_easy_connect_question(ctx: &egui::Context, where_it_works: &str) -> 
             ui.small("Only allow devices that are yours. You can turn it off for any device under Paired devices.");
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button(egui::RichText::new("Allow easy connect").strong()).clicked() {
+                if crate::look::button(ui, "Allow easy connect", crate::look::Rank::Primary).clicked() {
                     answer = Some(true);
                 }
-                if ui.button("Not now").clicked() {
+                if crate::look::button(ui, "Not now", crate::look::Rank::Default).clicked() {
                     answer = Some(false);
                 }
             });
@@ -339,10 +339,12 @@ impl PairedDevicesPanel {
             for peer in peers.iter().rev().take(8) {
                 let label = if peer.label.trim().is_empty() { "A device" } else { peer.label.as_str() };
                 let mut easy = peer.easy_connect;
+                ui.add_space(2.0);
+                if crate::look::tick(ui, &mut easy, label).changed() {
+                    changed |= set_easy_connect(&peer.key, easy);
+                }
                 ui.horizontal(|ui| {
-                    if ui.checkbox(&mut easy, label).changed() {
-                        changed |= set_easy_connect(&peer.key, easy);
-                    }
+                    ui.add_space(36.0);
                     ui.small(format!(
                         "paired {} (key {})",
                         civil_date(peer.paired_at),
@@ -354,7 +356,7 @@ impl PairedDevicesPanel {
                 ui.small(format!("…and {} more", peers.len() - 8));
             }
             ui.add_space(4.0);
-            if ui.button("Forget all paired devices").clicked() {
+            if crate::look::button(ui, "Forget all paired devices", crate::look::Rank::Danger).clicked() {
                 self.outcome = Some(forget_all());
                 changed = true;
             }

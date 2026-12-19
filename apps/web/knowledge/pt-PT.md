@@ -47,7 +47,7 @@ Cada máquina a que se liga fica guardada, por isso da próxima vez basta um toq
 
 ## A partir de outra rede
 
-**Remote access (other networks)** na janela do anfitrião (Mac, Windows ou Linux) dá-lhe um código. Introduza-o no cliente no browser em **Remote (across networks)**, juntamente com o PIN do anfitrião. A ligação passa pelo servidor de retransmissão da UNI·SIM, por isso conte com mais atraso do que na sua própria rede.
+**Advanced ▸ Remote access** na janela do anfitrião (Mac, Windows ou Linux) dá-lhe um código. Introduza-o no cliente no browser em **Remote (across networks)**, juntamente com o PIN do anfitrião. A ligação passa pelo servidor de retransmissão da UNI·SIM, por isso conte com mais atraso do que na sua própria rede.
 
 ---
 id: the-pin
@@ -65,11 +65,11 @@ A menos que escolha o seu, o anfitrião gera um PIN novo sempre que arranca, a p
 
 ## Escolher o seu
 
-Os dispositivos com ligação fácil voltam a ligar-se sem PIN de qualquer forma. Um PIN seu ajuda se quiser emparelhar dispositivos novos sem ler um PIN novo no ecrã, e para as apps da versão 0.3 e anteriores, que continuam a precisar do PIN atual de cada vez. Defina-o em **Actions ▸ Use my own PIN** num Mac ou PC com Windows, ou em **⚙** no Linux. Está desativado por predefinição. 0000 não é permitido, porque na ligação significa «sem PIN». Um PIN escolhido por si continua válido até o alterar, para qualquer pessoa que o conheça.
+Os dispositivos com ligação fácil voltam a ligar-se sem PIN de qualquer forma. Um PIN seu ajuda se quiser emparelhar dispositivos novos sem ler um PIN novo no ecrã, e para as apps da versão 0.3 e anteriores, que continuam a precisar do PIN atual de cada vez. Defina-o em **Actions ▸ Use my own PIN** num Mac ou PC com Windows, ou em **Settings** no Linux. Está desativado por predefinição. 0000 não é permitido, porque na ligação significa «sem PIN». Um PIN escolhido por si continua válido até o alterar, para qualquer pessoa que o conheça.
 
 ## Dispositivos emparelhados
 
-**Actions ▸ Paired devices** num Mac ou PC com Windows, ou em **⚙** no Linux, mostra os dispositivos emparelhados com o computador. Um visto indica ligação fácil: retire o visto de um dispositivo e ele volta a precisar do PIN. **Forget all paired devices** obriga cada um deles a introduzir de novo o PIN. Faça-o se perder um telemóvel ou computador emparelhado, ou se deixar de ser seu. Sempre que um dispositivo se liga por ligação fácil, o computador indica-o na janela e, num Mac ou PC com Windows, também com uma notificação. Clique em **Manage paired devices**, ou na notificação, para abrir esta lista.
+**Actions ▸ Paired devices** num Mac ou PC com Windows, ou em **Settings** no Linux, mostra os dispositivos emparelhados com o computador. Um visto indica ligação fácil: retire o visto de um dispositivo e ele volta a precisar do PIN. **Forget all paired devices** obriga cada um deles a introduzir de novo o PIN. Faça-o se perder um telemóvel ou computador emparelhado, ou se deixar de ser seu. Sempre que um dispositivo se liga por ligação fácil, o computador indica-o na janela e, num Mac ou PC com Windows, também com uma notificação. Clique em **Manage paired devices**, ou na notificação, para abrir esta lista.
 
 Enquanto um dispositivo tiver ligação fácil, fechar a janela num Mac ou PC com Windows mantém o anfitrião em execução (na Dock num Mac, minimizado na barra de tarefas no Windows), e este arranca quando inicia sessão no computador, para que o seu telemóvel se possa ligar a qualquer momento. Dois interruptores em **Paired devices** desativam cada uma dessas opções. No Linux, o anfitrião continua a parar quando fecha a janela.
 

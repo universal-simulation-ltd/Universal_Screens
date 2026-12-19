@@ -39,12 +39,11 @@ use extender_host_ui::{
 };
 
 use crate::inject::{self, UinputStatus};
+use extender_host_ui::look::{self, Icon, Rank};
 use crate::{capture, firewall, wifi, HostEvent};
 
 /// Default listen port; the first free one at or after it is used.
 const BASE_PORT: u16 = 9000;
-/// UNI·SIM brand orange.
-const BRAND: egui::Color32 = egui::Color32::from_rgb(0xe0, 0x55, 0x04);
 const OPENSOURCE_URL: &str = "https://opensource.unisim.co.uk/screens";
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -105,10 +104,18 @@ struct HostApp {
     /// Cached QR textures, keyed by the payload they were built from, so the
     /// codes aren't re-rasterised every frame.
     qr_cache: Vec<(String, egui::TextureHandle)>,
+    /// The app icon drawn large as the hero.
+    hero_logo: Option<egui::TextureHandle>,
+    /// Whether the "Advanced" fold is open, and whether it should scroll into
+    /// view on the next frame (it was just opened).
+    show_advanced: bool,
+    reveal_advanced: bool,
 }
 
 impl HostApp {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        // The desktop's own font where one of the usual ones is installed.
+        look::install_fonts(&cc.egui_ctx);
         let storage = cc.storage;
         let own_pin: Option<u32> =
             storage.and_then(|s| eframe::get_value::<Option<u32>>(s, OWN_PIN_KEY)).flatten();
@@ -134,6 +141,9 @@ impl HostApp {
             peers: Arc::new(Mutex::new(Vec::new())),
             mdns_ad: None,
             qr_cache: Vec::new(),
+            hero_logo: None,
+            show_advanced: false,
+            reveal_advanced: false,
         }
     }
 
@@ -254,106 +264,178 @@ impl eframe::App for HostApp {
         // "Easy connect was used", and the Paired devices window it opens.
         let _ = extender_host_ui::show_easy_connect_notice(ctx, &mut self.paired_panel, |_, _| false);
 
-        egui::CentralPanel::default().show(ctx, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                ui.add_space(6.0);
-                ui.horizontal(|ui| {
-                    ui.heading(egui::RichText::new("Universal Screens").color(BRAND));
+        look::apply_style(ctx);
+        let dark = ctx.style().visuals.dark_mode;
+
+        // The bar, as the phone's: "UNIVERSAL / Screens" on the left; the
+        // version and this window's one menu on the right.
+        egui::TopBottomPanel::top("bar")
+            .exact_height(52.0)
+            .frame(
+                egui::Frame::none()
+                    .fill(look::bar_surface(dark))
+                    .inner_margin(egui::Margin { left: 16.0, right: 12.0, top: 6.0, bottom: 6.0 }),
+            )
+            .show_separator_line(false)
+            .show(ctx, |ui| {
+                let y = ui.max_rect().bottom() + 6.0;
+                ui.painter().hline(ctx.screen_rect().x_range(), y, egui::Stroke::new(1.0_f32, look::bar_border(dark)));
+                ui.horizontal_centered(|ui| {
+                    ui.label(look::suite_title(dark));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let mut dark = self.dark_mode.unwrap_or(ui.visuals().dark_mode);
-                        if ui.checkbox(&mut dark, "🌙").changed() {
-                            self.dark_mode = Some(dark);
-                        }
-                        ui.label(egui::RichText::new(format!("v{APP_VERSION}")).weak());
-                        // Advanced ▸ About this app — the category every app in
-                        // the suite gained on 2026-08-29. This window has no
-                        // Actions menu to hang it off (it is deliberately lean;
-                        // see the host-ui crate docs), so it lives beside the
-                        // version, which is what a reader here is already
-                        // looking at. Same shared panel as the other two hosts.
+                        // Advanced ▸ About this app, the category every app in
+                        // the suite gained on 2026-08-29, with this window's
+                        // settings. Same shared panels as the other two hosts.
                         //
-                        // ⚠️ APP_VERSION is passed IN — see host-ui.
-                        ui.menu_button("⚙", |ui| {
-                            ui.menu_button("ℹ  About this app", |ui| {
-                                about_panel(ui, APP_VERSION);
-                            });
-                            // This lean window's only settings menu, so "Use my
-                            // own PIN" lives here rather than under Actions as on
-                            // the other two hosts. Same shared editor.
-                            ui.menu_button("🔑  Use my own PIN", |ui| {
+                        // ⚠️ APP_VERSION is passed IN: see host-ui.
+                        ui.menu_button(egui::RichText::new("Settings").color(look::ink(dark)), |ui| {
+                            let mut dark_now = self.dark_mode.unwrap_or(ui.visuals().dark_mode);
+                            if look::tick(ui, &mut dark_now, "Dark mode").changed() {
+                                self.dark_mode = Some(dark_now);
+                            }
+                            ui.separator();
+                            ui.menu_button("Use my own PIN", |ui| {
                                 if let Some(change) = self.own_pin_editor.ui(ui, self.own_pin) {
                                     self.apply_own_pin(change, ctx);
                                     ui.close_menu();
                                 }
                             });
-                            ui.menu_button("🔗  Paired devices", |ui| {
+                            ui.menu_button("Paired devices", |ui| {
                                 let _ = self.paired_panel.ui(ui);
                             });
-                        })
-                        .response
-                        .on_hover_text("Advanced");
+                            ui.menu_button("About this app", |ui| {
+                                about_panel(ui, APP_VERSION);
+                            });
+                        });
+                        ui.label(egui::RichText::new(format!("v{APP_VERSION}")).size(12.0).color(look::bar_muted(dark)));
                     });
                 });
-                ui.label(
-                    egui::RichText::new("Use your phone as a presentation clicker or trackpad")
-                        .weak(),
-                );
-                ui.add_space(10.0);
+            });
 
-                self.readiness_section(ui);
-                ui.add_space(10.0);
-                ui.separator();
+        egui::CentralPanel::default()
+            .frame(egui::Frame::none().fill(look::page(dark)).inner_margin(egui::Margin::symmetric(20.0, 0.0)))
+            .show(ctx, |ui| {
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    self.home(ui, ctx);
+                });
+            });
+    }
+}
 
-                if self.running {
-                    self.connect_section(ui, ctx);
-                } else {
-                    ui.add_space(14.0);
-                    ui.vertical_centered(|ui| {
-                        if ui
-                            .add(egui::Button::new(
-                                egui::RichText::new("  Start hosting  ").size(16.0),
-                            ))
-                            .clicked()
-                        {
-                            self.start(ctx);
+impl HostApp {
+    /// The home screen, laid out as the phone app's and the other two hosts'
+    /// (James, 2026-12-19: "make it look and feel more in keeping with the
+    /// iPhone app"). The look lives in host-ui's `look`.
+    fn home(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let dark = ui.visuals().dark_mode;
+
+        // Hero: the app icon, the name, what to do.
+        ui.vertical_centered(|ui| {
+            ui.add_space(18.0);
+            if self.hero_logo.is_none() {
+                if let Some(rgba) = crate::qr::app_icon_rgba(192) {
+                    let img = egui::ColorImage::from_rgba_unmultiplied([192, 192], &rgba);
+                    self.hero_logo = Some(ctx.load_texture("hero-logo", img, egui::TextureOptions::LINEAR));
+                }
+            }
+            if let Some(tex) = &self.hero_logo {
+                ui.add(egui::Image::from_texture(egui::load::SizedTexture::new(tex.id(), egui::vec2(88.0, 88.0))).rounding(20.0));
+            }
+            ui.add_space(10.0);
+            ui.label(egui::RichText::new("Universal Screens").font(look::bold(28.0)).color(look::ink(dark)));
+            ui.add_space(2.0);
+            ui.label(
+                egui::RichText::new("Use your phone as a presentation clicker or trackpad")
+                    .size(15.0)
+                    .color(look::muted(dark)),
+            );
+        });
+        ui.add_space(14.0);
+
+        if self.running {
+            self.connect_section(ui, ctx);
+        } else {
+            look::card(ui, |ui| {
+                ui.vertical_centered(|ui| {
+                    ui.add_space(6.0);
+                    if look::prominent_button(ui, "Start hosting").clicked() {
+                        self.start(ctx);
+                    }
+                    ui.add_space(4.0);
+                    ui.label(egui::RichText::new(&self.status).size(12.5).color(look::muted(dark)));
+                });
+            });
+        }
+
+        // What this computer can do, and what is in the way.
+        look::group_label(ui, "This computer");
+        look::card(ui, |ui| self.readiness_section(ui));
+
+        let peers = self.peers.lock().map(|p| p.clone()).unwrap_or_default();
+        if !peers.is_empty() {
+            look::group_label(ui, "Nearby");
+            for peer in peers {
+                let addr = format!("{}:{}", peer.addr, peer.port);
+                let _ = look::row_card(ui, &addr, Icon::Nearby, &peer.name, &addr, None);
+            }
+        }
+
+        if self.running {
+            look::group_label(ui, "Or type it in");
+            look::card(ui, |ui| {
+                ui.label(egui::RichText::new(self.host_addr()).font(look::bold(20.0)).color(look::ink(dark)));
+                ui.label(egui::RichText::new(format!("PIN {:04}", self.pin)).size(18.0).color(look::muted(dark)));
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(&self.status).size(12.5).color(look::muted(dark)));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if look::button(ui, "Stop hosting", Rank::Danger).clicked() {
+                            self.stop();
                         }
                     });
-                }
-
-                ui.add_space(10.0);
-                // Remote access: the dial-out bridge to the cloud rendezvous.
-                // Nothing in it is platform code (web-bridge has no cfg at
-                // all), and the host side is a loopback connection to the
-                // listener above, so it costs this lean window one fold.
-                egui::CollapsingHeader::new("Remote access (other networks)")
-                    .default_open(false)
-                    .show(ui, |ui| {
-                        let port = self.running.then_some(self.port);
-                        self.remote.ui(ui, port);
-                    });
-
-                ui.add_space(10.0);
-                ui.separator();
-                self.peers_section(ui);
-
-                ui.add_space(12.0);
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new(&self.status).weak());
-                    if self.running {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button("Stop").clicked() {
-                                self.stop();
-                            }
-                        });
-                    }
                 });
-                ui.add_space(8.0);
-                ui.hyperlink_to(
-                    egui::RichText::new("With ♥ from UNISIM.co.uk").weak().small(),
-                    "https://unisim.co.uk",
-                );
             });
+        }
+
+        // "Advanced": the things most people never need, folded away.
+        ui.add_space(14.0);
+        ui.vertical_centered(|ui| {
+            if look::disclosure(ui, "Advanced", self.show_advanced).clicked() {
+                self.show_advanced = !self.show_advanced;
+                self.reveal_advanced = self.show_advanced;
+            }
         });
+        if self.show_advanced {
+            look::group_label(ui, "Get the app");
+            look::card(ui, |ui| {
+                ui.vertical_centered(|ui| {
+                    if let Some(tex) = self.qr(ctx, OPENSOURCE_URL) {
+                        ui.image((tex.id(), egui::vec2(150.0, 150.0)));
+                    }
+                    ui.hyperlink_to(egui::RichText::new(OPENSOURCE_URL).size(12.5), OPENSOURCE_URL);
+                });
+            });
+            // Remote access: the dial-out bridge to the cloud rendezvous.
+            // Nothing in it is platform code (web-bridge has no cfg at all),
+            // and the host side is a loopback connection to the listener.
+            look::group_label(ui, "Remote access");
+            look::card(ui, |ui| {
+                let port = self.running.then_some(self.port);
+                self.remote.ui(ui, port);
+            });
+            if std::mem::take(&mut self.reveal_advanced) {
+                ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
+            }
+        }
+
+        ui.add_space(14.0);
+        ui.vertical_centered(|ui| {
+            ui.hyperlink_to(
+                egui::RichText::new("With ♥ from UNISIM.co.uk").size(12.0).color(look::muted(dark)),
+                "https://unisim.co.uk",
+            );
+        });
+        ui.add_space(14.0);
     }
 }
 
@@ -380,7 +462,7 @@ impl HostApp {
                     code_row(ui, "sudo usermod -aG input $USER");
                     code_row(ui, "sudo udevadm control --reload-rules && sudo udevadm trigger");
                 });
-                if ui.button("Re-check").clicked() {
+                if look::button(ui, "Check again", Rank::Default).clicked() {
                     self.uinput = inject::uinput_status();
                 }
             }
@@ -399,7 +481,7 @@ impl HostApp {
                 );
             }
             Err(reason) => {
-                ui.label(egui::RichText::new(format!("• Screen mirroring off — {reason}")).weak());
+                ui.label(egui::RichText::new(format!("• Screen mirroring off: {reason}")).weak());
                 ui.label(
                     egui::RichText::new("The clicker and trackpad are unaffected.").small().weak(),
                 );
@@ -415,52 +497,52 @@ impl HostApp {
             );
             if let Some(cmd) = self.firewall.fix_command(self.port) {
                 code_row(ui, &cmd);
-                if ui.button("Re-check").clicked() {
+                if look::button(ui, "Check again", Rank::Default).clicked() {
                     self.firewall = firewall::state(self.port);
                 }
             }
         }
     }
 
-    /// Steps 1 and 2 of the connect flow: get the app, then scan to connect.
+    /// The code to scan, in its own card, and the Wi-Fi it joins.
     fn connect_section(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.add_space(10.0);
-        step_header(ui, "1", "Get the app");
-        if let Some(tex) = self.qr(ctx, OPENSOURCE_URL) {
-            ui.vertical_centered(|ui| {
-                ui.image((tex.id(), egui::vec2(150.0, 150.0)));
-            });
-        }
-        ui.vertical_centered(|ui| {
-            ui.hyperlink_to(egui::RichText::new(OPENSOURCE_URL).small(), OPENSOURCE_URL);
-        });
-
-        ui.add_space(14.0);
-        step_header(ui, "2", "Scan to connect");
+        let dark = ui.visuals().dark_mode;
         let payload = connect_url(&self.host_addr(), self.pin, self.wifi.as_ref());
-        if let Some(tex) = self.qr(ctx, &payload) {
+        let connect_qr = self.qr(ctx, &payload);
+        // What this host can do depends on the session it is in, so the line
+        // is built from the capture check rather than being a constant.
+        let capability = if self.capture.is_ok() {
+            "Your phone becomes a clicker, trackpad or remote control for this computer. \
+             No app yet? Scan with the phone's camera and it takes you there."
+        } else {
+            "Your phone becomes a clicker or trackpad for this computer (screen mirroring needs an X11 session). \
+             No app yet? Scan with the phone's camera and it takes you there."
+        };
+        look::card(ui, |ui| {
             ui.vertical_centered(|ui| {
-                ui.image((tex.id(), egui::vec2(190.0, 190.0)));
+                if let Some(tex) = connect_qr {
+                    ui.add(egui::Image::from_texture(egui::load::SizedTexture::new(tex.id(), egui::vec2(200.0, 200.0))).rounding(14.0));
+                }
+                ui.add_space(8.0);
+                ui.label(egui::RichText::new(capability).color(look::muted(dark)));
             });
-        }
-        ui.vertical_centered(|ui| {
-            ui.label(egui::RichText::new(self.host_addr()).monospace().strong());
-            ui.label(egui::RichText::new(format!("PIN {:04}", self.pin)).monospace().size(20.0));
         });
 
-        ui.add_space(8.0);
-        // ⚠️ The step-2 code above only joins the Wi-Fi for a phone that already
-        // has the app (it reads the fragment and calls WifiNetworkSpecifier). A
+        // ⚠️ The code above only joins the Wi-Fi for a phone that already has
+        // the app (it reads the fragment and calls WifiNetworkSpecifier). A
         // phone using its plain camera needs the standard `WIFI:` payload, so
-        // offer that separately — and only when nmcli actually gave up a key,
+        // offer that separately, and only when nmcli actually gave up a key,
         // since a QR claiming "no password" for a WPA network just fails to join.
-        match &self.wifi {
+        let wifi = self.wifi.clone();
+        look::group_label(ui, "Network");
+        look::card(ui, |ui| match &wifi {
             Some(w) => {
+                ui.label(egui::RichText::new(&w.ssid).font(look::bold(15.0)).color(look::ink(dark)));
                 let key = w
                     .masked_password()
-                    .map(|m| format!(" · key {m}"))
-                    .unwrap_or_else(|| " · key not readable".to_owned());
-                ui.label(egui::RichText::new(format!("Wi-Fi: {}{key}", w.ssid)).small().weak());
+                    .map(|m| format!("Password: {m}"))
+                    .unwrap_or_else(|| "Password not readable".to_owned());
+                ui.label(egui::RichText::new(key).color(look::muted(dark)));
                 if w.password.is_some() {
                     let payload = w.qr_payload();
                     ui.collapsing("Join this Wi-Fi (scan with the camera)", |ui| {
@@ -474,42 +556,11 @@ impl HostApp {
             }
             None => {
                 ui.label(
-                    egui::RichText::new(
-                        "Wi-Fi network unknown — make sure the phone is on the same network.",
-                    )
-                    .small()
-                    .weak(),
+                    egui::RichText::new("Wi-Fi network unknown: make sure the phone is on the same network.")
+                        .color(look::muted(dark)),
                 );
             }
-        }
-
-        ui.add_space(6.0);
-        // What this host can actually do depends on the session it is in, so
-        // the line is built from the capture check rather than being a constant.
-        // It used to read "input-only: screen mirroring does not work", which
-        // Stage 2b made wrong on X11 and left right on Wayland.
-        let capability = if self.capture.is_ok() {
-            "Clicker, trackpad and screen mirroring all work on this session."
-        } else {
-            "Clicker and trackpad work; screen mirroring needs an X11 session."
-        };
-        ui.label(egui::RichText::new(capability).small().weak());
-    }
-
-    fn peers_section(&mut self, ui: &mut egui::Ui) {
-        let peers = self.peers.lock().map(|p| p.clone()).unwrap_or_default();
-        ui.add_space(8.0);
-        ui.label(egui::RichText::new("NEARBY").small().strong().weak());
-        if peers.is_empty() {
-            ui.label(egui::RichText::new("No other hosts on this network").small().weak());
-            return;
-        }
-        for peer in peers {
-            ui.label(
-                egui::RichText::new(format!("{}  ·  {}:{}", peer.name, peer.addr, peer.port))
-                    .small(),
-            );
-        }
+        });
     }
 }
 
@@ -547,19 +598,12 @@ fn ok_colour(ui: &egui::Ui) -> egui::Color32 {
     }
 }
 
-fn step_header(ui: &mut egui::Ui, step: &str, title: &str) {
-    ui.horizontal(|ui| {
-        ui.label(egui::RichText::new(format!("Step {step}")).color(BRAND).strong().small());
-        ui.label(egui::RichText::new(title).strong());
-    });
-}
-
 /// A monospace command with a copy button — the shape every fix in this window
 /// takes, because none of them are things the app should run itself.
 fn code_row(ui: &mut egui::Ui, cmd: &str) {
     ui.horizontal_wrapped(|ui| {
         ui.label(egui::RichText::new(cmd).monospace().small());
-        if ui.small_button("Copy").clicked() {
+        if look::chip(ui, "Copy").clicked() {
             ui.output_mut(|o| o.copied_text = cmd.to_owned());
         }
     });

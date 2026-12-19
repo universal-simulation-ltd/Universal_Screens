@@ -580,13 +580,13 @@ pub fn show_knowledge_window(ctx: &egui::Context, reader: &mut KnowledgeReader) 
                                 ui.separator();
                                 ui.horizontal(|ui| {
                                     if let Some(p) = prev {
-                                        if ui.button(format!("‹ {}", ui_words.previous)).on_hover_text(&p.title).clicked() {
+                                        if crate::look::chip(ui, &format!("‹ {}", ui_words.previous)).on_hover_text(&p.title).clicked() {
                                             go = Some(p.id.clone());
                                         }
                                     }
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                         if let Some(n) = next {
-                                            if ui.button(format!("{} ›", ui_words.next)).on_hover_text(&n.title).clicked() {
+                                            if crate::look::chip(ui, &format!("{} ›", ui_words.next)).on_hover_text(&n.title).clicked() {
                                                 go = Some(n.id.clone());
                                             }
                                         }
@@ -606,11 +606,9 @@ pub fn show_knowledge_window(ctx: &egui::Context, reader: &mut KnowledgeReader) 
                             .find(|(c, _)| *c == reader.lang())
                             .map(|(_, n)| *n)
                             .unwrap_or("English");
-                        egui::ComboBox::from_id_salt("kb_language")
-                            .selected_text(shown)
-                            .show_ui(ui, |ui| {
+                        crate::look::dropdown(ui, "kb_language", shown, |ui| {
                                 for (code, name) in LANGUAGES {
-                                    if ui.selectable_label(reader.lang() == *code, *name).clicked() {
+                                    if crate::look::dropdown_item(ui, name, reader.lang() == *code).clicked() {
                                         reader.language = (*code).to_owned();
                                     }
                                 }

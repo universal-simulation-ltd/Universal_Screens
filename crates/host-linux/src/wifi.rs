@@ -20,6 +20,7 @@
 use std::process::Command;
 
 /// The current Wi-Fi network, as much as we could read.
+#[derive(Clone)]
 pub struct WifiInfo {
     pub ssid: String,
     /// The cleartext key, if the saved profile gave one up without prompting

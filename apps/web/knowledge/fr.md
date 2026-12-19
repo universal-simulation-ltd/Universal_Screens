@@ -47,7 +47,7 @@ Chaque machine à laquelle vous vous connectez est enregistrée : la fois suivan
 
 ## Depuis un autre réseau
 
-**Remote access (other networks)** dans la fenêtre de l'hôte (Mac, Windows ou Linux) vous donne un code. Saisissez-le dans le client navigateur sous **Remote (across networks)**, avec le code PIN de l'hôte. La connexion passe par le serveur relais d'UNI·SIM : attendez-vous à plus de latence que sur votre propre réseau.
+**Advanced ▸ Remote access** dans la fenêtre de l'hôte (Mac, Windows ou Linux) vous donne un code. Saisissez-le dans le client navigateur sous **Remote (across networks)**, avec le code PIN de l'hôte. La connexion passe par le serveur relais d'UNI·SIM : attendez-vous à plus de latence que sur votre propre réseau.
 
 ---
 id: the-pin
@@ -65,11 +65,11 @@ Sauf si vous choisissez le vôtre, l'hôte tire un nouveau code PIN à chaque d�
 
 ## Choisir le vôtre
 
-Les appareils avec connexion facile se reconnectent de toute façon sans code PIN. Votre propre code est utile si vous voulez associer de nouveaux appareils sans lire un nouveau code à l'écran, et pour les applications en version 0.3 ou antérieure, qui demandent toujours le code actuel à chaque fois. Définissez-le avec **Actions ▸ Use my own PIN** sur un Mac ou un PC Windows, ou sous **⚙** sous Linux. C'est désactivé par défaut. 0000 n'est pas accepté, car sur la connexion il signifie « pas de code PIN ». Un code que vous avez choisi reste valable jusqu'à ce que vous le changiez, pour quiconque l'a appris.
+Les appareils avec connexion facile se reconnectent de toute façon sans code PIN. Votre propre code est utile si vous voulez associer de nouveaux appareils sans lire un nouveau code à l'écran, et pour les applications en version 0.3 ou antérieure, qui demandent toujours le code actuel à chaque fois. Définissez-le avec **Actions ▸ Use my own PIN** sur un Mac ou un PC Windows, ou sous **Settings** sous Linux. C'est désactivé par défaut. 0000 n'est pas accepté, car sur la connexion il signifie « pas de code PIN ». Un code que vous avez choisi reste valable jusqu'à ce que vous le changiez, pour quiconque l'a appris.
 
 ## Appareils associés
 
-**Actions ▸ Paired devices** sur un Mac ou un PC Windows, ou sous **⚙** sous Linux, liste les appareils associés à l'ordinateur. Une coche signifie connexion facile : décochez un appareil et il lui faudra de nouveau le code PIN. **Forget all paired devices** oblige chacun d'eux à saisir de nouveau le code PIN. Faites-le si un téléphone ou un ordinateur associé est perdu, ou ne vous appartient plus. Chaque fois qu'un appareil se connecte par connexion facile, l'ordinateur l'indique dans sa fenêtre et, sur un Mac ou un PC Windows, par une notification aussi. Cliquez sur **Manage paired devices**, ou sur la notification, pour ouvrir cette liste.
+**Actions ▸ Paired devices** sur un Mac ou un PC Windows, ou sous **Settings** sous Linux, liste les appareils associés à l'ordinateur. Une coche signifie connexion facile : décochez un appareil et il lui faudra de nouveau le code PIN. **Forget all paired devices** oblige chacun d'eux à saisir de nouveau le code PIN. Faites-le si un téléphone ou un ordinateur associé est perdu, ou ne vous appartient plus. Chaque fois qu'un appareil se connecte par connexion facile, l'ordinateur l'indique dans sa fenêtre et, sur un Mac ou un PC Windows, par une notification aussi. Cliquez sur **Manage paired devices**, ou sur la notification, pour ouvrir cette liste.
 
 Tant qu'un appareil a la connexion facile, fermer la fenêtre sur un Mac ou un PC Windows laisse l'hôte en marche (dans le Dock sur un Mac, réduit dans la barre des tâches sous Windows), et il démarre quand vous ouvrez votre session sur l'ordinateur, pour que votre téléphone puisse se connecter à tout moment. Deux interrupteurs sous **Paired devices** désactivent chacun de ces comportements. Sous Linux, l'hôte s'arrête toujours quand vous fermez sa fenêtre.
 

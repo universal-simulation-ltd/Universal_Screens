@@ -159,20 +159,29 @@ impl Sessions {
             return;
         }
         let mut end = None;
-        for (id, who, what, can_end, ending) in &rows {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(egui::RichText::new(who).strong());
-                ui.label(what);
-                if *ending {
-                    ui.small("disconnecting…");
-                } else if *can_end
-                    && ui
-                        .button("Disconnect")
-                        .on_hover_text("End this connection now. The other device can connect again.")
-                        .clicked()
-                {
-                    end = Some(*id);
-                }
+        let dark = ui.visuals().dark_mode;
+        for (i, (id, who, what, can_end, ending)) in rows.iter().enumerate() {
+            if i > 0 {
+                ui.add_space(6.0);
+                ui.separator();
+                ui.add_space(6.0);
+            }
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.label(egui::RichText::new(who).font(crate::look::bold(15.0)).color(crate::look::ink(dark)));
+                    ui.label(egui::RichText::new(what).size(12.5).color(crate::look::muted(dark)));
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if *ending {
+                        ui.label(egui::RichText::new("Disconnecting…").size(12.5).color(crate::look::muted(dark)));
+                    } else if *can_end
+                        && crate::look::danger_chip(ui, "Disconnect")
+                            .on_hover_text("End this connection now. The other device can connect again.")
+                            .clicked()
+                    {
+                        end = Some(*id);
+                    }
+                });
             });
         }
         if let Some(id) = end {

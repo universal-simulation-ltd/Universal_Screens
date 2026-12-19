@@ -213,7 +213,7 @@ struct ConnectView: View {
         }
         .onDisappear { nearby.stop() }
         // PIN prompt for a Nearby host (no QR in this flow, so the PIN — shown
-        // on the host under "More details" — is typed instead).
+        // on the host under "Or type it in", is typed instead).
         .alert("Connect to \(nearbyTarget?.name ?? "host")", isPresented: Binding(
             get: { nearbyTarget != nil },
             set: { if !$0 { nearbyTarget = nil } }
@@ -228,7 +228,7 @@ struct ConnectView: View {
             }
             Button("Cancel", role: .cancel) { nearbyTarget = nil }
         } message: {
-            Text("Enter the 4-digit PIN shown on the host (under “More details”).")
+            Text("Enter the 4-digit PIN shown in Universal Screens on that computer, under “Or type it in” (click it to show it).")
         }
         .alert("Rename host", isPresented: Binding(
             get: { renameTarget != nil },

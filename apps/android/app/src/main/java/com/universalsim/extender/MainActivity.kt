@@ -846,7 +846,7 @@ fun ConnectScreen(
     // James, 2026-12-12); Advanced keeps only the manual ways to connect.
 
     // Nearby hosts, browsed over DNS-SD while this screen is visible. Tapping
-    // one asks for the host's PIN (it's on the host under More details — the QR
+    // one asks for the host's PIN (it's on the host under Or type it in — the QR
     // normally carries it, but there's no QR in this flow), then goes to the
     // usual mode picker.
     var nearby by remember { mutableStateOf<List<NearbyHost>>(emptyList()) }
@@ -1130,14 +1130,14 @@ fun ConnectScreen(
         }
 
         // PIN prompt for a Nearby host (no QR in this flow, so the PIN — shown
-        // on the host under "More details" — is typed instead).
+        // on the host under "Or type it in", is typed instead).
         nearbyTarget?.let { target ->
             AlertDialog(
                 onDismissRequest = { nearbyTarget = null },
                 title = { Text("Connect to ${target.name}") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Enter the 4-digit PIN shown in Universal Screens on that computer (under “More details”).")
+                        Text("Enter the 4-digit PIN shown in Universal Screens on that computer, under “Or type it in” (click it to show it).")
                         OutlinedTextField(
                             value = nearbyPin,
                             onValueChange = { nearbyPin = it.filter { c -> c.isDigit() }.take(4) },

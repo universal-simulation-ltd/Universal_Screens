@@ -47,7 +47,7 @@ Jeder Rechner, mit dem Sie sich verbinden, wird gespeichert, beim nächsten Mal 
 
 ## Aus einem anderen Netzwerk
 
-**Remote access (other networks)** im Fenster des Hosts (Mac, Windows oder Linux) gibt Ihnen einen Code. Geben Sie ihn im Browser-Client unter **Remote (across networks)** ein, zusammen mit der PIN des Hosts. Die Verbindung läuft über den Relay-Server von UNI·SIM, rechnen Sie also mit mehr Verzögerung als im eigenen Netzwerk.
+**Advanced ▸ Remote access** im Fenster des Hosts (Mac, Windows oder Linux) gibt Ihnen einen Code. Geben Sie ihn im Browser-Client unter **Remote (across networks)** ein, zusammen mit der PIN des Hosts. Die Verbindung läuft über den Relay-Server von UNI·SIM, rechnen Sie also mit mehr Verzögerung als im eigenen Netzwerk.
 
 ---
 id: the-pin
@@ -65,11 +65,11 @@ Sofern Sie keine eigene wählen, erzeugt der Host bei jedem Start eine neue PIN 
 
 ## Eine eigene wählen
 
-Geräte mit einfacher Verbindung verbinden sich ohnehin ohne PIN wieder. Eine eigene PIN hilft, wenn Sie neue Geräte koppeln möchten, ohne jedes Mal eine neue PIN vom Bildschirm abzulesen, und für Apps der Version 0.3 und älter, die weiterhin bei jeder Verbindung die aktuelle PIN brauchen. Sie legen sie mit **Actions ▸ Use my own PIN** auf einem Mac oder Windows-PC fest, unter Linux unter **⚙**. Standardmäßig ist das ausgeschaltet. 0000 ist nicht erlaubt, weil es in der Verbindung „keine PIN“ bedeutet. Eine selbst gewählte PIN gilt, bis Sie sie ändern, für jeden, der sie kennt.
+Geräte mit einfacher Verbindung verbinden sich ohnehin ohne PIN wieder. Eine eigene PIN hilft, wenn Sie neue Geräte koppeln möchten, ohne jedes Mal eine neue PIN vom Bildschirm abzulesen, und für Apps der Version 0.3 und älter, die weiterhin bei jeder Verbindung die aktuelle PIN brauchen. Sie legen sie mit **Actions ▸ Use my own PIN** auf einem Mac oder Windows-PC fest, unter Linux unter **Settings**. Standardmäßig ist das ausgeschaltet. 0000 ist nicht erlaubt, weil es in der Verbindung „keine PIN“ bedeutet. Eine selbst gewählte PIN gilt, bis Sie sie ändern, für jeden, der sie kennt.
 
 ## Gekoppelte Geräte
 
-**Actions ▸ Paired devices** auf einem Mac oder Windows-PC, unter Linux unter **⚙**, listet die Geräte auf, die mit dem Computer gekoppelt sind. Ein Häkchen bedeutet einfache Verbindung: Entfernen Sie das Häkchen bei einem Gerät, braucht es wieder die PIN. **Forget all paired devices** sorgt dafür, dass jedes von ihnen die PIN wieder eingeben muss. Tun Sie das, wenn ein gekoppeltes Handy oder ein gekoppelter Computer verloren geht oder nicht mehr Ihnen gehört. Jedes Mal, wenn sich ein Gerät per einfacher Verbindung verbindet, zeigt der Computer das in seinem Fenster an, auf einem Mac oder Windows-PC zusätzlich als Mitteilung. Klicken Sie auf **Manage paired devices** oder auf die Mitteilung, um diese Liste zu öffnen.
+**Actions ▸ Paired devices** auf einem Mac oder Windows-PC, unter Linux unter **Settings**, listet die Geräte auf, die mit dem Computer gekoppelt sind. Ein Häkchen bedeutet einfache Verbindung: Entfernen Sie das Häkchen bei einem Gerät, braucht es wieder die PIN. **Forget all paired devices** sorgt dafür, dass jedes von ihnen die PIN wieder eingeben muss. Tun Sie das, wenn ein gekoppeltes Handy oder ein gekoppelter Computer verloren geht oder nicht mehr Ihnen gehört. Jedes Mal, wenn sich ein Gerät per einfacher Verbindung verbindet, zeigt der Computer das in seinem Fenster an, auf einem Mac oder Windows-PC zusätzlich als Mitteilung. Klicken Sie auf **Manage paired devices** oder auf die Mitteilung, um diese Liste zu öffnen.
 
 Solange ein Gerät die einfache Verbindung hat, läuft der Host auf einem Mac oder Windows-PC weiter, wenn Sie das Fenster schließen (im Dock auf einem Mac, minimiert in der Taskleiste unter Windows), und er startet, wenn Sie sich am Computer anmelden, damit sich Ihr Handy jederzeit verbinden kann. Zwei Schalter unter **Paired devices** schalten beides jeweils aus. Unter Linux beendet sich der Host weiterhin, wenn Sie sein Fenster schließen.
 

@@ -40,6 +40,8 @@ pub mod background;
 pub use background::{started_in_background, BackgroundPrefs, BACKGROUND_ARG, BACKGROUND_KEY};
 
 pub mod knowledge;
+// The shared look: the phone's page and the suite's controls (2026-12-19).
+pub mod look;
 pub use knowledge::{show_knowledge_window, KnowledgeReader, KB_LANGUAGE_KEY};
 
 pub mod pairing;
@@ -220,9 +222,9 @@ impl OwnPinEditor {
         ui.set_max_width(300.0);
         ui.label(
             egui::RichText::new(if own.is_some() {
-                "On — this host keeps the PIN you chose"
+                "On: this host keeps the PIN you chose"
             } else {
-                "Off — a new PIN every time the host starts"
+                "Off: a new PIN every time the host starts"
             })
             .strong(),
         );
@@ -242,7 +244,7 @@ impl OwnPinEditor {
             self.draft.retain(|c| c.is_ascii_digit());
             let label = if own.is_some() { "Change" } else { "Use this PIN" };
             let entered = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if ui.button(label).clicked() || entered {
+            if crate::look::button(ui, label, crate::look::Rank::Primary).clicked() || entered {
                 match parse_own_pin(&self.draft) {
                     Ok(pin) => {
                         change = Some(OwnPinChange::Set(pin));
@@ -257,7 +259,7 @@ impl OwnPinEditor {
             let red = ui.visuals().error_fg_color;
             ui.colored_label(red, e);
         }
-        if own.is_some() && ui.button("Turn off, and change the PIN now").clicked() {
+        if own.is_some() && crate::look::button(ui, "Turn off, and change the PIN now", crate::look::Rank::Default).clicked() {
             change = Some(OwnPinChange::Cleared);
             self.error = None;
         }
@@ -268,8 +270,8 @@ impl OwnPinEditor {
         ui.small(
             "Anyone who learns it can pair until you change it, and a device that \
              pairs stays paired until you forget it (Paired devices). After three wrong \
-             PINs in a row the host pauses before the next try — longer each time, up \
-             to 5 minutes — but four digits can still be guessed in the end, so not \
+             PINs in a row the host pauses before the next try (longer each time, up \
+             to 5 minutes), but four digits can still be guessed in the end, so not \
              1234, and not a year.",
         );
         change

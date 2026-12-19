@@ -23,6 +23,7 @@ use windows::Win32::UI::WindowsAndMessaging::{CreateIcon, SendMessageW, WM_SETIC
 use crate::background;
 use crate::{serve_loop, HostEvent};
 use extender_host_ui::{easy_connect_in_use, show_easy_connect_question, BackgroundPrefs, BACKGROUND_KEY};
+use extender_host_ui::look::{self, Icon, Rank};
 
 // The window chrome and helpers this host shares with the macOS one. See that
 // crate's docs for what deliberately stays forked (HostApp, RecentConn,
@@ -30,9 +31,9 @@ use extender_host_ui::{easy_connect_in_use, show_easy_connect_question, Backgrou
 use extender_host_ui::{
     account_menu_row, show_account_window, UserAccount,
     show_knowledge_window, KnowledgeReader, KB_LANGUAGE_KEY,
-    about_panel, connect_url, device_icon, first_free_port, gen_pin, nearby_orbit,
+    about_panel, connect_url, device_icon, first_free_port, gen_pin,
     paint_brand_strip, platform_display, platform_tag, sep_dot, startup_pin, style_navbar,
-    DeviceKind, OwnPinChange, OwnPinEditor, BASE_PORT, BRAND, CHANGELOG, CHANGELOG_URL,
+    DeviceKind, OwnPinChange, OwnPinEditor, BASE_PORT, CHANGELOG, CHANGELOG_URL,
     OPENSOURCE_ROOT, OPENSOURCE_URL, OWN_PIN_KEY, RECENT_MAX, SIBLING_APPS, VIEWER_KEY,
 };
 
@@ -171,10 +172,18 @@ struct HostApp {
     /// the overlay also closing it on the same frame.
     qr_zoom: Option<egui::TextureId>,
     qr_zoom_armed: bool,
+    /// The app icon drawn large as the home screen's hero.
+    hero_logo: Option<egui::TextureHandle>,
+    /// Whether the "Advanced" fold is open, and whether it should scroll into
+    /// view on the next frame (it was just opened, or a Nearby row filled it in).
+    show_advanced: bool,
+    reveal_advanced: bool,
 }
 
 impl HostApp {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        // Segoe UI for all text, with its semibold for headings and controls.
+        look::install_fonts(&cc.egui_ctx);
         let storage = cc.storage;
         let recent: Vec<RecentConn> =
             storage.and_then(|s| eframe::get_value(s, "recent")).unwrap_or_default();
@@ -216,7 +225,12 @@ impl HostApp {
             auto_connect: storage
                 .and_then(|s| eframe::get_value(s, "auto_connect"))
                 .unwrap_or(true),
-            dark_mode: storage.and_then(|s| eframe::get_value(s, "dark_mode")).unwrap_or(None),
+            // Light until the person picks otherwise, as the phone apps open
+            // (the suite rule, and the Mac host since 2026-12-17). A saved
+            // choice, "follow the system" included, is kept.
+            dark_mode: storage
+                .and_then(|s| eframe::get_value::<Option<bool>>(s, "dark_mode"))
+                .unwrap_or(Some(false)),
             port: storage.and_then(|s| eframe::get_value(s, "port")).unwrap_or_default(),
             running: false,
             stop: Arc::new(AtomicBool::new(false)),
@@ -249,6 +263,9 @@ impl HostApp {
             mdns_ad: None,
             qr_zoom: None,
             qr_zoom_armed: false,
+            hero_logo: None,
+            show_advanced: false,
+            reveal_advanced: false,
         }
     }
 
@@ -428,177 +445,195 @@ impl HostApp {
         self.combined_qr = None;
     }
 
-    /// One scan *in the app* to join this PC's Wi-Fi and connect: the
-    /// combined QR (network + host + PIN), the network name, a reveal-on-click
-    /// password, and a manual address/PIN fallback for phones already on the network.
+    /// The home screen, laid out as the phone app's and the Mac host's (James,
+    /// 2026-12-19: "make it look and feel more in keeping with the iPhone
+    /// app"): a grouped grey page, the app icon and name as the hero, the code
+    /// in a white card, small grey capitals over each group, and the rarer
+    /// things folded under "Advanced". The look lives in host-ui's `look`.
+    ///
+    /// What only this host has stays: the plain Wi-Fi-join QR before hosting
+    /// starts, a click on a QR to enlarge it, and the firewall fix, which comes
+    /// up as its own card while inbound connections look blocked.
     fn show_connect(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
-        step_header(ui, "Universal Screens", "Scan to connect");
-        scan_subheader(ui, "Scan directly in the Universal Screens App");
-        // What the scan is FOR, and what to do on a phone without the app — a
-        // stranger opening this window otherwise sees a QR and no reason to
-        // scan it. The camera route lands on …/screens/connect, which offers
-        // the store links (2026-10-05, first-run pass).
-        ui.label(
-            "Your phone becomes a clicker, trackpad, remote control or second screen \
-             for this PC. No app yet? Scan with the phone's camera and it takes you there.",
-        );
-        ui.add_space(4.0);
+        let dark = ui.visuals().dark_mode;
 
-        // Which QR (if any) was tapped this frame to enlarge. Applied to
-        // `self.qr_zoom` after the borrow of `self.wifi` below is released.
-        let mut zoom_clicked: Option<egui::TextureId> = None;
-
-        if let Some(wifi) = &self.wifi {
-            // The one-scan connect QR (the app joins this Wi-Fi *and* connects).
-            // Falls back to a plain Wi-Fi-join QR before the host is listening.
-            // It encodes an https `…/screens/connect` URL: scanned *in the app* it
-            // deep-links straight in (Android App Link / iOS Universal Link) and
-            // pairs from the query params; scanned with a *plain phone camera* it
-            // lands on the friendly "scan this inside the app" page instead of a
-            // dead `unisimscreens://` link (the "wrong way round" fix). Step 2 QRs
-            // carry the Universal Screens app icon (not the UNI·SIM mark) so they
-            // read as "scan these in the app".
-            if self.running && self.address.is_some() {
-                if self.combined_qr.is_none() {
-                    if let Some(addr) = &self.address {
-                        let payload = connect_url(addr, self.pin, Some(crate::wifi::as_qr(wifi)));
-                        if let Some(image) = crate::qr::branded_qr_app(&payload) {
-                            self.combined_qr = Some(ctx.load_texture(
-                                "combined_qr",
-                                image,
-                                egui::TextureOptions::LINEAR,
-                            ));
-                        }
-                    }
+        // Hero: the app icon (click: this PC's name), the name, what to do.
+        ui.vertical_centered(|ui| {
+            ui.add_space(18.0);
+            if self.hero_logo.is_none() {
+                if let Some(img) = crate::qr::app_icon_image(192) {
+                    self.hero_logo = Some(ctx.load_texture("hero-logo", img, egui::TextureOptions::LINEAR));
                 }
-                if let Some(id) = self.combined_qr.as_ref().map(egui::TextureHandle::id) {
-                    if qr_clickable(ui, id, 200.0) {
-                        zoom_clicked = Some(id);
-                    }
-                }
-                ui.small("In the app, tap Scan and point it here — joins this Wi-Fi and connects.");
-            } else {
-                if self.wifi_qr.is_none() {
-                    if let Some(image) = crate::qr::branded_qr_app(&wifi.qr_payload()) {
-                        self.wifi_qr =
-                            Some(ctx.load_texture("wifi_qr", image, egui::TextureOptions::LINEAR));
-                    }
-                }
-                if let Some(id) = self.wifi_qr.as_ref().map(egui::TextureHandle::id) {
-                    if qr_clickable(ui, id, 190.0) {
-                        zoom_clicked = Some(id);
-                    }
-                }
-                ui.small("Scan to join this PC's Wi-Fi.");
             }
-            ui.add_space(4.0);
-            ui.label(egui::RichText::new(format!("Network: {}", wifi.ssid)).strong());
-            if let Some(masked) = wifi.masked_password() {
-                let shown = if self.wifi_show_password {
-                    wifi.password.clone().unwrap_or_default()
-                } else {
-                    masked
-                };
-                let hint =
-                    if self.wifi_show_password { "Click to hide" } else { "Click to reveal" };
+            if let Some(id) = self.hero_logo.as_ref().map(egui::TextureHandle::id) {
                 let resp = ui
-                    .add(egui::Label::new(format!("Password: {shown}")).sense(egui::Sense::click()))
+                    .add(
+                        egui::Image::from_texture(egui::load::SizedTexture::new(id, egui::vec2(88.0, 88.0)))
+                            .rounding(20.0)
+                            .sense(egui::Sense::click()),
+                    )
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .on_hover_text(hint);
+                    .on_hover_text("Click to show this PC's name");
                 if resp.clicked() {
-                    self.wifi_show_password = !self.wifi_show_password;
+                    self.show_pc_info = !self.show_pc_info;
                 }
-            } else {
-                ui.label("Password: (open network)");
             }
-        } else {
-            // No Wi-Fi detected (Ethernet or hotspot). Still show the connect QR
-            // so the phone can scan it — it just won't auto-join a network first.
-            if self.running {
-                if self.combined_qr.is_none() {
-                    if let Some(addr) = &self.address {
-                        let payload = connect_url(addr, self.pin, None);
-                        if let Some(image) = crate::qr::branded_qr_app(&payload) {
-                            self.combined_qr = Some(
-                                ctx.load_texture("combined_qr", image, egui::TextureOptions::LINEAR),
-                            );
+            ui.add_space(10.0);
+            ui.label(egui::RichText::new("Universal Screens").font(look::bold(28.0)).color(look::ink(dark)));
+            if self.show_pc_info {
+                ui.label(egui::RichText::new(format!("This PC: {}", host_name())).color(look::muted(dark)));
+            }
+            ui.add_space(2.0);
+            ui.label(egui::RichText::new("Scan with your phone to connect").size(15.0).color(look::muted(dark)));
+        });
+        ui.add_space(14.0);
+
+        // The code, in its own card. Which QR (if any) was clicked to enlarge
+        // is applied after the card, once the borrow of `self.wifi` has ended.
+        let mut zoom_clicked: Option<egui::TextureId> = None;
+        look::card(ui, |ui| {
+            ui.vertical_centered(|ui| {
+                if self.running && self.address.is_some() {
+                    // The one-scan connect QR: in the app it joins this PC's
+                    // Wi-Fi (when there is one) and connects; with a plain phone
+                    // camera it lands on the page that offers the app.
+                    if self.combined_qr.is_none() {
+                        if let Some(addr) = &self.address {
+                            let payload = connect_url(addr, self.pin, self.wifi.as_ref().map(crate::wifi::as_qr));
+                            if let Some(image) = crate::qr::branded_qr_app(&payload) {
+                                self.combined_qr =
+                                    Some(ctx.load_texture("combined_qr", image, egui::TextureOptions::LINEAR));
+                            }
                         }
                     }
-                }
-                if let Some(id) = self.combined_qr.as_ref().map(egui::TextureHandle::id) {
-                    if qr_clickable(ui, id, 200.0) {
-                        zoom_clicked = Some(id);
+                    if let Some(id) = self.combined_qr.as_ref().map(egui::TextureHandle::id) {
+                        if qr_clickable(ui, id, 200.0) {
+                            zoom_clicked = Some(id);
+                        }
+                    }
+                } else {
+                    // Not hosting yet: the Wi-Fi-join QR, if this PC is on Wi-Fi,
+                    // and the one button that starts it.
+                    if let Some(wifi) = &self.wifi {
+                        if self.wifi_qr.is_none() {
+                            if let Some(image) = crate::qr::branded_qr_app(&wifi.qr_payload()) {
+                                self.wifi_qr =
+                                    Some(ctx.load_texture("wifi_qr", image, egui::TextureOptions::LINEAR));
+                            }
+                        }
+                        if let Some(id) = self.wifi_qr.as_ref().map(egui::TextureHandle::id) {
+                            if qr_clickable(ui, id, 190.0) {
+                                zoom_clicked = Some(id);
+                            }
+                        }
+                        ui.label(egui::RichText::new("Scan to join this PC's Wi-Fi.").size(12.5).color(look::muted(dark)));
+                        ui.add_space(8.0);
+                    }
+                    if !self.running {
+                        if look::prominent_button(ui, "Start hosting").clicked() {
+                            self.start(ctx);
+                        }
+                        ui.add_space(4.0);
+                        ui.label(
+                            egui::RichText::new(self.status.lock().unwrap().clone())
+                                .size(12.5)
+                                .color(look::muted(dark)),
+                        );
                     }
                 }
-                ui.small("In the app, tap Scan and point it here — make sure your phone is already on the same network.");
-            } else {
-                ui.small("This PC isn't on Wi-Fi — put your phone on the same network, then use the address in More details.");
-            }
-        }
-
-        // The `self.wifi` borrow above has ended — now safe to record the enlarge.
+                ui.add_space(8.0);
+                // What the scan is FOR, and what to do on a phone without the
+                // app: a stranger opening this window otherwise sees a code and
+                // no reason to scan it (2026-10-05, first-run pass).
+                ui.label(
+                    egui::RichText::new(
+                        "Your phone becomes a clicker, trackpad, remote control or second screen for this PC. \
+                         No app yet? Scan with the phone's camera and it takes you there.",
+                    )
+                    .color(look::muted(dark)),
+                );
+            });
+        });
         if let Some(tex) = zoom_clicked {
             self.qr_zoom = Some(tex);
             self.qr_zoom_armed = false;
         }
 
-        // Nearby — other Universal Screens hosts discovered on the LAN via UDP
-        // multicast. Primary use case: PC → PC / PC → Mac (no camera to scan a QR).
-        // Drawn as the portal-style orbit: this PC in the centre, each peer a
-        // node circling it — click a node to connect.
-        let nearby = self.discovered_peers.lock().unwrap().clone();
-        if !nearby.is_empty() {
-            ui.add_space(6.0);
-            ui.separator();
-            ui.add_space(4.0);
-            ui.label(egui::RichText::new("Nearby").strong());
-            if let Some(peer) = nearby_orbit(ui, &nearby, "This PC") {
-                // A computer, not a phone: open it here rather than the phone
-                // pairing page, which can't show a screen on a desktop.
-                self.viewer.choose(&peer.addr, peer.port);
+        // The usual reason a phone on Wi-Fi can't reach this PC, with its
+        // one-click fix, up front while it applies.
+        if self.running && self.firewall_ok == Some(false) {
+            if let Some(port) = self
+                .address
+                .as_deref()
+                .and_then(|a| a.rsplit_once(':'))
+                .and_then(|(_, p)| p.parse::<u16>().ok())
+            {
+                look::group_label(ui, "Windows Firewall");
+                look::card(ui, |ui| {
+                    ui.label(
+                        egui::RichText::new("Windows Firewall may stop phones on Wi-Fi reaching this PC.")
+                            .color(look::ink(dark)),
+                    );
+                    ui.add_space(8.0);
+                    if look::button(ui, "Allow through the firewall", Rank::Primary).clicked() {
+                        crate::firewall::request_allow(port);
+                        self.firewall_ok = Some(true); // optimistic; UAC adds it
+                    }
+                });
             }
         }
 
-        ui.add_space(8.0);
-        self.viewer.ui(ui);
-
-        // Everything secondary lives here: the firewall fix, the manual
-        // address/PIN, status, and recent connections.
-        ui.add_space(8.0);
-        egui::CollapsingHeader::new("More details").default_open(false).show(ui, |ui| {
-            // A one-click firewall fix when inbound looks blocked — the usual
-            // reason a phone on Wi-Fi can't reach the host. Lives in here now so
-            // the connect step stays clean; still surfaced first inside the panel.
-            if self.running && self.firewall_ok == Some(false) {
-                if let Some(address) = self.address.clone() {
-                    ui.colored_label(BRAND, "Windows Firewall may block phones on Wi-Fi.");
-                    if ui.button("Allow through firewall").clicked() {
-                        if let Some(port) =
-                            address.rsplit_once(':').and_then(|(_, p)| p.parse::<u16>().ok())
-                        {
-                            crate::firewall::request_allow(port);
-                            self.firewall_ok = Some(true); // optimistic; UAC adds it
-                        }
+        if let Some(wifi) = &self.wifi {
+            look::group_label(ui, "Network");
+            look::card(ui, |ui| {
+                ui.label(egui::RichText::new(&wifi.ssid).font(look::bold(15.0)).color(look::ink(dark)));
+                if let Some(masked) = wifi.masked_password() {
+                    let shown = if self.wifi_show_password { wifi.password.clone().unwrap_or_default() } else { masked };
+                    let hint = if self.wifi_show_password { "Click to hide" } else { "Click to reveal" };
+                    let resp = ui
+                        .add(
+                            egui::Label::new(egui::RichText::new(format!("Password: {shown}")).color(look::muted(dark)))
+                                .sense(egui::Sense::click()),
+                        )
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text(hint);
+                    if resp.clicked() {
+                        self.wifi_show_password = !self.wifi_show_password;
                     }
-                    ui.add_space(6.0);
-                    ui.separator();
+                } else {
+                    ui.label(egui::RichText::new("Open network").color(look::muted(dark)));
+                }
+            });
+        }
+
+        // Nearby: other Universal Screens hosts on the network, as the phone
+        // app lists them. A computer has no camera to scan with, so a click
+        // fills it in under Advanced to show its screen here.
+        let nearby = self.discovered_peers.lock().unwrap().clone();
+        if !nearby.is_empty() {
+            look::group_label(ui, "Nearby");
+            for peer in &nearby {
+                let addr = format!("{}:{}", peer.addr, peer.port);
+                if look::row_card(ui, &addr, Icon::Nearby, &peer.name, &addr, Some("Show here")).clicked() {
+                    self.viewer.choose(&peer.addr, peer.port);
+                    self.show_advanced = true;
+                    self.reveal_advanced = true;
                 }
             }
+        }
 
-            if self.running {
-                if let Some(address) = self.address.clone() {
-                    ui.small("Already on the network? Type the address and PIN:");
-                    ui.heading(&address);
-                    // PIN masked until clicked (it's baked into the QR regardless).
-                    let pin_text = if self.show_pin {
-                        format!("PIN {:04}", self.pin)
-                    } else {
-                        "PIN ••••".to_owned()
-                    };
+        // Typing it in, and who is connected.
+        if self.running {
+            if let Some(address) = self.address.clone() {
+                look::group_label(ui, "Or type it in");
+                look::card(ui, |ui| {
+                    ui.label(egui::RichText::new(&address).font(look::bold(20.0)).color(look::ink(dark)));
+                    // Masked until clicked (it is in the QR regardless).
+                    let pin_text = if self.show_pin { format!("PIN {:04}", self.pin) } else { "PIN ••••".to_owned() };
                     let hint = if self.show_pin { "Click to hide" } else { "Click to reveal" };
                     let resp = ui
                         .add(
-                            egui::Label::new(egui::RichText::new(pin_text).heading())
+                            egui::Label::new(egui::RichText::new(pin_text).size(18.0).color(look::muted(dark)))
                                 .sense(egui::Sense::click()),
                         )
                         .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -606,50 +641,61 @@ impl HostApp {
                     if resp.clicked() {
                         self.show_pin = !self.show_pin;
                     }
-                }
-            } else {
-                ui.label("Not connected.");
-                if ui.button("Start").clicked() {
-                    self.start(ctx);
-                }
+                });
             }
+            look::group_label(ui, "Connected now");
+            look::card(ui, |ui| self.sessions.rows_ui(ui));
+        }
 
-            ui.add_space(6.0);
-            ui.label(format!("Status: {}", self.status.lock().unwrap()));
-            if self.running {
-                ui.add_space(6.0);
-                self.sessions.ui(ui);
+        // "Advanced": the things most people never need, folded away, as on
+        // the phone.
+        ui.add_space(14.0);
+        ui.vertical_centered(|ui| {
+            if look::disclosure(ui, "Advanced", self.show_advanced).clicked() {
+                self.show_advanced = !self.show_advanced;
+                self.reveal_advanced = self.show_advanced;
             }
-
+        });
+        if self.show_advanced {
             let recent = self.recent.lock().unwrap().clone();
             if !recent.is_empty() {
-                ui.add_space(6.0);
-                ui.separator();
-                ui.label("Recent connections");
-                for conn in recent.iter().take(3) {
-                    ui.horizontal(|ui| {
-                        device_icon(ui, DeviceKind::from_tag(&conn.platform), 18.0);
-                        ui.label(format!("{} · {}", platform_display(&conn.platform), conn.peer));
-                    });
-                }
+                look::group_label(ui, "Recent connections");
+                look::card(ui, |ui| {
+                    for conn in recent.iter().take(3) {
+                        ui.horizontal(|ui| {
+                            device_icon(ui, DeviceKind::from_tag(&conn.platform), 18.0);
+                            ui.vertical(|ui| {
+                                ui.label(
+                                    egui::RichText::new(platform_display(&conn.platform))
+                                        .font(look::bold(15.0))
+                                        .color(look::ink(dark)),
+                                );
+                                ui.label(egui::RichText::new(conn.peer.as_str()).size(12.5).color(look::muted(dark)));
+                            });
+                        });
+                    }
+                });
             }
-        });
-
-        ui.add_space(8.0);
-        // Remote access is also how a screen reaches a browser on the SAME
-        // network: the old "Cast to a browser screen" panel dialled a code from
-        // /screens/receive, which cannot show video, so it is gone (2026-10-10).
-        egui::CollapsingHeader::new("Remote access (other networks)").default_open(false).show(ui, |ui| {
-            let port = if self.running {
-                self.address
-                    .as_deref()
-                    .and_then(|a| a.rsplit_once(':'))
-                    .and_then(|(_, p)| p.parse::<u16>().ok())
-            } else {
-                None
-            };
-            self.remote.ui(ui, port);
-        });
+            look::group_label(ui, "Another computer");
+            look::card(ui, |ui| self.viewer.card_ui(ui));
+            look::group_label(ui, "Remote access");
+            look::card(ui, |ui| {
+                let port = if self.running {
+                    self.address
+                        .as_deref()
+                        .and_then(|a| a.rsplit_once(':'))
+                        .and_then(|(_, p)| p.parse::<u16>().ok())
+                } else {
+                    None
+                };
+                self.remote.ui(ui, port);
+            });
+            // The suite rule for folds: an opened one scrolls fully on screen.
+            if std::mem::take(&mut self.reveal_advanced) {
+                ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
+            }
+        }
+        ui.add_space(18.0);
     }
 
     /// The Universal navbar row: product logo + "Geek Apps" switcher, an Actions
@@ -689,7 +735,7 @@ impl HostApp {
                     egui::vec2(24.0, 24.0),
                 )));
             }
-            ui.menu_button(egui::RichText::new("Universal Screens").strong().size(15.0), |ui| {
+            let title = ui.menu_button(look::suite_title(dark), |ui| {
                 ui.label(egui::RichText::new("Geeky").strong());
                 ui.label(egui::RichText::new("UNI·SIM open-source").weak().small());
                 ui.separator();
@@ -704,6 +750,7 @@ impl HostApp {
                 ui.separator();
                 ui.hyperlink_to("Browse the suite ↗", OPENSOURCE_URL);
             });
+            look::suite_title_chevron(ui, title.response.rect, title.inner.is_some());
 
             sep_dot(ui, dark);
 
@@ -967,14 +1014,16 @@ impl eframe::App for HostApp {
             None => egui::ThemePreference::System,
         });
 
-        // Colour the title bar to match the app (not the OS), when the theme changes.
+        // egui's own widgets in the phone's terms (text, fields, menus).
+        look::apply_style(ctx);
+        // Colour the title bar to match the app's bar (not the OS), when the theme changes.
         let dark = ctx.style().visuals.dark_mode;
         if let Some(hwnd) = window_hwnd(frame) {
             // For a click on the "Easy connect was used" toast to restore.
             crate::notify::set_window(hwnd);
             if self.caption_dark != Some(dark) {
                 self.caption_dark = Some(dark);
-                set_title_bar(hwnd, ctx.style().visuals.panel_fill, dark);
+                set_title_bar(hwnd, look::bar_surface(dark), dark);
             }
             // Re-assert the transparent caption (small) icon every frame: winit/
             // eframe re-applies the window icon (which feeds the taskbar) after our
@@ -1018,16 +1067,12 @@ impl eframe::App for HostApp {
         // The Universal navbar — mirrors the @unisim/sdk web navbar so this host
         // and the opensource.unisim.co.uk/screens page feel like one product:
         // white bar, ~56px tall, with a slate bottom border.
-        let border = if dark {
-            egui::Color32::from_rgb(0x33, 0x3a, 0x46)
-        } else {
-            egui::Color32::from_rgb(0xe2, 0xe8, 0xf0) // slate-200
-        };
+        let border = look::bar_border(dark);
         egui::TopBottomPanel::top("navbar")
             .exact_height(56.0)
             .frame(
                 egui::Frame::none()
-                    .fill(ctx.style().visuals.panel_fill)
+                    .fill(look::bar_surface(dark))
                     .inner_margin(egui::Margin { left: 16.0, right: 12.0, top: 6.0, bottom: 6.0 })
                     .stroke(egui::Stroke::NONE),
             )
@@ -1040,26 +1085,14 @@ impl eframe::App for HostApp {
                 ui.painter().hline(screen.x_range(), y, egui::Stroke::new(1.0_f32, border));
             });
 
-        egui::CentralPanel::default().show(ctx, |ui| {
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                // This PC: a centred OS icon; click it to reveal the machine name.
-                ui.vertical_centered(|ui| {
-                    let resp = device_icon(ui, DeviceKind::Laptop, 28.0)
-                        .on_hover_cursor(egui::CursorIcon::PointingHand)
-                        .on_hover_text("Click to show this PC's name");
-                    if resp.clicked() {
-                        self.show_pc_info = !self.show_pc_info;
-                    }
-                    if self.show_pc_info {
-                        ui.label(format!("This PC: Windows · {}", host_name()));
-                    }
-                });
-
-                ui.vertical_centered(|ui| {
+        // The grouped grey page the cards sit on, as the phone's.
+        egui::CentralPanel::default()
+            .frame(egui::Frame::none().fill(look::page(dark)).inner_margin(egui::Margin::symmetric(20.0, 0.0)))
+            .show(ctx, |ui| {
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     self.show_connect(ctx, ui);
                 });
             });
-        });
 
         // Draw the enlarged-QR overlay last so it sits above the whole window.
         self.show_qr_overlay(ctx);
@@ -1067,24 +1100,6 @@ impl eframe::App for HostApp {
 }
 
 
-
-
-
-/// A bold "STEP N" eyebrow (brand orange) + a large, heavy title for the connect
-/// flow. Sized up deliberately so the two steps read at a glance.
-fn step_header(ui: &mut egui::Ui, step: &str, title: &str) {
-    ui.add_space(8.0);
-    ui.label(egui::RichText::new(step.to_uppercase()).color(BRAND).strong().size(15.0));
-    ui.label(egui::RichText::new(title).strong().size(26.0));
-    ui.add_space(6.0);
-}
-
-/// The bold "how to scan this step" sub-instruction, sized between the title and
-/// the small body hint so it stands out (item: make the scan line a lot bolder).
-fn scan_subheader(ui: &mut egui::Ui, text: &str) {
-    ui.label(egui::RichText::new(text).strong().size(15.0));
-    ui.add_space(2.0);
-}
 
 
 

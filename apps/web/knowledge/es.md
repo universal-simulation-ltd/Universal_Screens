@@ -47,7 +47,7 @@ Cada equipo al que se conecta queda guardado, así que la próxima vez basta con
 
 ## Desde otra red
 
-**Remote access (other networks)** en la ventana del host (Mac, Windows o Linux) le da un código. Introdúzcalo en el cliente de navegador en **Remote (across networks)**, junto con el PIN del host. La conexión pasa por el servidor de retransmisión de UNI·SIM, así que habrá más retardo que en su propia red.
+**Advanced ▸ Remote access** en la ventana del host (Mac, Windows o Linux) le da un código. Introdúzcalo en el cliente de navegador en **Remote (across networks)**, junto con el PIN del host. La conexión pasa por el servidor de retransmisión de UNI·SIM, así que habrá más retardo que en su propia red.
 
 ---
 id: the-pin
@@ -65,11 +65,11 @@ Salvo que elija uno propio, el host genera un PIN nuevo cada vez que se inicia, 
 
 ## Elegir el suyo
 
-Los dispositivos con conexión fácil vuelven a conectarse sin PIN de todos modos. Un PIN propio le resulta útil si quiere vincular dispositivos nuevos sin leer uno nuevo en la pantalla, y para las aplicaciones de la versión 0.3 y anteriores, que siguen necesitando el PIN actual cada vez. Se fija con **Actions ▸ Use my own PIN** en un Mac o un PC con Windows, o en **⚙** en Linux. Está desactivado de forma predeterminada. No se admite 0000, porque en la conexión significa «sin PIN». Un PIN que usted eligió sigue funcionando hasta que lo cambie, para cualquiera que lo conozca.
+Los dispositivos con conexión fácil vuelven a conectarse sin PIN de todos modos. Un PIN propio le resulta útil si quiere vincular dispositivos nuevos sin leer uno nuevo en la pantalla, y para las aplicaciones de la versión 0.3 y anteriores, que siguen necesitando el PIN actual cada vez. Se fija con **Actions ▸ Use my own PIN** en un Mac o un PC con Windows, o en **Settings** en Linux. Está desactivado de forma predeterminada. No se admite 0000, porque en la conexión significa «sin PIN». Un PIN que usted eligió sigue funcionando hasta que lo cambie, para cualquiera que lo conozca.
 
 ## Dispositivos vinculados
 
-**Actions ▸ Paired devices** en un Mac o un PC con Windows, o en **⚙** en Linux, muestra los dispositivos vinculados con el ordenador. Una marca indica conexión fácil: quite la marca de un dispositivo y volverá a necesitar el PIN. **Forget all paired devices** hace que todos ellos tengan que volver a introducir el PIN. Hágalo si pierde un teléfono u ordenador vinculado, o si ya no es suyo. Cada vez que un dispositivo se conecta con conexión fácil, el ordenador lo indica en su ventana y, en un Mac o un PC con Windows, también con una notificación. Haga clic en **Manage paired devices**, o en la notificación, para abrir esta lista.
+**Actions ▸ Paired devices** en un Mac o un PC con Windows, o en **Settings** en Linux, muestra los dispositivos vinculados con el ordenador. Una marca indica conexión fácil: quite la marca de un dispositivo y volverá a necesitar el PIN. **Forget all paired devices** hace que todos ellos tengan que volver a introducir el PIN. Hágalo si pierde un teléfono u ordenador vinculado, o si ya no es suyo. Cada vez que un dispositivo se conecta con conexión fácil, el ordenador lo indica en su ventana y, en un Mac o un PC con Windows, también con una notificación. Haga clic en **Manage paired devices**, o en la notificación, para abrir esta lista.
 
 Mientras un dispositivo tenga conexión fácil, cerrar la ventana en un Mac o un PC con Windows mantiene el host en marcha (en el Dock en un Mac, minimizado en la barra de tareas en Windows), y se inicia cuando usted inicia sesión en el ordenador, para que su teléfono pueda conectarse en cualquier momento. Dos interruptores en **Paired devices** desactivan cada una de esas opciones. En Linux, el host sigue deteniéndose cuando cierra su ventana.
 

@@ -523,7 +523,7 @@ pub fn show_account_window(ctx: &egui::Context, account: &mut UserAccount) {
                         .weak(),
                     );
                     ui.add_space(8.0);
-                    if ui.button("Sign out").clicked() {
+                    if crate::look::button(ui, "Sign out", crate::look::Rank::Default).clicked() {
                         account.sign_out();
                         account.show = false;
                     }
@@ -531,7 +531,7 @@ pub fn show_account_window(ctx: &egui::Context, account: &mut UserAccount) {
                 None => {
                     ui.label(
                         egui::RichText::new(
-                            "Sign in with your Universal ID — the same account as every other \
+                            "Sign in with your Universal ID, the same account as every other \
                              UNI·SIM app. Sharing this screen never needs one.",
                         )
                         .small()
@@ -555,14 +555,14 @@ pub fn show_account_window(ctx: &egui::Context, account: &mut UserAccount) {
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         let label = if account.stage_code { "Sign in" } else { "Email me a code" };
-                        if ui.add_enabled(!account.busy, egui::Button::new(label)).clicked() {
+                        if crate::look::button_enabled(ui, !account.busy, label, crate::look::Rank::Primary).clicked() {
                             if account.stage_code {
                                 account.verify();
                             } else {
                                 account.send_code();
                             }
                         }
-                        if account.stage_code && ui.button("Use a different email").clicked() {
+                        if account.stage_code && crate::look::button(ui, "Use a different email", crate::look::Rank::Quiet).clicked() {
                             account.stage_code = false;
                             account.code.clear();
                             account.message = None;

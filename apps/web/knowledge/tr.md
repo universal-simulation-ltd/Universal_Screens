@@ -47,7 +47,7 @@ Bağlandığınız her makine kaydedilir, böylece bir sonraki sefer tek dokunu�
 
 ## Başka bir ağdan
 
-Ana bilgisayarın penceresindeki (Mac, Windows ya da Linux) **Remote access (other networks)** size bir kod verir. Bu kodu ana bilgisayarın PIN'iyle birlikte tarayıcı istemcisinde **Remote (across networks)** altına girin. Bağlantı UNI·SIM'in aktarma sunucusu üzerinden geçer, bu yüzden kendi ağınızdakinden daha fazla gecikme bekleyin.
+Ana bilgisayarın penceresindeki (Mac, Windows ya da Linux) **Advanced ▸ Remote access** size bir kod verir. Bu kodu ana bilgisayarın PIN'iyle birlikte tarayıcı istemcisinde **Remote (across networks)** altına girin. Bağlantı UNI·SIM'in aktarma sunucusu üzerinden geçer, bu yüzden kendi ağınızdakinden daha fazla gecikme bekleyin.
 
 ---
 id: the-pin
@@ -65,11 +65,11 @@ Kendi PIN'inizi seçmediğiniz sürece ana bilgisayar her başladığında bilgi
 
 ## Kendi PIN'inizi seçmek
 
-Kolay bağlantısı olan cihazlar zaten PIN olmadan yeniden bağlanır. Kendi PIN'iniz, ekrandan her seferinde yeni bir PIN okumadan yeni cihazlar eşleştirmek istediğinizde ve her seferinde güncel PIN'e ihtiyaç duyan 0.3 ve önceki sürüm uygulamalar için işe yarar. Mac ya da Windows PC'de **Actions ▸ Use my own PIN** ile, Linux'ta ise **⚙** altında belirlersiniz. Varsayılan olarak kapalıdır. 0000'a izin verilmez, çünkü bağlantıda "PIN yok" anlamına gelir. Seçtiğiniz bir PIN, siz değiştirene kadar onu öğrenmiş herkes için geçerli kalır.
+Kolay bağlantısı olan cihazlar zaten PIN olmadan yeniden bağlanır. Kendi PIN'iniz, ekrandan her seferinde yeni bir PIN okumadan yeni cihazlar eşleştirmek istediğinizde ve her seferinde güncel PIN'e ihtiyaç duyan 0.3 ve önceki sürüm uygulamalar için işe yarar. Mac ya da Windows PC'de **Actions ▸ Use my own PIN** ile, Linux'ta ise **Settings** altında belirlersiniz. Varsayılan olarak kapalıdır. 0000'a izin verilmez, çünkü bağlantıda "PIN yok" anlamına gelir. Seçtiğiniz bir PIN, siz değiştirene kadar onu öğrenmiş herkes için geçerli kalır.
 
 ## Eşleşmiş cihazlar
 
-Mac ya da Windows PC'de **Actions ▸ Paired devices**, Linux'ta ise **⚙** altındaki aynı seçenek, bilgisayarla eşleşmiş cihazları listeler. Onay işareti kolay bağlantı anlamına gelir: bir cihazın işaretini kaldırırsanız yeniden PIN gerekir. **Forget all paired devices**, bu cihazların hepsinin PIN'i yeniden girmesini gerektirir. Eşleşmiş bir telefon ya da bilgisayar kaybolursa veya artık sizin değilse bunu yapın. Bir cihaz her kolay bağlantıyla bağlandığında bilgisayar bunu penceresinde, Mac ya da Windows PC'de ayrıca bir bildirimle gösterir. Bu listeyi açmak için **Manage paired devices** düğmesine ya da bildirime tıklayın.
+Mac ya da Windows PC'de **Actions ▸ Paired devices**, Linux'ta ise **Settings** altındaki aynı seçenek, bilgisayarla eşleşmiş cihazları listeler. Onay işareti kolay bağlantı anlamına gelir: bir cihazın işaretini kaldırırsanız yeniden PIN gerekir. **Forget all paired devices**, bu cihazların hepsinin PIN'i yeniden girmesini gerektirir. Eşleşmiş bir telefon ya da bilgisayar kaybolursa veya artık sizin değilse bunu yapın. Bir cihaz her kolay bağlantıyla bağlandığında bilgisayar bunu penceresinde, Mac ya da Windows PC'de ayrıca bir bildirimle gösterir. Bu listeyi açmak için **Manage paired devices** düğmesine ya da bildirime tıklayın.
 
 Bir cihazın kolay bağlantısı olduğu sürece, Mac ya da Windows PC'de pencereyi kapatmak ana bilgisayarı çalışır durumda tutar (Mac'te Dock'ta, Windows'ta görev çubuğuna küçültülmüş olarak) ve bilgisayarda oturum açtığınızda başlar; böylece telefonunuz her an bağlanabilir. **Paired devices** altındaki iki anahtar bunların her birini kapatır. Linux'ta ana bilgisayar, penceresini kapattığınızda yine durur.
 

@@ -21,7 +21,7 @@
 
 use std::io::{self, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -402,8 +402,15 @@ fn first_upstream_message(ws: &mut WebSocket<TcpStream>) -> io::Result<Vec<u8>> 
 fn first_room_binary(
     ws: &mut WebSocket<tungstenite::stream::MaybeTlsStream<TcpStream>>,
     host_writer: &mut TcpStream,
+    stop: &AtomicBool,
 ) -> io::Result<Option<Vec<u8>>> {
     loop {
+        if stop.load(Ordering::Relaxed) {
+            let _ = ws.close(None);
+            let _ = ws.flush();
+            let _ = host_writer.shutdown(std::net::Shutdown::Both);
+            return Ok(None);
+        }
         match ws.read() {
             Ok(Message::Binary(b)) => return Ok(Some(b)),
             Ok(Message::Text(t)) => {
@@ -681,7 +688,12 @@ pub enum RoomEnd {
     Unpaired,
     /// Someone joined and the session then ended (they left, or the host did).
     Ended,
+    /// This end stopped it ([`dial_room_stoppable`]'s `stop` was set).
+    Stopped,
 }
+
+/// How long the wait for a peer sleeps between looks at the room and at `stop`.
+const PAIR_POLL: Duration = Duration::from_millis(100);
 
 /// [`dial_room`], plus a callback the moment a peer pairs and an answer to
 /// "did anyone ever join?" — what a host's Remote access panel needs to say
@@ -695,6 +707,25 @@ pub fn dial_room_observed(
     host_addr: &str,
     on_paired: &mut dyn FnMut(),
 ) -> io::Result<RoomEnd> {
+    dial_room_stoppable(base_url, code, host_addr, on_paired, &AtomicBool::new(false))
+}
+
+/// [`dial_room_observed`], which also ends, with [`RoomEnd::Stopped`], within
+/// a moment of `stop` being set: while it waits for someone to join, and
+/// during the session. This is the host's "Stop remote access" (James,
+/// 2026-12-19: "After clicking enable remote access have a button to cancel
+/// it (I am stuck with code open)"). Until then a code stayed live until
+/// someone used it or the relay expired the room 10 minutes later.
+///
+/// # Errors
+/// As [`dial_room`].
+pub fn dial_room_stoppable(
+    base_url: &str,
+    code: &str,
+    host_addr: &str,
+    on_paired: &mut dyn FnMut(),
+    stop: &AtomicBool,
+) -> io::Result<RoomEnd> {
     install_crypto_provider();
     let url = format!("{}/screens/room?code={}&role=sender", base_url.trim_end_matches('/'), code);
     let (mut ws, _resp) =
@@ -706,9 +737,18 @@ pub fn dial_room_observed(
         let _ = extender_transport::set_keepalive(sock);
     }
 
-    // Phase 1: wait (blocking) for a receiver tab to join. Binary frames only
-    // flow once we bridge to the host below.
+    // Phase 1: wait for a receiver tab to join. Binary frames only flow once
+    // we bridge to the host below. Nonblocking, so `stop` is seen within
+    // PAIR_POLL; back to blocking once paired, for the caps write.
+    set_room_nonblocking(&ws, true)?;
     loop {
+        if stop.load(Ordering::Relaxed) {
+            // Leave the room, so the relay frees the code at once.
+            let _ = set_room_nonblocking(&ws, false);
+            let _ = ws.close(None);
+            let _ = ws.flush();
+            return Ok(RoomEnd::Stopped);
+        }
         match ws.read() {
             Ok(Message::Text(t)) => match signal_type(&t) {
                 Some("paired") => break,
@@ -717,12 +757,16 @@ pub fn dial_room_observed(
             },
             Ok(Message::Close(_)) => return Ok(RoomEnd::Unpaired),
             Ok(_) => {}
+            Err(tungstenite::Error::Io(e)) if e.kind() == io::ErrorKind::WouldBlock => {
+                thread::sleep(PAIR_POLL);
+            }
             Err(tungstenite::Error::ConnectionClosed | tungstenite::Error::AlreadyClosed) => {
                 return Ok(RoomEnd::Unpaired)
             }
             Err(e) => return Err(io::Error::other(format!("room read: {e}"))),
         }
     }
+    set_room_nonblocking(&ws, false)?;
     println!("extender-web-bridge: paired; bridging to host {host_addr}");
     on_paired();
     // Tell the tab this end can relay an encrypted connection untouched. It has
@@ -745,8 +789,11 @@ pub fn dial_room_observed(
     // itself can read the mirrored screen and every keystroke. A browser that
     // opens with the transport preamble gets its bytes passed through untouched,
     // and the Worker sees only Noise records.
-    let first = first_room_binary(&mut ws, &mut host_writer)?;
-    let Some(first) = first else { return Ok(RoomEnd::Ended) }; // peer left before speaking
+    let first = first_room_binary(&mut ws, &mut host_writer, stop)?;
+    let Some(first) = first else {
+        // Stopped here, or the peer left before speaking.
+        return Ok(if stop.load(Ordering::Relaxed) { RoomEnd::Stopped } else { RoomEnd::Ended });
+    };
     let relay = Relay::for_first_message(&first);
     host_writer.write_all(&relay.upstream(&first))?;
     host_writer.flush()?;
@@ -767,6 +814,12 @@ pub fn dial_room_observed(
     });
 
     loop {
+        if stop.load(Ordering::Relaxed) {
+            let _ = ws.close(None);
+            let _ = ws.flush();
+            let _ = host_writer.shutdown(std::net::Shutdown::Both);
+            return Ok(RoomEnd::Stopped);
+        }
         // 1) Host → room: ship each framed `Message` (video etc.) as one WS binary.
         loop {
             match down_rx.try_recv() {
@@ -819,6 +872,32 @@ pub fn dial_room_observed(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// "Stop remote access": a room nobody has joined ends at once when
+    /// `stop` is set, rather than after the relay's 10 minutes.
+    #[test]
+    fn a_waiting_room_ends_when_stopped() {
+        let relay = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = relay.local_addr().unwrap();
+        // A relay that accepts the room and then says nothing, as a real one
+        // does until a peer joins.
+        thread::spawn(move || {
+            let (sock, _) = relay.accept().unwrap();
+            let mut ws = tungstenite::accept(sock).unwrap();
+            while ws.read().is_ok() {}
+        });
+        let stop = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&stop);
+        let room = thread::spawn(move || {
+            dial_room_stoppable(&format!("ws://{addr}"), "ABC234", "127.0.0.1:1", &mut || {}, &flag)
+        });
+        thread::sleep(Duration::from_millis(300));
+        let asked = Instant::now();
+        stop.store(true, Ordering::Relaxed);
+        let end = room.join().unwrap().unwrap();
+        assert_eq!(end, RoomEnd::Stopped);
+        assert!(asked.elapsed() < Duration::from_secs(2), "took {:?}", asked.elapsed());
+    }
     use std::io::Cursor;
 
     #[test]

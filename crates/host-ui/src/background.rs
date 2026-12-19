@@ -72,10 +72,9 @@ impl BackgroundPrefs {
             "So easy connect works at any time, Universal Screens keeps running {place} \
              when you close this window, and starts when you sign in to this computer."
         ));
-        let mut changed = ui.checkbox(&mut self.quit_on_close, "Quit when this window is closed").changed();
-        changed |= ui
-            .checkbox(&mut self.no_sign_in_start, "Don't start when I sign in")
-            .changed();
+        ui.add_space(4.0);
+        let mut changed = crate::look::tick(ui, &mut self.quit_on_close, "Quit when this window is closed").changed();
+        changed |= crate::look::tick(ui, &mut self.no_sign_in_start, "Don't start when I sign in").changed();
         changed
     }
 }

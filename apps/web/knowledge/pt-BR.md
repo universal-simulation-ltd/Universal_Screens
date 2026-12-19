@@ -47,7 +47,7 @@ Cada máquina à qual você se conecta fica salva, então da próxima vez basta 
 
 ## De outra rede
 
-**Remote access (other networks)** na janela do host (Mac, Windows ou Linux) fornece um código. Digite-o no cliente no navegador em **Remote (across networks)**, junto com o PIN do host. A conexão passa pelo servidor de retransmissão da UNI·SIM, então espere mais atraso do que na sua própria rede.
+**Advanced ▸ Remote access** na janela do host (Mac, Windows ou Linux) fornece um código. Digite-o no cliente no navegador em **Remote (across networks)**, junto com o PIN do host. A conexão passa pelo servidor de retransmissão da UNI·SIM, então espere mais atraso do que na sua própria rede.
 
 ---
 id: the-pin
@@ -65,11 +65,11 @@ A menos que você escolha o seu, o host gera um PIN novo sempre que é iniciado,
 
 ## Escolhendo o seu
 
-Dispositivos com conexão fácil se reconectam sem PIN de qualquer forma. Um PIN seu ajuda se você quer parear dispositivos novos sem ler um PIN novo na tela, e para apps da versão 0.3 e anteriores, que ainda precisam do PIN atual toda vez. Defina-o em **Actions ▸ Use my own PIN** em um Mac ou PC com Windows, ou em **⚙** no Linux. Isso vem desativado. 0000 não é aceito, porque na conexão significa "sem PIN". Um PIN escolhido por você continua valendo até você mudá-lo, para qualquer pessoa que o conheça.
+Dispositivos com conexão fácil se reconectam sem PIN de qualquer forma. Um PIN seu ajuda se você quer parear dispositivos novos sem ler um PIN novo na tela, e para apps da versão 0.3 e anteriores, que ainda precisam do PIN atual toda vez. Defina-o em **Actions ▸ Use my own PIN** em um Mac ou PC com Windows, ou em **Settings** no Linux. Isso vem desativado. 0000 não é aceito, porque na conexão significa "sem PIN". Um PIN escolhido por você continua valendo até você mudá-lo, para qualquer pessoa que o conheça.
 
 ## Dispositivos pareados
 
-**Actions ▸ Paired devices** em um Mac ou PC com Windows, ou em **⚙** no Linux, lista os dispositivos pareados com o computador. Uma marca de seleção indica conexão fácil: desmarque um dispositivo e ele vai precisar do PIN de novo. **Forget all paired devices** faz com que todos eles precisem digitar o PIN de novo. Faça isso se um celular ou computador pareado for perdido ou não for mais seu. Sempre que um dispositivo se conecta por conexão fácil, o computador avisa na janela dele e, em um Mac ou PC com Windows, também com uma notificação. Clique em **Manage paired devices**, ou na notificação, para abrir esta lista.
+**Actions ▸ Paired devices** em um Mac ou PC com Windows, ou em **Settings** no Linux, lista os dispositivos pareados com o computador. Uma marca de seleção indica conexão fácil: desmarque um dispositivo e ele vai precisar do PIN de novo. **Forget all paired devices** faz com que todos eles precisem digitar o PIN de novo. Faça isso se um celular ou computador pareado for perdido ou não for mais seu. Sempre que um dispositivo se conecta por conexão fácil, o computador avisa na janela dele e, em um Mac ou PC com Windows, também com uma notificação. Clique em **Manage paired devices**, ou na notificação, para abrir esta lista.
 
 Enquanto um dispositivo tiver conexão fácil, fechar a janela em um Mac ou PC com Windows mantém o host funcionando (no Dock no Mac, minimizado na barra de tarefas no Windows), e ele inicia quando você entra no computador, para que seu celular possa se conectar a qualquer momento. Duas chaves em **Paired devices** desativam cada uma dessas coisas. No Linux, o host ainda para quando você fecha a janela dele.
 

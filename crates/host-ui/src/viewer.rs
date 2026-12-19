@@ -155,13 +155,27 @@ impl ViewerPanel {
             .show(ui, |ui| self.contents(ui));
     }
 
+    /// Draw the panel's contents with no header of its own, for a card under
+    /// the window's own group label. Returns whether `choose` asked for the
+    /// panel to be brought into view since the last frame.
+    pub fn card_ui(&mut self, ui: &mut egui::Ui) -> bool {
+        let reveal = std::mem::take(&mut self.reveal);
+        self.contents(ui);
+        reveal
+    }
+
     fn contents(&mut self, ui: &mut egui::Ui) {
-        ui.small(
-            "See another computer's screen in a window on this one, or make this one its \
-             second screen, and drive it with this mouse and keyboard. Start Universal \
-             Screens on that computer first.",
+        let dark = ui.visuals().dark_mode;
+        ui.label(
+            egui::RichText::new(
+                "See another computer's screen in a window on this one, or make this one its \
+                 second screen, and drive it with this mouse and keyboard. Start Universal \
+                 Screens on that computer first.",
+            )
+            .size(12.5)
+            .color(crate::look::muted(dark)),
         );
-        ui.add_space(4.0);
+        ui.add_space(8.0);
         ui.horizontal(|ui| {
             ui.label("Address:");
             ui.add(egui::TextEdit::singleline(&mut self.address).hint_text("192.168.1.42:9000").desired_width(150.0));
@@ -190,8 +204,8 @@ impl ViewerPanel {
                     ),
                 };
                 ui.label(format!("{what} Close that window, or disconnect here, to stop."));
-                if ui
-                    .button("Disconnect")
+                ui.add_space(6.0);
+                if crate::look::button(ui, "Disconnect", crate::look::Rank::Danger)
                     .on_hover_text("Close the viewer and end the connection to the other computer")
                     .clicked()
                 {
@@ -203,8 +217,9 @@ impl ViewerPanel {
                 self.second_screen_options(ui);
                 // Only meaningful for "Be its second screen"; asked for only when
                 // chosen, because a host older than 0.4.8 can't take it.
-                ui.horizontal_wrapped(|ui| {
-                    ui.label("As its second screen, this sits:");
+                ui.add_space(4.0);
+                ui.label("As its second screen, this sits:");
+                crate::look::chip_row(ui, |ui| {
                     for (side, text) in [
                         (None, "where it was"),
                         (Some(extender_protocol::DisplaySide::Left), "left of it"),
@@ -212,17 +227,17 @@ impl ViewerPanel {
                         (Some(extender_protocol::DisplaySide::Above), "above it"),
                         (Some(extender_protocol::DisplaySide::Below), "below it"),
                     ] {
-                        if ui.selectable_label(self.side == side, text).clicked() {
+                        if crate::look::pick_chip(ui, text, self.side == side).clicked() {
                             self.side = side;
                         }
                     }
                 });
+                ui.add_space(8.0);
                 ui.horizontal_wrapped(|ui| {
-                    if ui.add_enabled(ready, egui::Button::new("Show its screen")).clicked() {
+                    if crate::look::button_enabled(ui, ready, "Show its screen", crate::look::Rank::Primary).clicked() {
                         self.launch(Mode::Mirror);
                     }
-                    if ui
-                        .add_enabled(ready, egui::Button::new("Be its second screen"))
+                    if crate::look::button_enabled(ui, ready, "Be its second screen", crate::look::Rank::Default)
                         .on_hover_text("The other computer gets an extra display the size of this screen")
                         .clicked()
                     {
@@ -263,10 +278,8 @@ impl ViewerPanel {
                     Some((w, h)) => format!("{w}×{h}"),
                 }
             };
-            egui::ComboBox::from_id_salt("viewer-size")
-                .selected_text(current)
-                .show_ui(ui, |ui| {
-                    if ui.selectable_label(self.size.is_none() && !self.custom_size, full).clicked() {
+            crate::look::dropdown(ui, "viewer-size", &current, |ui| {
+                    if crate::look::dropdown_item(ui, &full, self.size.is_none() && !self.custom_size).clicked() {
                         self.size = None;
                         self.custom_size = false;
                     }
@@ -276,13 +289,13 @@ impl ViewerPanel {
                             let w = (native.0 * pct / 100) & !1;
                             let h = (native.1 * pct / 100) & !1;
                             let label = format!("{w}×{h} ({pct}%)");
-                            if ui.selectable_label(self.size == Some((w, h)) && !self.custom_size, label).clicked() {
+                            if crate::look::dropdown_item(ui, &label, self.size == Some((w, h)) && !self.custom_size).clicked() {
                                 self.size = Some((w, h));
                                 self.custom_size = false;
                             }
                         }
                     }
-                    if ui.selectable_label(self.custom_size, "custom…").clicked() {
+                    if crate::look::dropdown_item(ui, "custom…", self.custom_size).clicked() {
                         self.custom_size = true;
                     }
                 });
@@ -304,23 +317,20 @@ impl ViewerPanel {
             ui.label("Scaling:");
             let same = format!("same as this screen ({own_scale}%)");
             let current = self.scale.map_or(same.clone(), |s| format!("{s}%"));
-            egui::ComboBox::from_id_salt("viewer-scale")
-                .selected_text(current)
-                .show_ui(ui, |ui| {
-                    if ui.selectable_label(self.scale.is_none(), same).clicked() {
+            crate::look::dropdown(ui, "viewer-scale", &current, |ui| {
+                    if crate::look::dropdown_item(ui, &same, self.scale.is_none()).clicked() {
                         self.scale = None;
                     }
                     for pct in [100u16, 125, 150, 175, 200, 225, 250, 300] {
-                        if ui.selectable_label(self.scale == Some(pct), format!("{pct}%")).clicked() {
+                        if crate::look::dropdown_item(ui, &format!("{pct}%"), self.scale == Some(pct)).clicked() {
                             self.scale = Some(pct);
                         }
                     }
-                })
-                .response
-                .on_hover_text("How big things look on the second screen, like Windows' display scaling");
+                });
         });
-        ui.checkbox(&mut self.fullscreen, "Open full screen (press Esc to leave it)");
-        ui.checkbox(&mut self.allow_sleep, "Let this screen turn off while it shows the other computer");
+        ui.add_space(4.0);
+        crate::look::tick(ui, &mut self.fullscreen, "Open full screen (press Esc to leave it)");
+        crate::look::tick(ui, &mut self.allow_sleep, "Let this screen turn off while it shows the other computer");
     }
 
     /// Run the client on the typed address, and wait for it on a thread that
