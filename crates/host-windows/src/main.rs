@@ -6,6 +6,7 @@
 //! Run: cargo run -p extender-host-windows [-- BIND_ADDR]   (default 0.0.0.0:9000)
 //! Windows-only (uses Win32 `SendInput`); will not compile on other platforms.
 
+mod awake;
 mod background;
 mod discovery;
 mod firewall;
@@ -160,6 +161,8 @@ pub(crate) fn serve_loop(
                             // Listed under "Connected now" (with Disconnect) until
                             // this block ends.
                             let _session = sessions.begin(&conn, &name, platform, &peer, mode);
+                            // The display stays awake until the session ends (awake.rs).
+                            let _awake = awake::Awake::hold();
                             if let Err(e) = serve(conn, mode) {
                                 on_event(HostEvent::Error(format!("session with {peer} ended: {e}")));
                             }
