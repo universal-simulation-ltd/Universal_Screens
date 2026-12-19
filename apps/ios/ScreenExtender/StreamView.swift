@@ -47,6 +47,10 @@ struct StreamView: View {
     /// Remote control: the phone's keyboard is up, typing on the computer.
     @State private var typing = false
 
+    /// Remote control keeps this much above the bottom safe area for its
+    /// buttons: 56 pt high, 8 pt above and below (see `buttonBar`).
+    private let barSpace: CGFloat = 72
+
     /// How long a tap on Left waits for a second tap, which would hold it instead.
     private let doubleTapWindow: TimeInterval = 0.3
 
@@ -54,14 +58,30 @@ struct StreamView: View {
         GeometryReader { geo in
             ZStack(alignment: .top) {
                 Color.black.ignoresSafeArea()
-                picture(in: geo.size).ignoresSafeArea()
                 if forwardInput {
-                    RemoteSurface(session: session, videoSize: videoSize, videoAspect: videoAspect,
-                                  scale: scale, offset: offset, leftHeld: leftHeld) { s, o in
-                        scale = s
-                        offset = o
+                    // Remote control lays the picture out ABOVE the bottom
+                    // buttons (and the keyboard when it is up), so no part of
+                    // the computer's screen sits under them, zoomed or not
+                    // (James, 2026-12-19: "Always show the screen above the
+                    // bottom bar so you can still interact with it, even when
+                    // zoomed in"). Clipped, so a zoomed picture never draws
+                    // under the bar either.
+                    let area = CGSize(width: geo.size.width,
+                                      height: max(1, geo.size.height + geo.safeAreaInsets.top - barSpace))
+                    VStack(spacing: 0) {
+                        ZStack {
+                            picture(in: area)
+                            RemoteSurface(session: session, videoSize: videoSize, videoAspect: videoAspect,
+                                          scale: scale, offset: offset, leftHeld: leftHeld) { s, o in
+                                scale = s
+                                offset = o
+                            }
+                        }
+                        .frame(width: area.width, height: area.height)
+                        .clipped()
+                        Spacer(minLength: 0)
                     }
-                    .ignoresSafeArea()
+                    .ignoresSafeArea(.container, edges: .top)
                     RemoteKeyboard(session: session, active: $typing)
                         .frame(width: 1, height: 1)
                         .opacity(0.01)
@@ -69,6 +89,8 @@ struct StreamView: View {
                         .allowsHitTesting(false)
                     controlHandle
                     buttonBar
+                } else {
+                    picture(in: geo.size).ignoresSafeArea()
                 }
                 if chrome { header }
             }

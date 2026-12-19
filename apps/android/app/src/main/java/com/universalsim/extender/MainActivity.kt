@@ -86,6 +86,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -1665,55 +1666,71 @@ fun StreamScreen(
             }
     }
 
-    Box(
-        modifier = Modifier.fillMaxSize().background(Color.Black).onSizeChanged { containerSize = it },
-        contentAlignment = Alignment.Center,
-    ) {
-        AndroidView(modifier = viewModifier, factory = { ctx ->
-            TextureView(ctx).apply {
-                surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                    private var decoder: VideoDecoder? = null
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        // Remote control lays the picture out ABOVE the bottom buttons (and the
+        // keyboard when it is up), so no part of the computer's screen sits under
+        // them, zoomed or not (James, 2026-12-19: "Always show the screen above the
+        // bottom bar so you can still interact with it, even when zoomed in"). The
+        // area is clipped, so a zoomed picture never draws under the bar either.
+        // REMOTE_BAR_SPACE = the 56 dp buttons and their 8 dp above and below.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (forwardInput) {
+                        Modifier.navigationBarsPadding().imePadding().padding(bottom = REMOTE_BAR_SPACE)
+                    } else Modifier,
+                )
+                .clipToBounds()
+                .onSizeChanged { containerSize = it },
+            contentAlignment = Alignment.Center,
+        ) {
+            AndroidView(modifier = viewModifier, factory = { ctx ->
+                TextureView(ctx).apply {
+                    surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                        private var decoder: VideoDecoder? = null
 
-                    override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
-                        val surface = Surface(st)
-                        session.startPump(object : ExtenderSession.FrameSink {
-                            override fun onStart(width: Int, height: Int, codec: Int, csd: ByteArray) {
-                                if (width > 0 && height > 0) {
-                                    runOnUi {
-                                        videoAspect = width.toFloat() / height.toFloat()
-                                        videoSize = IntSize(width, height)
+                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                            val surface = Surface(st)
+                            session.startPump(object : ExtenderSession.FrameSink {
+                                override fun onStart(width: Int, height: Int, codec: Int, csd: ByteArray) {
+                                    if (width > 0 && height > 0) {
+                                        runOnUi {
+                                            videoAspect = width.toFloat() / height.toFloat()
+                                            videoSize = IntSize(width, height)
+                                        }
                                     }
+                                    decoder = VideoDecoder(width, height, codec, csd, surface)
                                 }
-                                decoder = VideoDecoder(width, height, codec, csd, surface)
-                            }
 
-                            override fun onFrame(data: ByteArray, keyframe: Boolean, ptsValue: Long) {
-                                // Host streams at ~20 fps; approximate a microsecond PTS.
-                                decoder?.decode(data, ptsValue * 16_666)
-                            }
+                                override fun onFrame(data: ByteArray, keyframe: Boolean, ptsValue: Long) {
+                                    // Host streams at ~20 fps; approximate a microsecond PTS.
+                                    decoder?.decode(data, ptsValue * 16_666)
+                                }
 
-                            override fun onHostInfo(os: String, name: String) {
-                                ConnectionStore.setIdentity(context, addr, os, name)
-                            }
+                                override fun onHostInfo(os: String, name: String) {
+                                    ConnectionStore.setIdentity(context, addr, os, name)
+                                }
 
-                            override fun onEnded() {
-                                decoder?.release()
-                                decoder = null
-                            }
-                        })
+                                override fun onEnded() {
+                                    decoder?.release()
+                                    decoder = null
+                                }
+                            })
+                        }
+
+                        override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {}
+                        override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                            decoder?.release()
+                            decoder = null
+                            return true
+                        }
+
+                        override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
                     }
-
-                    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {}
-                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                        decoder?.release()
-                        decoder = null
-                        return true
-                    }
-
-                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
                 }
-            }
-        })
+            })
+        }
 
         if (forwardInput) {
             RemoteControlLayer(
@@ -1729,6 +1746,9 @@ fun StreamScreen(
         }
     }
 }
+
+/** The bottom of the screen Remote control keeps for its buttons (see StreamScreen). */
+private val REMOTE_BAR_SPACE = 72.dp
 
 /** Which way a two-finger Remote control gesture went — decided early, then kept. */
 private enum class TwoFinger { UNDECIDED, VIEW, SCROLL }
