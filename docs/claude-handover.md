@@ -4,6 +4,55 @@ Newest entry first. Each dated `## Update` overrides anything older that conflic
 A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top.
 
+## Update — 2026-12-19 (Desktop hosts in the iPhone look; suite chips, buttons, ticks, dropdowns; Stop remote access)
+
+James: "review universal screens on desktop and mac and make it look and feel more
+in keeping with the iPhone app"; "The buttons need stylising on the mac app. After
+clicking enable remote access have a button to cancel it (I am stuck with code
+open). Apply unisim style chips, dropdowns etc if suitable".
+
+- **Shipped `6f93837` on main, no release (still 0.4.9).**
+  - `crates/host-ui/src/look.rs` is the one look for all three hosts (the Mac's
+    `ios_look` moved here): grouped grey page, white cards, grey capitals, row
+    cards with painted line icons and hover, the phone's bar tokens
+    (SuiteBar.swift: white / slate-900 bar, UNIVERSAL 9.5 bold tracked, Screens
+    in accent text, painted chevron), per-OS fonts, `apply_style` for egui's own
+    widgets (fields, menus, windows, selection).
+  - The SDK controls drawn in egui, measured from `chipStyles.ts`,
+    `buttonStyles.ts`, `toggleStyles.ts`: Orbit chips (20° lean, orange arc on the
+    leading edge, 62% at rest, 82% hover, 100% chosen on an 8% face), buttons
+    (Default / Primary / Quiet / Danger, 32px), the slanted Tick and Radio box,
+    and a dropdown field with a list. `chip_row` keeps chips 4px apart.
+  - Every shared panel uses them (sessions, viewer, remote, pairing, background,
+    own PIN, account, knowledge base). Windows and Linux windows rebuilt in the
+    Mac's layout; Windows opens light; its firewall fix is a card shown only
+    while inbound looks blocked; Linux keeps its readiness checks as "This
+    computer" and its menu is now "Settings" (was ⚙).
+  - **Stop remote access** / **End remote session**: `web-bridge`
+    `dial_room_stoppable` (polls a stop flag every 100 ms while waiting to pair,
+    each loop in the session; `RoomEnd::Stopped`).
+  - KB (8 languages): **Advanced ▸ Remote access**, **Settings** on Linux.
+    Phones' nearby-PIN prompt says "under Or type it in" (was "More details",
+    which no host has now): **iOS and Android need their next build**.
+- **Checked:** Mac test copies under a throwaway HOME, screenshots light and dark
+  (hero, code card, dropdowns, ticks, side chips, buttons, the remote card in its
+  waiting state with Stop); host-ui (61), host-macos, web-bridge (new
+  `a_waiting_room_ends_when_stopped` against a stand-in relay), knowledge test;
+  Linux host in Docker (57 tests, live X); CI run 50533690259 green, **Windows
+  compiles and its tests pass**.
+- **Not checked:** the Windows and Linux windows on screen; hover / press /
+  dropdown popups driven by hand; Stop against the real relay; the red
+  Disconnect chip with a live session.
+- **Mac install:** a Developer ID build of `6f93837` is at
+  `target/macos-stage/Universal Screens.app` (and `dist/UniversalScreens-0.4.9.dmg`,
+  local, not notarised). Its designated requirement is identical to the installed
+  app's (bundle id + team ZH9C5TS86A), which is what Screen Recording and
+  Accessibility are keyed on. Installing waits for James's yes (the installed app
+  had an iPhone connected). ⚠️ A temp-dir worktree can't build: macOS refuses the
+  proc-macro dylibs built under `/private/tmp` ("mis-aligned LINKEDIT"); build in
+  the checkout when it is clean and on origin/main.
+- Suite changelog `2026.12.19.18`.
+
 ## Update — 2026-12-17 (Windows: easy connect built here; "Easy connect was used" toast)
 
 - **Easy connect compiles and tests on Windows** (`8101ca1`..`9031779`, the Mac
