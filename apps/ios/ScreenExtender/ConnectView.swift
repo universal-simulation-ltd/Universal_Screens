@@ -228,7 +228,7 @@ struct ConnectView: View {
             }
             Button("Cancel", role: .cancel) { nearbyTarget = nil }
         } message: {
-            Text("Enter the 4-digit PIN shown in Universal Screens on that computer, under “Or type it in” (click it to show it).")
+            Text("Enter the 4-digit PIN shown in Universal Screens on that computer.")
         }
         .alert("Rename host", isPresented: Binding(
             get: { renameTarget != nil },

@@ -133,7 +133,7 @@ impl RemoteAccessPanel {
                 });
                 ui.add_space(8.0);
                 let label = if matches!(phase, Phase::Connected { .. }) { "End remote session" } else { "Stop remote access" };
-                if look::button_enabled(ui, !stopping, label, look::Rank::Danger)
+                if look::button_enabled(ui, !stopping, label, look::Rank::Default)
                     .on_hover_text("The code stops working at once. Enable remote access again for a new one.")
                     .clicked()
                 {
@@ -223,6 +223,35 @@ mod tests {
                 assert!(note.contains("again"), "{note}");
             }
         }
+    }
+
+    /// "Stop remote access" against the real relay: the code is live, Stop
+    /// drops it within a moment with the stopped note, and Enable gives a new
+    /// one. Opt in: it needs the network.
+    /// `cargo test -p extender-host-ui -- --ignored stop_against_the_real_relay`
+    #[test]
+    #[ignore]
+    fn stop_against_the_real_relay() {
+        let mut panel = RemoteAccessPanel::default();
+        panel.start(egui::Context::default(), DEFAULT_ROOM_URL, 1);
+        let first = panel.active_code().expect("a code while the room is live");
+        // Long enough for the dial to reach the relay and sit in the room.
+        thread::sleep(std::time::Duration::from_secs(3));
+        assert_eq!(panel.active_code().as_deref(), Some(first.as_str()), "the room is still waiting");
+        let asked = std::time::Instant::now();
+        panel.stop();
+        while panel.active_code().is_some() {
+            assert!(asked.elapsed() < std::time::Duration::from_secs(2), "Stop took too long");
+            thread::sleep(std::time::Duration::from_millis(20));
+        }
+        match &*panel.phase.lock().unwrap() {
+            Phase::Idle { note: Some(note) } => assert!(note.contains("stopped"), "{note}"),
+            other => panic!("{other:?}"),
+        }
+        panel.start(egui::Context::default(), DEFAULT_ROOM_URL, 1);
+        let second = panel.active_code().expect("a new code");
+        assert_ne!(first, second);
+        panel.stop();
     }
 
     /// The bug this module exists for: when the room ends (here the relay

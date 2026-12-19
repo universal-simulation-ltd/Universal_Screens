@@ -384,7 +384,7 @@ impl HostApp {
                     }
                     HostEvent::Disconnected(peer) => {
                         *status.lock().unwrap() =
-                            format!("{peer} disconnected — waiting…");
+                            format!("{peer} disconnected, waiting…");
                     }
                     HostEvent::Error(msg) => *status.lock().unwrap() = msg,
                 }
@@ -725,7 +725,7 @@ impl HostApp {
                     ui.label(egui::RichText::new("Geeky").strong());
                     ui.label(egui::RichText::new("UNI·SIM open-source").weak().small());
                     ui.separator();
-                    let _ = ui.selectable_label(true, "Universal Screens — this app");
+                    let _ = ui.selectable_label(true, "Universal Screens (this app)");
                     for (name, path, blurb) in SIBLING_APPS {
                         ui.hyperlink_to(
                             egui::RichText::new(*name).strong(),
@@ -1175,7 +1175,7 @@ impl eframe::App for HostApp {
                             );
                             ui.separator();
                             ui.label(egui::RichText::new("What's protected").strong());
-                            ui.label("• A 4-digit pairing PIN is required to connect — scanning the QR fills it in automatically.");
+                            ui.label("• A 4-digit pairing PIN is required to connect; scanning the QR fills it in automatically.");
                             ui.label("• The PIN changes every time the host starts, unless you choose your own in the Actions menu.");
                             ui.label("• The host only accepts connections while it is running. Once a device has easy connect, closing this window keeps it running in the Dock: quit it from the Dock to stop.");
                             // ⚠️ CORRECTED 2026-08-29 — see the twin comment in
@@ -1184,9 +1184,9 @@ impl eframe::App for HostApp {
                             // stopped being true on 2026-08-26 when the Noise
                             // tunnel landed, and both contradicted the new About
                             // panel in the same menu.
-                            ui.label("• The connection is encrypted end to end, with your PIN as the key — nobody else on the network can read the screen or the keystrokes.");
+                            ui.label("• The connection is encrypted end to end, with your PIN as the key, so nobody else on the network can read the screen or the keystrokes.");
                             // Keep in step with extender_transport::guard.
-                            ui.label("• After three wrong PINs in a row the host stops accepting connections for a while — 1 second, doubling each time, up to 5 minutes — so the PIN can't be guessed quickly.");
+                            ui.label("• After three wrong PINs in a row the host stops accepting connections for a while (1 second, doubling each time, up to 5 minutes), so the PIN can't be guessed quickly.");
                             ui.add_space(8.0);
                             ui.label(egui::RichText::new("Not fully locked down").strong());
                             ui.label("• The PIN is what the encryption is built on, so anyone who has it (or sees the QR) can connect and control this Mac.");

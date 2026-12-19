@@ -175,7 +175,7 @@ impl Sessions {
                     if *ending {
                         ui.label(egui::RichText::new("Disconnecting…").size(12.5).color(crate::look::muted(dark)));
                     } else if *can_end
-                        && crate::look::danger_chip(ui, "Disconnect")
+                        && crate::look::chip(ui, "Disconnect")
                             .on_hover_text("End this connection now. The other device can connect again.")
                             .clicked()
                     {

@@ -47,7 +47,7 @@ impl UinputStatus {
         match self {
             UinputStatus::Ok => None,
             UinputStatus::Missing => {
-                Some("/dev/uinput is missing — run: sudo modprobe uinput")
+                Some("/dev/uinput is missing: run sudo modprobe uinput")
             }
             UinputStatus::Denied => Some(
                 "No permission to write /dev/uinput — install the udev rule, \

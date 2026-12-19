@@ -31,18 +31,27 @@ open). Apply unisim style chips, dropdowns etc if suitable".
   - **Stop remote access** / **End remote session**: `web-bridge`
     `dial_room_stoppable` (polls a stop flag every 100 ms while waiting to pair,
     each loop in the session; `RoomEnd::Stopped`).
+  - Follow-up commit: screen-reader names (`widget_info`) and an accent focus
+    ring on every hand-drawn control; stop / end / disconnect are neutral (red
+    only for Remove a display and Forget all paired devices, the suite rule);
+    Linux Nearby is a plain list (it can't open another screen) and its
+    readiness card comes first while uinput is missing; long dashes out of the
+    host strings; the phones' PIN prompt names no fold at all (released 0.4.9
+    hosts still say "More details").
   - KB (8 languages): **Advanced ▸ Remote access**, **Settings** on Linux.
-    Phones' nearby-PIN prompt says "under Or type it in" (was "More details",
-    which no host has now): **iOS and Android need their next build**.
+    Phones' nearby-PIN prompt no longer names "More details": **iOS and
+    Android need their next build**.
 - **Checked:** Mac test copies under a throwaway HOME, screenshots light and dark
   (hero, code card, dropdowns, ticks, side chips, buttons, the remote card in its
-  waiting state with Stop); host-ui (61), host-macos, web-bridge (new
-  `a_waiting_room_ends_when_stopped` against a stand-in relay), knowledge test;
+  waiting state with Stop); host-ui (61), host-macos, web-bridge (stop while
+  waiting and mid-session, against a stand-in relay and host), the opt-in
+  `stop_against_the_real_relay` run once against the live relay (passes),
+  knowledge test;
   Linux host in Docker (57 tests, live X); CI run 50533690259 green, **Windows
   compiles and its tests pass**.
 - **Not checked:** the Windows and Linux windows on screen; hover / press /
-  dropdown popups driven by hand; Stop against the real relay; the red
-  Disconnect chip with a live session.
+  dropdown popups and keyboard focus driven by hand; the Disconnect chip with a
+  live session.
 - **Mac install:** a Developer ID build of `6f93837` is at
   `target/macos-stage/Universal Screens.app` (and `dist/UniversalScreens-0.4.9.dmg`,
   local, not notarised). Its designated requirement is identical to the installed

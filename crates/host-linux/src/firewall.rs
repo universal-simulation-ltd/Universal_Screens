@@ -57,7 +57,7 @@ impl FirewallState {
             FirewallState::UfwBlocked => "ufw is active and will block this port",
             FirewallState::FirewalldAllowed => "firewalld is running and this port is open",
             FirewallState::FirewalldBlocked => "firewalld is running and will block this port",
-            FirewallState::Unknown => "Couldn't check the firewall — if the phone can't connect, this is the first thing to look at",
+            FirewallState::Unknown => "Couldn't check the firewall. If the phone can't connect, this is the first thing to look at",
         }
     }
 

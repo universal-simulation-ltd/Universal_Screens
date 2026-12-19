@@ -105,7 +105,7 @@ pub const SIBLING_APPS: &[(&str, &str, &str)] = &[
     (
         "Universal USB Detector",
         "usb",
-        "Identify any USB device — version, speed & power",
+        "Identify any USB device: version, speed & power",
     ),
     ("Universal Beam", "beam", "Send text straight between your devices"),
 ];
@@ -124,9 +124,9 @@ pub const CHANGELOG: &[&str] = &[
     "• Pairing with SPAKE2: a recorded session can't be used to crack the PIN",
     "• Wrong PINs slow down: repeated guesses make the host wait, up to 5 minutes",
     "• Choose your own PIN, so saved devices reconnect after a restart",
-    "• Windows installer — per-user, no admin prompt",
+    "• Windows installer: per-user, no admin prompt",
     "• Encrypted connections over the LAN (Noise protocol)",
-    "• Nearby hosts appear automatically — tap, enter PIN, connect",
+    "• Nearby hosts appear automatically: tap, enter PIN, connect",
     "• Click the connect QR to blow it up across the window",
 ];
 
@@ -174,7 +174,7 @@ pub fn parse_own_pin(text: &str) -> Result<u32, &'static str> {
         return Err("Enter exactly four digits.");
     }
     match text.parse::<u32>() {
-        Ok(0) => Err("0000 would switch the PIN off — choose another."),
+        Ok(0) => Err("0000 would switch the PIN off; choose another."),
         Ok(pin) => Ok(pin),
         Err(_) => Err("Enter exactly four digits."),
     }
@@ -435,7 +435,7 @@ pub fn about_panel(ui: &mut egui::Ui, version: &str) {
     ui.add_space(8.0);
 
     about_heading(ui, "Open source");
-    ui.label("Free and open source under the GNU AGPL v3 or later — every line of it public.");
+    ui.label("Free and open source under the GNU AGPL v3 or later, every line of it public.");
     ui.horizontal(|ui| {
         ui.hyperlink_to("View the source ↗", REPO_URL);
         ui.hyperlink_to("Report a problem ↗", ISSUES_URL);

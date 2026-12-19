@@ -55,10 +55,10 @@ impl Backend {
     pub fn describe(self) -> String {
         let path = match self {
             Self::Shm => "X11 (MIT-SHM)",
-            Self::GetImage => "X11 (GetImage — no shared memory; a remote display?)",
+            Self::GetImage => "X11 (GetImage, no shared memory; a remote display?)",
         };
         if is_wayland_session() {
-            format!("{path} via XWayland — native Wayland windows will NOT appear")
+            format!("{path} via XWayland: native Wayland windows will NOT appear")
         } else {
             path.to_owned()
         }
@@ -485,7 +485,7 @@ pub fn status() -> Result<String, String> {
             "{e} — this is a Wayland session, where capture is Stage 3 of \
              docs/LINUX-HOST.md; slide previews are off"
         )),
-        Err(e) => Err(format!("{e} — slide previews are off")),
+        Err(e) => Err(format!("{e}; slide previews are off")),
     }
 }
 

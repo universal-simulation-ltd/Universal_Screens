@@ -1137,7 +1137,7 @@ fun ConnectScreen(
                 title = { Text("Connect to ${target.name}") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Enter the 4-digit PIN shown in Universal Screens on that computer, under “Or type it in” (click it to show it).")
+                        Text("Enter the 4-digit PIN shown in Universal Screens on that computer.")
                         OutlinedTextField(
                             value = nearbyPin,
                             onValueChange = { nearbyPin = it.filter { c -> c.isDigit() }.take(4) },

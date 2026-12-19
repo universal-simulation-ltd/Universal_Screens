@@ -313,6 +313,8 @@ pub fn row_card(
         });
     ui.add_space(8.0);
     let resp = ui.interact(shown.response.rect, id, Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+    focus_ring(ui, &resp, shown.response.rect, 16.0, false);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, title));
     if resp.hovered() != hovered {
         ui.ctx().data_mut(|d| d.insert_temp(id, resp.hovered()));
         ui.ctx().request_repaint();
@@ -334,6 +336,8 @@ pub fn prominent_button(ui: &mut Ui, text: &str) -> Response {
     };
     ui.painter().rect_filled(rect, 22.0, fill);
     ui.painter().text(rect.center(), Align2::CENTER_CENTER, text, bold(16.0), Color32::WHITE);
+    focus_ring(ui, &resp, rect, 22.0, false);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, text));
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
@@ -348,6 +352,8 @@ pub fn disclosure(ui: &mut Ui, title: &str, open: bool) -> Response {
     ui.painter().galley(text_pos, galley, colour);
     let turn = ui.ctx().animate_bool_with_time(resp.id.with("turn"), open, 0.18);
     chevron(ui.painter(), Pos2::new(rect.right() - 6.0, rect.center().y), 4.0, turn, colour);
+    focus_ring(ui, &resp, rect, 6.0, false);
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, open, title));
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
@@ -502,6 +508,23 @@ fn paint_slant(p: &egui::Painter, rect: Rect, radius: f32, fill: Color32, stroke
     }
 }
 
+/// The keyboard-focus ring: the shape's outline in the accent, 2pt out, as the
+/// SDK's `:focus-visible` outline. Drawn only while the widget has focus.
+fn focus_ring(ui: &Ui, resp: &Response, rect: Rect, radius: f32, slanted: bool) {
+    if !resp.has_focus() {
+        return;
+    }
+    let dark = ui.visuals().dark_mode;
+    let stroke = Stroke::new(2.0_f32, accent(dark));
+    let out = rect.expand(3.0);
+    if slanted {
+        let pts: Vec<Pos2> = slant_outline(out, radius + 2.0).into_iter().map(|(_, l)| l).collect();
+        ui.painter().add(Shape::closed_line(pts, stroke));
+    } else {
+        ui.painter().rect_stroke(out, radius + 2.0, stroke);
+    }
+}
+
 /// The chip's ring: slate, with the accent arc along its leading edge. The
 /// arc follows the SDK's conic gradient, `from 200deg at 14px 50%`: it fades
 /// in at the bottom of the leading edge over the first 9% of the turn and runs
@@ -548,26 +571,28 @@ pub fn chip_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
 
 /// An Orbit chip for a small action (Copy, Rename).
 pub fn chip(ui: &mut Ui, text: &str) -> Response {
-    orbit(ui, text, false, false, true)
+    orbit(ui, text, false, false, true, false)
 }
 
-/// A red-labelled chip, for an action that ends or removes something.
+/// A red-labelled chip, for an action that removes something (as the SDK's
+/// Danger rank keeps Delete red). Not for stopping or cancelling: those stay
+/// neutral (suite rule, 2026-11-19: red only when something is wrong).
 pub fn danger_chip(ui: &mut Ui, text: &str) -> Response {
-    orbit(ui, text, false, true, true)
+    orbit(ui, text, false, true, true, false)
 }
 
 /// An Orbit chip that is one of a set of choices; `on` when it is the chosen
 /// one. Click to choose.
 pub fn pick_chip(ui: &mut Ui, text: &str, on: bool) -> Response {
-    orbit(ui, text, on, false, true)
+    orbit(ui, text, on, false, true, true)
 }
 
 /// [`chip`], greyed out and not clickable when `enabled` is false.
 pub fn chip_enabled(ui: &mut Ui, enabled: bool, text: &str) -> Response {
-    orbit(ui, text, false, false, enabled)
+    orbit(ui, text, false, false, enabled, false)
 }
 
-fn orbit(ui: &mut Ui, text: &str, on: bool, danger: bool, enabled: bool) -> Response {
+fn orbit(ui: &mut Ui, text: &str, on: bool, danger: bool, enabled: bool, pick: bool) -> Response {
     let dark = ui.visuals().dark_mode;
     let font = bold(12.5);
     let label = if danger {
@@ -601,12 +626,19 @@ fn orbit(ui: &mut Ui, text: &str, on: bool, danger: bool, enabled: bool) -> Resp
         };
         let p = ui.painter();
         paint_slant(p, rect, 6.0, faded(face, alpha), Stroke::NONE);
-        let arc = if danger { crit(dark) } else { accent(dark) };
-        paint_orbit_ring(p, rect, 6.0, sweep, faded(line(dark), alpha), faded(arc, alpha));
+        paint_orbit_ring(p, rect, 6.0, sweep, faded(line(dark), alpha), faded(accent(dark), alpha));
         // Upright label, a touch right of centre as the SDK pads 16 / 18.
         let pos = Pos2::new(rect.left() + 16.0, rect.center().y - galley.size().y / 2.0);
         p.galley(pos, galley, faded(label, alpha));
+        focus_ring(ui, &resp, rect, 6.0, true);
     }
+    resp.widget_info(|| {
+        if pick {
+            egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, enabled, on, text)
+        } else {
+            egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, text)
+        }
+    });
     if enabled {
         resp.on_hover_cursor(egui::CursorIcon::PointingHand)
     } else {
@@ -665,7 +697,9 @@ pub fn button_enabled(ui: &mut Ui, enabled: bool, text: &str, rank: Rank) -> Res
         let fg = if hover && rank == Rank::Quiet { ink(dark) } else { fg };
         let pos = rect.center() - galley.size() / 2.0;
         p.galley(pos, galley, faded(fg, alpha));
+        focus_ring(ui, &resp, rect, 7.0, true);
     }
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, text));
     if enabled {
         resp.on_hover_cursor(egui::CursorIcon::PointingHand)
     } else {
@@ -716,7 +750,10 @@ fn toggle_row(ui: &mut Ui, on: bool, text: &str, mark: bool) -> Response {
             p.add(Shape::line(pts, Stroke::new(2.2_f32, faded(Color32::WHITE, fill_t))));
         }
         p.galley(Pos2::new(rect.left() + 36.0, rect.top() + (height - galley.size().y) / 2.0), galley, ink(dark));
+        focus_ring(ui, &resp, box_rect, 5.0, true);
     }
+    let kind = if mark { egui::WidgetType::Checkbox } else { egui::WidgetType::RadioButton };
+    resp.widget_info(|| egui::WidgetInfo::selected(kind, true, on, text));
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
@@ -739,7 +776,9 @@ pub fn dropdown<R>(ui: &mut Ui, id: impl std::hash::Hash, selected: &str, add: i
         ui.painter().galley(Pos2::new(rect.left() + 12.0, rect.center().y - galley.size().y / 2.0), galley, ink(dark));
         let turn = ui.ctx().animate_bool_with_time(popup_id.with("turn"), open, 0.15);
         chevron(ui.painter(), Pos2::new(rect.right() - 14.0, rect.center().y), 3.5, 1.0 - 2.0 * turn, muted(dark));
+        focus_ring(ui, &resp, rect, 8.0, false);
     }
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, selected));
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
     if resp.clicked() {
         ui.memory_mut(|m| m.toggle_popup(popup_id));
@@ -766,6 +805,7 @@ pub fn dropdown_item(ui: &mut Ui, text: &str, chosen: bool) -> Response {
         ui.painter().circle_filled(Pos2::new(rect.left() + 10.0, rect.center().y), 3.0, accent(dark));
     }
     ui.painter().galley(Pos2::new(rect.left() + 22.0, rect.center().y - galley.size().y / 2.0), galley, colour);
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, chosen, text));
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 

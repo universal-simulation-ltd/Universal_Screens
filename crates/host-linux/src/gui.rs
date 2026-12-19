@@ -352,6 +352,14 @@ impl HostApp {
         });
         ui.add_space(14.0);
 
+        // A missing uinput is the silent failure (the phone connects and
+        // nothing moves), so while it is missing the check comes first.
+        let blocked = self.uinput.problem().is_some();
+        if blocked {
+            look::group_label(ui, "This computer");
+            look::card(ui, |ui| self.readiness_section(ui));
+        }
+
         if self.running {
             self.connect_section(ui, ctx);
         } else {
@@ -368,16 +376,32 @@ impl HostApp {
         }
 
         // What this computer can do, and what is in the way.
-        look::group_label(ui, "This computer");
-        look::card(ui, |ui| self.readiness_section(ui));
+        if !blocked {
+            look::group_label(ui, "This computer");
+            look::card(ui, |ui| self.readiness_section(ui));
+        }
 
+        // Other hosts on the network. This window cannot show another
+        // computer's screen, so they are listed, not buttons.
         let peers = self.peers.lock().map(|p| p.clone()).unwrap_or_default();
         if !peers.is_empty() {
             look::group_label(ui, "Nearby");
-            for peer in peers {
-                let addr = format!("{}:{}", peer.addr, peer.port);
-                let _ = look::row_card(ui, &addr, Icon::Nearby, &peer.name, &addr, None);
-            }
+            look::card(ui, |ui| {
+                for peer in peers {
+                    ui.horizontal(|ui| {
+                        let (tile, _) = ui.allocate_exact_size(egui::vec2(28.0, 28.0), egui::Sense::hover());
+                        Icon::Nearby.paint(ui.painter(), tile.shrink(5.0), look::accent_text(dark));
+                        ui.vertical(|ui| {
+                            ui.label(egui::RichText::new(&peer.name).font(look::bold(15.0)).color(look::ink(dark)));
+                            ui.label(
+                                egui::RichText::new(format!("{}:{}", peer.addr, peer.port))
+                                    .size(12.5)
+                                    .color(look::muted(dark)),
+                            );
+                        });
+                    });
+                }
+            });
         }
 
         if self.running {
@@ -389,7 +413,7 @@ impl HostApp {
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new(&self.status).size(12.5).color(look::muted(dark)));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if look::button(ui, "Stop hosting", Rank::Danger).clicked() {
+                        if look::button(ui, "Stop hosting", Rank::Default).clicked() {
                             self.stop();
                         }
                     });

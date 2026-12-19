@@ -873,6 +873,51 @@ pub fn dial_room_stoppable(
 mod tests {
     use super::*;
 
+    /// "End remote session": a room someone has joined, mid-session, ends at
+    /// once when `stop` is set, and the host's side of the bridge is closed.
+    #[test]
+    fn a_session_in_progress_ends_when_stopped() {
+        // The host: accepts the bridge's loopback connection and waits to see it close.
+        let host = TcpListener::bind("127.0.0.1:0").unwrap();
+        let host_addr = host.local_addr().unwrap();
+        let host_closed = thread::spawn(move || {
+            let (mut sock, _) = host.accept().unwrap();
+            let mut buf = [0u8; 64];
+            // Reads the forwarded frame, then 0 (closed) once the bridge stops.
+            loop {
+                match sock.read(&mut buf) {
+                    Ok(0) | Err(_) => return true,
+                    Ok(_) => {}
+                }
+            }
+        });
+        // The relay: pairs at once, relays one frame from the "browser", then
+        // stays open and quiet, as a session with nothing to say does.
+        let relay = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = relay.local_addr().unwrap();
+        thread::spawn(move || {
+            let (sock, _) = relay.accept().unwrap();
+            let mut ws = tungstenite::accept(sock).unwrap();
+            ws.send(Message::Text(r#"{"type":"paired","peerRole":"receiver"}"#.into())).unwrap();
+            ws.send(Message::Binary(vec![1, 2, 3])).unwrap();
+            while ws.read().is_ok() {}
+        });
+        let stop = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&stop);
+        let paired = Arc::new(AtomicBool::new(false));
+        let seen = Arc::clone(&paired);
+        let room = thread::spawn(move || {
+            dial_room_stoppable(&format!("ws://{addr}"), "ABC234", &host_addr.to_string(), &mut || seen.store(true, Ordering::Relaxed), &flag)
+        });
+        thread::sleep(Duration::from_millis(500));
+        assert!(paired.load(Ordering::Relaxed), "the room paired");
+        let asked = Instant::now();
+        stop.store(true, Ordering::Relaxed);
+        assert_eq!(room.join().unwrap().unwrap(), RoomEnd::Stopped);
+        assert!(asked.elapsed() < Duration::from_secs(2), "took {:?}", asked.elapsed());
+        assert!(host_closed.join().unwrap(), "the host's connection was closed");
+    }
+
     /// "Stop remote access": a room nobody has joined ends at once when
     /// `stop` is set, rather than after the relay's 10 minutes.
     #[test]

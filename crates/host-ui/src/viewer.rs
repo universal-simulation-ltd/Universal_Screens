@@ -205,7 +205,7 @@ impl ViewerPanel {
                 };
                 ui.label(format!("{what} Close that window, or disconnect here, to stop."));
                 ui.add_space(6.0);
-                if crate::look::button(ui, "Disconnect", crate::look::Rank::Danger)
+                if crate::look::button(ui, "Disconnect", crate::look::Rank::Default)
                     .on_hover_text("Close the viewer and end the connection to the other computer")
                     .clicked()
                 {
