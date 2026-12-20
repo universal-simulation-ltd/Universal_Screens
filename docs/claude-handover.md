@@ -4,6 +4,16 @@ Newest entry first. Each dated `## Update` overrides anything older that conflic
 A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top.
 
+## Update — 2026-12-20 (Keyboard on a text-field tap: Windows, Linux and Android too)
+
+James: "Yes do all" (after the Mac + iPhone version worked). Shipped on main, no protocol change (still v12):
+
+- **`crates/focus-watch`** (`extender-focus-watch`, new): the platform-neutral `Watcher` (click decision, polling, `latest`/`latest_focused`/`clicked`/`take_keyboard_request`) moved out of host-macos, plus one query per OS: `macos.rs` (Accessibility, moved unchanged), `windows.rs` (UI Automation: Edit not read-only, or Document with a ValuePattern that says not read-only; frame only, no caret; 500 ms UIA timeouts), `linux.rs` (AT-SPI over zbus 4, already in the tree via AccessKit: a listener thread follows `StateChanged("focused")`, each poll asks the object for `GetExtents`, the EDITABLE state bit and the caret). `SCREENS_FOCUS_DEBUG=1` logs the Linux bus traffic.
+- **Windows host**: `read_hello` returns the version; `serve_mirror` starts the watcher for a mirror (not extend) when `sends_focus`, tells it of left clicks (`GetCursorPos`), and `stream::run`, the only writer, sends `Focus`/`OpenKeyboard` at the top of its loop. CI passed (06de8ed); never run on a real Windows machine.
+- **Linux host**: same shape (`ClientRequest.version`, `capture::pointer()` via X `QueryPointer`). Docker x11 tests pass (57). `scripts/test-linux-atspi.sh` runs the ignored `atspi_follows_a_focused_text_field` against a GTK entry in a container: passes (field in screen coordinates, caret read, click inside asks, click elsewhere doesn't). ⚠️ Only apps on the accessibility bus answer: GTK by default; Qt/Chromium/Electron only once a screen reader or the desktop's accessibility switch is on, which the host deliberately doesn't flip. No WM in the container, so the script focuses the window by hand.
+- **Android**: JNI returns kind 6 for `OpenKeyboard` (Focus still skipped: no zoom on Android yet); Kotlin `FrameSink.onOpenKeyboard` bumps a counter and `RemoteControlLayer` calls `keyCatcher.show()` when the IME is down. Built (cargo-ndk needs `ANDROID_NDK_HOME=~/Library/Android/sdk/android-ndk-r27c`); **not installed**: no Android phone was connected.
+- Mac rebuilt on the shared crate and reinstalled (backup of ed40011 in `~/unisim-backups/`).
+
 ## Update — 2026-12-20 (iPhone keyboard opens when a tap clicks into a Mac text field)
 
 James: "Remote control, can clicking a text input field auto open osk". Shipped on main:
