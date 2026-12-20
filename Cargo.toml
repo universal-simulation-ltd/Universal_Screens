@@ -6,6 +6,7 @@ members = [
     "crates/transport",
     "crates/core",
     "crates/h264",
+    "crates/focus-watch",
     "crates/discovery",
     "crates/qr",
     "crates/host",
@@ -34,6 +35,8 @@ extender-core = { path = "crates/core" }
 # Platform-neutral H.264 wire framing + frame sizing, shared by every mirroring host.
 extender-h264 = { path = "crates/h264" }
 extender-discovery = { path = "crates/discovery" }
+# Where typing lands on a host, and clicks that land in a text field (every desktop host).
+extender-focus-watch = { path = "crates/focus-watch" }
 extender-host-ui = { path = "crates/host-ui" }
 extender-web-bridge = { path = "crates/web-bridge" }
 

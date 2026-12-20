@@ -1634,6 +1634,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "extender-focus-watch"
+version = "0.4.9"
+dependencies = [
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "extender-h264"
 version = "0.4.9"
 dependencies = [
@@ -1665,6 +1672,7 @@ dependencies = [
  "eframe",
  "evdev",
  "extender-discovery",
+ "extender-focus-watch",
  "extender-h264",
  "extender-host-ui",
  "extender-protocol",
@@ -1687,6 +1695,7 @@ dependencies = [
  "core-graphics",
  "eframe",
  "extender-discovery",
+ "extender-focus-watch",
  "extender-host-ui",
  "extender-protocol",
  "extender-qr",
@@ -1728,6 +1737,7 @@ version = "0.4.9"
 dependencies = [
  "eframe",
  "extender-discovery",
+ "extender-focus-watch",
  "extender-h264",
  "extender-host-ui",
  "extender-protocol",

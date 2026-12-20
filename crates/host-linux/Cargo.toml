@@ -17,6 +17,8 @@ extender-transport.workspace = true
 # Shared LAN peer discovery (UDP multicast beacon/listener + mDNS), wrapped by the
 # same thin egui adapter the other two hosts use.
 extender-discovery.workspace = true
+# Where typing lands, and clicks that land in a text field (Remote control).
+extender-focus-watch.workspace = true
 # ⚠️ NOT the shared window chrome — this host keeps its own lean layout on
 # purpose (see the host-ui crate docs). It takes ONE thing: `about_panel`, so
 # "About this app" cannot say different things on Linux and on Windows. That is

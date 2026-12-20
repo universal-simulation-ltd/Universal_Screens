@@ -31,6 +31,8 @@ use extender_protocol::{
     self as protocol, Button, CaptureMode, ClientHello, ClientPlatform, Input, Message,
 };
 use extender_transport::{self as transport, Conn, PinGuard};
+use windows::Win32::Foundation::POINT;
+use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS,
     KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MOUSEEVENTF_HWHEEL,
@@ -152,7 +154,7 @@ pub(crate) fn serve_loop(
                                  brute-forced for the PIN — update that app"
                             );
                         }
-                        if let Some((platform, mode, name)) =
+                        if let Some((platform, mode, name, version)) =
                             read_hello(&mut conn, &peer, expected_pin, &mut guard)
                         {
                             let _ = conn.end_handshake();
@@ -163,7 +165,7 @@ pub(crate) fn serve_loop(
                             let _session = sessions.begin(&conn, &name, platform, &peer, mode);
                             // The display stays awake until the session ends (awake.rs).
                             let _awake = awake::Awake::hold();
-                            if let Err(e) = serve(conn, mode) {
+                            if let Err(e) = serve(conn, mode, version) {
                                 on_event(HostEvent::Error(format!("session with {peer} ended: {e}")));
                             }
                             on_event(HostEvent::Disconnected(peer));
@@ -200,7 +202,7 @@ fn read_hello(
     peer: &str,
     expected_pin: u32,
     guard: &mut PinGuard,
-) -> Option<(ClientPlatform, CaptureMode, String)> {
+) -> Option<(ClientPlatform, CaptureMode, String, u32)> {
     let hello: ClientHello = match protocol::read_framed(stream) {
         Ok(h) => h,
         Err(e) => {
@@ -235,7 +237,7 @@ fn read_hello(
         "client {peer} hello: {}x{}, mode {:?}, platform {:?}, device {name:?}",
         hello.width, hello.height, hello.capture_mode, hello.platform
     );
-    Some((hello.platform, hello.capture_mode, name))
+    Some((hello.platform, hello.capture_mode, name, hello.protocol_version))
 }
 
 /// A request to the snapshot thread (which owns the downstream writer).
@@ -256,7 +258,10 @@ enum SnapReq {
 /// [`CaptureMode`]: `ControlOnly` is the clicker (input + slide previews), while
 /// `MirrorPrimary`/`VirtualDisplay` mirror the screen (H.264) while still
 /// injecting input (for remote control). Returns when the client disconnects.
-fn serve(stream: Conn, mode: CaptureMode) -> Result<(), Box<dyn std::error::Error>> {
+///
+/// `version` is the client's protocol version, which decides what else it may
+/// be sent (where typing lands, a request for its keyboard).
+fn serve(stream: Conn, mode: CaptureMode, version: u32) -> Result<(), Box<dyn std::error::Error>> {
     let _ = stream.set_nodelay(true); // disable Nagle — low latency for input
 
     // A second handle on the socket carries everything downstream; the worker
@@ -270,7 +275,7 @@ fn serve(stream: Conn, mode: CaptureMode) -> Result<(), Box<dyn std::error::Erro
         serve_clicker(stream, writer)
     } else {
         // VirtualDisplay = extend (capture a secondary/virtual monitor); else mirror.
-        serve_mirror(stream, writer, mode == CaptureMode::VirtualDisplay)
+        serve_mirror(stream, writer, mode == CaptureMode::VirtualDisplay, version)
     }
 }
 
@@ -323,14 +328,29 @@ fn serve_mirror(
     stream: Conn,
     writer: Conn,
     extend: bool,
+    version: u32,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let stop = Arc::new(AtomicBool::new(false));
     let stop_worker = stop.clone();
-    let stream_thread = thread::spawn(move || stream::run(writer, &stop_worker, extend));
+    // Driving the real screen (not a second one), a phone is told where typing
+    // lands and, once a click lands in a text field, to bring its keyboard up.
+    // Each only to a client that can read it: an older one would lose its
+    // picture on a message it doesn't know.
+    let watcher = (!extend && protocol::sends_focus(version))
+        .then(|| Arc::new(extender_focus_watch::Watcher::start()));
+    let clicks = watcher.clone().filter(|_| protocol::sends_keyboard(version));
+    let stream_thread = thread::spawn(move || stream::run(writer, &stop_worker, extend, watcher));
 
     let mut input = stream;
     while let Ok(event) = protocol::read_framed::<_, Input>(&mut input) {
+        let click_done = matches!(event, Input::MouseButton { button: Button::Left, pressed: false });
         inject(event);
+        if let (true, Some(watch)) = (click_done, &clicks) {
+            let mut at = POINT::default();
+            if unsafe { GetCursorPos(&mut at) }.is_ok() {
+                watch.clicked((f64::from(at.x), f64::from(at.y)));
+            }
+        }
     }
 
     stop.store(true, Ordering::Relaxed); // end the stream when the client goes

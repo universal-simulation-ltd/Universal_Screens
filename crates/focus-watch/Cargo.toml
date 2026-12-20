@@ -1,0 +1,21 @@
+[package]
+name = "extender-focus-watch"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+# Where typing lands on the host's screen, and whether a click from a phone has
+# just put the cursor in a text field: the platform-neutral watcher plus one
+# accessibility query per OS (macOS Accessibility, Windows UI Automation, Linux
+# AT-SPI). Kept free of GUI crates so each OS query can be checked on its own.
+
+[dependencies]
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
+    "Win32_UI_Accessibility",
+] }

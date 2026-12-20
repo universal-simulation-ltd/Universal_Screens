@@ -281,7 +281,7 @@ fn serve_video(
     let gone = Arc::new(AtomicBool::new(false));
     // Remote control sends relative motion in stream pixels; convert to points.
     let rel_scale = bounds.2 / f64::from(width);
-    let watcher = focus.then(|| Arc::new(crate::focus::Watcher::start()));
+    let watcher = focus.then(|| Arc::new(extender_focus_watch::Watcher::start()));
     let input_thread = {
         let gone = gone.clone();
         // Clicks are watched for landing in a text field only for a client
@@ -321,7 +321,7 @@ fn receive_and_inject(
     id: u32,
     rel_scale: f64,
     device: Option<String>,
-    clicks: Option<Arc<crate::focus::Watcher>>,
+    clicks: Option<Arc<extender_focus_watch::Watcher>>,
 ) {
     let mut cursor = current_cursor(display_bounds(id));
     // Track whether the left button is held so moves can be posted as drags —
@@ -613,7 +613,7 @@ fn stream_to_client(
     height: u32,
     dead: &AtomicBool,
     gone: &AtomicBool,
-    focus: Option<&crate::focus::Watcher>,
+    focus: Option<&extender_focus_watch::Watcher>,
     target_id: u32,
 ) -> Result<(), Box<dyn std::error::Error>> {
     // A client that vanished (Wi-Fi off, lid shut) never closes the socket, and

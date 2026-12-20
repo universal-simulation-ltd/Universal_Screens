@@ -11,9 +11,11 @@
 
 use std::io::{BufWriter, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use extender_focus_watch::Watcher;
 use extender_protocol::{self as protocol, Codec, Message};
 use extender_transport::Conn;
 use openh264::encoder::{
@@ -43,8 +45,11 @@ const MAX_ENCODE_LONG_SIDE: u32 = 1280;
 /// client disconnects. `extend` streams a secondary/virtual monitor (the phone as
 /// an extra display) instead of mirroring the primary. Best-effort: logs/returns
 /// on any error.
-pub(crate) fn run(stream: Conn, stop: &AtomicBool, extend: bool) {
-    if let Err(e) = run_inner(stream, stop, extend) {
+///
+/// `focus`, when set, says where typing lands and when a click has landed in a
+/// text field; this thread, the only writer, sends both between frames.
+pub(crate) fn run(stream: Conn, stop: &AtomicBool, extend: bool, focus: Option<Arc<Watcher>>) {
+    if let Err(e) = run_inner(stream, stop, extend, focus.as_deref()) {
         eprintln!("screen stream ended: {e}");
     }
 }
@@ -78,6 +83,7 @@ fn run_inner(
     stream: Conn,
     stop: &AtomicBool,
     extend: bool,
+    focus: Option<&Watcher>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let region = capture_region(extend);
     // Learn the display size from a first capture; H.264 needs even dimensions.
@@ -112,9 +118,25 @@ fn run_inner(
     let mut pts: i64 = 0;
     let frame_dur = Duration::from_millis(u64::from(1000 / FPS));
     let mut scratch = extender_h264::Scratch::new();
+    // The captured screen in screen pixels: the primary sits at the origin.
+    let screen = (0.0, 0.0, f64::from(cap_w), f64::from(cap_h));
+    let mut sent_focus: Option<Message> = None;
 
     while !stop.load(Ordering::Relaxed) {
         let t0 = Instant::now();
+
+        if let (true, Some(watch)) = (started, focus) {
+            let now = Message::focus_on(watch.latest(), screen);
+            if sent_focus.as_ref() != Some(&now) {
+                protocol::write_framed(&mut out, &now)?;
+                out.flush()?;
+                sent_focus = Some(now);
+            }
+            if watch.take_keyboard_request() {
+                protocol::write_framed(&mut out, &Message::OpenKeyboard)?;
+                out.flush()?;
+            }
+        }
 
         let Some((cw, ch, bgra)) = capture(region) else {
             thread::sleep(frame_dur);

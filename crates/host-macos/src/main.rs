@@ -9,7 +9,6 @@ mod awake;
 mod background;
 mod notify;
 mod discovery;
-mod focus;
 mod gui;
 mod host;
 mod placement;
