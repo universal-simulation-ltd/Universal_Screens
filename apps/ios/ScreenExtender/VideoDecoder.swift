@@ -16,6 +16,9 @@ final class VideoDecoder {
     private let codec: Int // 0 = H.264, 1 = HEVC
     private var parameterSets: [[UInt8]] = []
     private var formatDescription: CMFormatDescription?
+    /// After the layer is flushed, frames until the next keyframe can't be
+    /// decoded (they refer to pictures the layer threw away), so skip them.
+    private var needKeyframe = false
 
     init(layer: AVSampleBufferDisplayLayer, codec: Int) {
         self.layer = layer
@@ -63,6 +66,18 @@ final class VideoDecoder {
             sampleBufferOut: &sample
         )
         guard status == noErr, let sample else { return }
+
+        // iOS fails the layer while the app is in the background (and on some
+        // interruptions); it shows nothing more until it is flushed, and then
+        // only from a keyframe on.
+        if layer.status == .failed || layer.requiresFlushToResumeDecoding {
+            layer.flush()
+            needKeyframe = true
+        }
+        if needKeyframe {
+            guard keyframe else { return }
+            needKeyframe = false
+        }
 
         // Display immediately (the host streams in order; we don't reorder).
         if let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true),

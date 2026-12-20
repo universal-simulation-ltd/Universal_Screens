@@ -4,6 +4,25 @@ Newest entry first. Each dated `## Update` overrides anything older that conflic
 A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top.
 
+## Update — 2026-12-20 (iPhone: picture comes back after the app is minimised)
+
+James: "when I minimise and come back the screen is blank on remote control of
+my Mac, I go back and reconnect and it's fine".
+
+- **Cause:** iOS fails the AVSampleBufferDisplayLayer while the app is in the
+  background; it then shows nothing until flushed, and after a flush only from a
+  keyframe. A Mac sends no frames while its screen is still (ScreenCaptureKit),
+  and the protocol has no "send a keyframe" message (adding one would break
+  older hosts, which stop reading input on an unknown `Input`).
+- **Fix (`apps/ios`):** `ContentView.resumeStream` reconnects quietly to the same
+  computer when the app comes back from the background in Show its screen or
+  Remote control (a new connection starts with a keyframe; a computer that has
+  gone shows the failure screen with Try again). Second screen is left alone (a
+  reconnect would recreate the Mac's virtual display). `VideoDecoder` flushes a
+  failed layer and skips frames until the next keyframe, for every mode.
+- Debug build installed on iPhone JPM; not yet tried by James. **Android** has
+  the same shape (MediaCodec surface lost in the background) and is untouched.
+
 ## Update — 2026-12-19 (Desktop hosts in the iPhone look; suite chips, buttons, ticks, dropdowns; Stop remote access)
 
 James: "review universal screens on desktop and mac and make it look and feel more

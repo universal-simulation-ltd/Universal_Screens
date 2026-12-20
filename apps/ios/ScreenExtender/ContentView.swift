@@ -115,9 +115,22 @@ struct ContentView: View {
     /// Non-nil when "casting to a browser": the rendezvous code we're paired on.
     /// Takes over the whole UI (CastFlow), independent of the host session.
     @State private var castCode: String?
+    /// Set when the app goes to the background, so coming back can pick the
+    /// picture up again (see `resumeStream`).
+    @State private var wasInBackground = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        chrome.onOpenURL { url in handleDeepLink(url) }
+        chrome
+            .onOpenURL { url in handleDeepLink(url) }
+            .onChange(of: scenePhase) { _, now in
+                if now == .background {
+                    wasInBackground = true
+                } else if now == .active, wasInBackground {
+                    wasInBackground = false
+                    resumeStream()
+                }
+            }
     }
 
     /// The Universal Apps bar above the pre-session screens (connect, mode
@@ -148,7 +161,9 @@ struct ContentView: View {
             // its first keyframe), with the "Connected" confirmation laid over the
             // top of it for its brief hold.
             ZStack {
-                connectedView(session)
+                // A new session (resumeStream) is a new picture: rebuild the view
+                // so its video layer and event pump start on the new stream.
+                connectedView(session).id(ObjectIdentifier(session))
                 if phase == .connected {
                     ConnectionStatusScreen(phase: .connected, addr: currentAddr, mode: mode)
                 }
@@ -276,6 +291,45 @@ struct ContentView: View {
     private func disconnect() {
         session?.close()
         session = nil
+    }
+
+    /// Coming back from the background to Show its screen or Remote control:
+    /// connect again, quietly, to the same computer in the same mode.
+    ///
+    /// ⚠️ Why not carry on with the old stream: iOS stops an
+    /// AVSampleBufferDisplayLayer while the app is in the background, and what
+    /// arrives afterwards is mid-stream frames that need a keyframe the phone
+    /// never sees, because a Mac sends no frames while its screen is still. The
+    /// picture stayed blank until a manual reconnect (James, 2026-12-20). A new
+    /// connection starts with a keyframe. Second screen is left alone: a new
+    /// connection would recreate the Mac's virtual display and push its windows
+    /// back to the main screen; VideoDecoder recovers on its next keyframe.
+    private func resumeStream() {
+        guard let old = session, mode == .viewer || mode == .control else { return }
+        attempt += 1
+        let myAttempt = attempt
+        let (addr, pin) = (currentAddr, currentPin)
+        let deviceName = ConnectionStore.effectiveDeviceName()
+        old.close()
+        DispatchQueue.global(qos: .userInitiated).async {
+            let outcome = ExtenderSession.connect(addr: addr, mode: .mirror, pin: UInt32(pin),
+                                                  deviceName: deviceName)
+            DispatchQueue.main.async {
+                guard myAttempt == attempt, session === old else {
+                    outcome.session?.close()
+                    return
+                }
+                if let s = outcome.session {
+                    session = s
+                } else {
+                    // The computer has gone (asleep, or off the network): show
+                    // why, with Try again, as a failed connect does.
+                    session = nil
+                    failure = outcome.failure
+                    phase = .failed
+                }
+            }
+        }
     }
 }
 
