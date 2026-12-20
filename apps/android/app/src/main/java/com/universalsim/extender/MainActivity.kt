@@ -1621,6 +1621,9 @@ fun StreamScreen(
     // Zoom/pan. Mirror's own gesture drives it; in Remote control the layer does.
     var scale by remember { mutableStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
+    // Counts the host's requests for the keyboard: a tap clicked into a text
+    // field on the computer (James, 2026-12-20, as on the iPhone).
+    var keyboardAsks by remember { mutableStateOf(0) }
 
     // Size the video area to the host's aspect ratio (centred → letterboxed) once known.
     var viewModifier =
@@ -1712,6 +1715,10 @@ fun StreamScreen(
                                     ConnectionStore.setIdentity(context, addr, os, name)
                                 }
 
+                                override fun onOpenKeyboard() {
+                                    runOnUi { keyboardAsks++ }
+                                }
+
                                 override fun onEnded() {
                                     decoder?.release()
                                     decoder = null
@@ -1742,6 +1749,7 @@ fun StreamScreen(
                 onTransform = { s, o -> scale = s; offset = o },
                 currentOffset = { offset },
                 onToggleChrome = onToggleChrome,
+                keyboardAsks = keyboardAsks,
             )
         }
     }
@@ -1782,6 +1790,7 @@ private fun RemoteControlLayer(
     onTransform: (Float, Offset) -> Unit,
     currentOffset: () -> Offset,
     onToggleChrome: () -> Unit,
+    keyboardAsks: Int,
 ) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
@@ -1798,6 +1807,11 @@ private fun RemoteControlLayer(
     // leave the button showing the right state.
     var keyCatcher by remember { mutableStateOf<KeyCatcherView?>(null) }
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    // A tap clicked into a text field on the computer: bring the keyboard up,
+    // as tapping a field on the phone itself does.
+    LaunchedEffect(keyboardAsks) {
+        if (keyboardAsks > 0 && !typing) keyCatcher?.show()
+    }
     var showHint by remember { mutableStateOf(true) }
     val tapSlop = 16f
     val tapMaxMs = 300L

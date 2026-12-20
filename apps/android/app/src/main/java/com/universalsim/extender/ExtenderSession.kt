@@ -24,6 +24,9 @@ class ExtenderSession private constructor(private var handle: Long) : InputTarge
         fun onHostInfo(os: String, name: String) {}
         /** The host's open windows as (id, title) pairs (for the focus picker). */
         fun onWindowList(windows: List<Pair<Long, String>>) {}
+        /** A click put the cursor in a text field on the computer: bring up the
+         *  keyboard (hosts from protocol v12 on). */
+        fun onOpenKeyboard() {}
         fun onEnded()
     }
 
@@ -93,6 +96,7 @@ class ExtenderSession private constructor(private var handle: Long) : InputTarge
                         }
                         sink.onWindowList(windows)
                     }
+                    6 -> sink.onOpenKeyboard()
                     else -> {
                         pumping = false
                         sink.onEnded()

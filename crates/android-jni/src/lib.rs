@@ -210,8 +210,8 @@ pub extern "system" fn Java_com_universalsim_extender_ExtenderNative_nativeFree(
 // ---- downstream events ---------------------------------------------------
 
 /// Advance to the next event, storing it on the handle; returns its kind
-/// (0 = Start, 1 = Frame, 2 = Snapshot, 3 = HostInfo, 4 = WindowList) or -1 once
-/// the stream ends. Call from one thread. For HostInfo the bytes are UTF-8
+/// (0 = Start, 1 = Frame, 2 = Snapshot, 3 = HostInfo, 4 = WindowList,
+/// 6 = OpenKeyboard) or -1 once the stream ends. Call from one thread. For HostInfo the bytes are UTF-8
 /// "os\nname"; for WindowList they are one "id\ttitle" line per window.
 #[no_mangle]
 pub extern "system" fn Java_com_universalsim_extender_ExtenderNative_nativeNextEvent(
@@ -222,12 +222,12 @@ pub extern "system" fn Java_com_universalsim_extender_ExtenderNative_nativeNextE
     let Some(s) = (unsafe { session(handle) }) else {
         return -1;
     };
-    // Where typing lands (StreamEvent::Focus) and the request for a keyboard
-    // are skipped here: the Android client doesn't act on them yet, and its
-    // Kotlin pump knows only kinds 0-4.
+    // Where typing lands (StreamEvent::Focus) is skipped here: the Android
+    // client doesn't zoom to it yet, and its Kotlin pump treats a kind it
+    // doesn't know as the end of the stream.
     let event = loop {
         match s.session.next_event() {
-            Some(StreamEvent::Focus { .. } | StreamEvent::OpenKeyboard) => continue,
+            Some(StreamEvent::Focus { .. }) => continue,
             other => break other,
         }
     };
@@ -278,8 +278,14 @@ pub extern "system" fn Java_com_universalsim_extender_ExtenderNative_nativeNextE
             s.data = lines.join("\n").into_bytes();
             4
         }
+        Some(StreamEvent::OpenKeyboard) => {
+            // A click put the cursor in a text field: bring up the keyboard.
+            s.kind = 6;
+            s.data = Vec::new();
+            6
+        }
         // Skipped by the loop above.
-        Some(StreamEvent::Focus { .. } | StreamEvent::OpenKeyboard) | None => {
+        Some(StreamEvent::Focus { .. }) | None => {
             s.kind = -1;
             -1
         }
