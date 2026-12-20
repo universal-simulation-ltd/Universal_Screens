@@ -63,8 +63,8 @@ open). Apply unisim style chips, dropdowns etc if suitable".
   `target/macos-stage/Universal Screens.app` (and `dist/UniversalScreens-0.4.9.dmg`,
   local, not notarised). Its designated requirement is identical to the installed
   app's (bundle id + team ZH9C5TS86A), which is what Screen Recording and
-  Accessibility are keyed on. Installing waits for James's yes (the installed app
-  had an iPhone connected). ⚠️ A temp-dir worktree can't build: macOS refuses the
+  Accessibility are keyed on. **Installed** in /Applications with James's yes
+  (build of `5aa31a2`, 2026-12-20); earlier builds kept in `~/unisim-backups/`. ⚠️ A temp-dir worktree can't build: macOS refuses the
   proc-macro dylibs built under `/private/tmp` ("mis-aligned LINKEDIT"); build in
   the checkout when it is clean and on origin/main.
 - Suite changelog `2026.12.19.18`.
