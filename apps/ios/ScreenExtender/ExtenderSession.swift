@@ -72,6 +72,9 @@ final class ExtenderSession {
         /// Where typing would land on the computer, as a rectangle in 0...1 of
         /// the picture from its top left; nil = not known. Hosts from v11 on.
         var onFocus: (_ rect: CGRect?) -> Void = { _ in }
+        /// A click put the cursor in a text field on the computer: bring up
+        /// the keyboard. Hosts from v12 on.
+        var onOpenKeyboard: () -> Void = {}
         var onEnded: () -> Void = {}
     }
 
@@ -104,6 +107,8 @@ final class ExtenderSession {
                 case EXTENDER_EVENT_FOCUS:
                     let rect = Self.parseFocus(data)
                     DispatchQueue.main.async { sink.onFocus(rect) }
+                case EXTENDER_EVENT_OPEN_KEYBOARD:
+                    DispatchQueue.main.async { sink.onOpenKeyboard() }
                 default:
                     break // unknown event kind
                 }

@@ -178,8 +178,9 @@ pub struct DecodedMessage {
 
 #[wasm_bindgen]
 impl DecodedMessage {
-    /// `"StreamStart" | "Frame" | "Snapshot" | "HostInfo" | "WindowList" | "Focus"`.
-    /// The browser client ignores `"Focus"` for now (its `default:` case).
+    /// `"StreamStart" | "Frame" | "Snapshot" | "HostInfo" | "WindowList" | "Focus"
+    /// | "OpenKeyboard"`. The browser client ignores the last two for now (its
+    /// `default:` case).
     #[wasm_bindgen(getter)]
     pub fn kind(&self) -> String {
         match self.inner {
@@ -189,6 +190,7 @@ impl DecodedMessage {
             Message::HostInfo { .. } => "HostInfo",
             Message::WindowList { .. } => "WindowList",
             Message::Focus { .. } => "Focus",
+            Message::OpenKeyboard => "OpenKeyboard",
         }
         .to_string()
     }

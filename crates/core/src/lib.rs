@@ -145,6 +145,8 @@ pub enum StreamEvent {
     /// Where typing would land, in 1/65535ths of the frame
     /// (`protocol::FOCUS_UNIT`); all zero = not known.
     Focus { x: u16, y: u16, w: u16, h: u16 },
+    /// A click put the cursor in a text field: bring up the keyboard.
+    OpenKeyboard,
 }
 
 impl From<Message> for StreamEvent {
@@ -162,6 +164,7 @@ impl From<Message> for StreamEvent {
             Message::HostInfo { os, name } => StreamEvent::HostInfo { os, name },
             Message::WindowList { windows } => StreamEvent::WindowList { windows },
             Message::Focus { x, y, w, h } => StreamEvent::Focus { x, y, w, h },
+            Message::OpenKeyboard => StreamEvent::OpenKeyboard,
         }
     }
 }

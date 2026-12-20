@@ -163,7 +163,7 @@ pub(crate) fn serve_loop(
                             scale,
                             &name,
                             vdisplays,
-                            protocol::sends_focus(version),
+                            version,
                         ),
                     };
                     if let Err(e) = result {

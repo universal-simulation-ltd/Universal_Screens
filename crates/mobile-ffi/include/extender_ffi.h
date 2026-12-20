@@ -35,6 +35,7 @@ typedef enum {
   EXTENDER_EVENT_WINDOWLIST = 4, /* open windows; data = UTF-8 "id\ttitle" lines         */
   EXTENDER_EVENT_FOCUS = 5,      /* where typing lands; data = 4 LE u16 x,y,w,h in
                                     1/65535ths of the frame; all zero = not known      */
+  EXTENDER_EVENT_OPEN_KEYBOARD = 6, /* a click put the cursor in a text field; no data  */
 } ExtenderEventKind;
 
 typedef enum {

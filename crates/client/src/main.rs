@@ -169,7 +169,8 @@ fn decode_loop(session: &Session, shared: &Shared) -> Result<bool, Box<dyn std::
             StreamEvent::Snapshot { .. }
             | StreamEvent::HostInfo { .. }
             | StreamEvent::WindowList { .. }
-            | StreamEvent::Focus { .. } => {}
+            | StreamEvent::Focus { .. }
+            | StreamEvent::OpenKeyboard => {}
         }
     }
     Ok(started)

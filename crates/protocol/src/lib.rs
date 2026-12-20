@@ -22,8 +22,9 @@ use serde::{Deserialize, Serialize};
 /// added a `pin` field for the host's optional 4-digit pairing code. v10 added a
 /// `device_name` field so a host can label a virtual display by the connecting
 /// device (e.g. "James's iPhone"). v11 added [`Message::Focus`], which a host
-/// sends only to a client whose hello says v11 or later ([`sends_focus`]).
-pub const PROTOCOL_VERSION: u32 = 11;
+/// sends only to a client whose hello says v11 or later ([`sends_focus`]). v12
+/// added [`Message::OpenKeyboard`], likewise only for v12+ ([`sends_keyboard`]).
+pub const PROTOCOL_VERSION: u32 = 12;
 
 /// The first protocol version whose clients understand [`Message::Focus`].
 pub const FOCUS_SINCE: u32 = 11;
@@ -36,6 +37,15 @@ pub const FOCUS_SINCE: u32 = 11;
 /// host checks this before sending one.
 pub fn sends_focus(protocol_version: u32) -> bool {
     protocol_version >= FOCUS_SINCE
+}
+
+/// The first protocol version whose clients understand [`Message::OpenKeyboard`].
+pub const KEYBOARD_SINCE: u32 = 12;
+
+/// Whether a client that said `protocol_version` in its hello may be sent
+/// [`Message::OpenKeyboard`] (see the warning on [`sends_focus`]).
+pub fn sends_keyboard(protocol_version: u32) -> bool {
+    protocol_version >= KEYBOARD_SINCE
 }
 
 /// Video codec used for the encoded frame stream.
@@ -121,6 +131,10 @@ pub enum Message {
     /// picture can zoom to the field it is typing into. Appended last to keep
     /// existing discriminants stable; only for v11+ clients ([`sends_focus`]).
     Focus { x: u16, y: u16, w: u16, h: u16 },
+    /// The click the client just sent put the cursor in a text field: a phone
+    /// may bring up its keyboard, as tapping a text field on the phone itself
+    /// would. Appended last; only for v12+ clients ([`sends_keyboard`]).
+    OpenKeyboard,
 }
 
 /// [`Message::Focus`]'s unit: the frame's width (or height) is this many.
@@ -593,6 +607,15 @@ mod tests {
         assert!(!sends_focus(10));
         assert!(sends_focus(11));
         assert!(sends_focus(PROTOCOL_VERSION));
+    }
+
+    #[test]
+    fn open_keyboard_goes_only_to_clients_that_can_read_it() {
+        assert!(!sends_keyboard(11));
+        assert!(sends_keyboard(12));
+        assert!(sends_keyboard(PROTOCOL_VERSION));
+        // Appended after Focus (5): every earlier message keeps its number.
+        assert_eq!(postcard::to_allocvec(&Message::OpenKeyboard).unwrap(), [6]);
     }
 
     #[test]

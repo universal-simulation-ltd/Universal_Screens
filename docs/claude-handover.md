@@ -4,6 +4,15 @@ Newest entry first. Each dated `## Update` overrides anything older that conflic
 A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top.
 
+## Update — 2026-12-20 (iPhone keyboard opens when a tap clicks into a Mac text field)
+
+James: "Remote control, can clicking a text input field auto open osk". Shipped on main:
+
+- **Protocol v12**: `Message::OpenKeyboard` (unit, appended, wire byte 6), sent only to v12+ clients (`protocol::sends_keyboard`). A v11 phone gets Focus but never this; a v12 phone on a v11 Mac simply never gets it. Plumbed through core (`StreamEvent::OpenKeyboard`), mobile-ffi (`EXTENDER_EVENT_OPEN_KEYBOARD = 6`, no data), android-jni (skipped, like Focus), protocol-wasm ("OpenKeyboard", ignored by `client.js`), the desktop client and the probe. `verify-wasm.mjs` expects 12.
+- **Mac host** (`focus.rs`): `focused()` now returns the typing rect and, when the focused element's AXRole is AXTextField / AXTextArea / AXComboBox, its frame. The input thread tells the `Watcher` where each left click (or touch end) landed; the watcher polls every 80 ms for up to 1.2 s and asks for the keyboard when a text field has the focus and either contains the click (6 pt slack) or wasn't focused before it. So a toolbar click while a field keeps the focus does nothing. `serve_session` now takes the client's protocol version.
+- **iPhone**: `Sink.onOpenKeyboard` sets `typing = true` in Remote control; the zoom to the field follows from the existing `followFocus`. The keyboard is not closed automatically when focus leaves a field.
+- Not on Windows/Linux hosts or Android yet. Untested end to end by me: the Accessibility query only answers in the signed, permitted app.
+
 ## Update — 2026-12-20 (iPhone keyboard: Remote control zooms to the field being typed into)
 
 James: "When I open the keyboard i would like the screen to focus on the input

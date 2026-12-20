@@ -63,6 +63,8 @@ pub enum ExtenderEventKind {
     /// Where typing would land: `data` = four little-endian u16s, x y w h, in
     /// 1/65535ths of the frame from its top left; all zero = not known.
     Focus = 5,
+    /// A click put the cursor in a text field: bring up the keyboard. No data.
+    OpenKeyboard = 6,
 }
 
 /// Opaque downstream event returned by [`extender_session_next_event`]. Field
@@ -595,6 +597,7 @@ fn ffi_event(event: StreamEvent) -> ExtenderEvent {
             data: [x, y, w, h].iter().flat_map(|v| v.to_le_bytes()).collect(),
             ..base
         },
+        StreamEvent::OpenKeyboard => ExtenderEvent { kind: ExtenderEventKind::OpenKeyboard, ..base },
         StreamEvent::WindowList { windows } => {
             let lines: Vec<String> =
                 windows.iter().map(|(id, title)| format!("{id}\t{title}")).collect();

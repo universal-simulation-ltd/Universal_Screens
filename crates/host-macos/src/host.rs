@@ -119,7 +119,7 @@ pub(crate) fn serve_session(
     scale: u16,
     name: &str,
     vdisplays: &Arc<Mutex<VDisplays>>,
-    client_reads_focus: bool,
+    client_version: u32,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let _ = stream.set_nodelay(true);
 
@@ -132,15 +132,18 @@ pub(crate) fn serve_session(
     let device = (mode == CaptureMode::VirtualDisplay).then(|| name.to_owned());
     match mode {
         CaptureMode::ControlOnly => {
-            receive_and_inject(stream, id, 1.0, None);
+            receive_and_inject(stream, id, 1.0, None, None);
             Ok(())
         }
         _ => {
             // Where typing lands, for a phone driving the real screen (its
             // keyboard covers half the picture). Not for a second screen:
             // nobody types into one from the phone.
-            let focus = client_reads_focus && mode == CaptureMode::MirrorPrimary;
-            let result = serve_video(stream, id, size, bounds, device, focus);
+            let mirror = mode == CaptureMode::MirrorPrimary;
+            let focus = mirror && protocol::sends_focus(client_version);
+            // And, once a click lands in a text field, ask for its keyboard.
+            let keyboard = mirror && protocol::sends_keyboard(client_version);
+            let result = serve_video(stream, id, size, bounds, device, focus, keyboard);
             if mode == CaptureMode::VirtualDisplay {
                 remove_display(vdisplays, id);
                 println!("removed virtual display {id}: its device disconnected");
@@ -172,7 +175,7 @@ pub(crate) fn serve_control_only(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let _ = stream.set_nodelay(true);
     let (id, _, _) = primary_display()?;
-    receive_and_inject(stream, id, 1.0, None);
+    receive_and_inject(stream, id, 1.0, None, None);
     Ok(())
 }
 
@@ -186,6 +189,7 @@ fn serve_video(
     bounds: Bounds,
     device: Option<String>,
     focus: bool,
+    keyboard: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let _ = stream.set_nodelay(true);
     let content = SCShareableContent::get()?;
@@ -277,17 +281,20 @@ fn serve_video(
     let gone = Arc::new(AtomicBool::new(false));
     // Remote control sends relative motion in stream pixels; convert to points.
     let rel_scale = bounds.2 / f64::from(width);
+    let watcher = focus.then(|| Arc::new(crate::focus::Watcher::start()));
     let input_thread = {
         let gone = gone.clone();
+        // Clicks are watched for landing in a text field only for a client
+        // that can be asked to open its keyboard.
+        let clicks = watcher.clone().filter(|_| keyboard);
         thread::spawn(move || {
-            receive_and_inject(input_stream, target_id, rel_scale, device);
+            receive_and_inject(input_stream, target_id, rel_scale, device, clicks);
             gone.store(true, Ordering::Relaxed);
         })
     };
 
     sc.start_capture()?;
-    let watcher = focus.then(crate::focus::Watcher::start);
-    let result = stream_to_client(stream, &rx, width, height, &dead, &gone, watcher.as_ref(), target_id);
+    let result = stream_to_client(stream, &rx, width, height, &dead, &gone, watcher.as_deref(), target_id);
     let _ = sc.stop_capture();
     // Barrier: an empty block on the serial capture queue can only run once
     // every already-queued sample callback has finished, so after this returns
@@ -307,8 +314,15 @@ fn serve_video(
 /// two per point, so unscaled the pointer would run twice as far as the finger).
 ///
 /// `device` is set for a virtual-display session: its client may then move the
-/// display with [`Input::PlaceDisplay`].
-fn receive_and_inject(mut stream: Conn, id: u32, rel_scale: f64, device: Option<String>) {
+/// display with [`Input::PlaceDisplay`]. `clicks`, when set, is told where each
+/// left click lands, to see whether it puts the cursor in a text field.
+fn receive_and_inject(
+    mut stream: Conn,
+    id: u32,
+    rel_scale: f64,
+    device: Option<String>,
+    clicks: Option<Arc<crate::focus::Watcher>>,
+) {
     let mut cursor = current_cursor(display_bounds(id));
     // Track whether the left button is held so moves can be posted as drags —
     // Quartz only treats LeftMouseDragged (not MouseMoved) as a drag, so a
@@ -322,7 +336,15 @@ fn receive_and_inject(mut stream: Conn, id: u32, rel_scale: f64, device: Option<
             }
             return;
         }
+        let click_done = matches!(
+            input,
+            Input::MouseButton { button: Button::Left, pressed: false }
+                | Input::Touch { phase: TouchPhase::Ended, .. }
+        );
         inject(input, display_bounds(id), rel_scale, &mut cursor, &mut left_down);
+        if let (true, Some(watch)) = (click_done, &clicks) {
+            watch.clicked(cursor);
+        }
     });
 }
 
@@ -615,6 +637,11 @@ fn stream_to_client(
                     return Ok(());
                 }
                 sent_focus = Some(now);
+            }
+            if watch.take_keyboard_request()
+                && (protocol::write_framed(&mut out, &Message::OpenKeyboard).is_err() || out.flush().is_err())
+            {
+                return Ok(());
             }
         }
         // Poll rather than block forever: if the capture stops (display removed /

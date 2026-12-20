@@ -140,7 +140,12 @@ struct StreamView: View {
         let layer = VideoLayerView(session: session, onStart: { w, h in
                 videoSize = CGSize(width: w, height: h)
                 videoAspect = CGFloat(w) / CGFloat(h)
-            }, onFocus: { focusRect = $0 })
+            }, onFocus: { focusRect = $0 }, onOpenKeyboard: {
+                // A tap clicked into a text field on the computer: bring the
+                // keyboard up, as tapping a field on the phone itself does
+                // (James, 2026-12-20). The zoom to the field follows from it.
+                if forwardInput, !typing { typing = true }
+            })
             .aspectRatio(videoAspect, contentMode: .fit)
             .scaleEffect(effScale)
             .offset(effOffset)
@@ -417,6 +422,8 @@ private struct VideoLayerView: UIViewRepresentable {
     let onStart: (Int, Int) -> Void
     /// Called on the main queue when where typing lands moves (or goes).
     var onFocus: (CGRect?) -> Void = { _ in }
+    /// Called on the main queue when a click put the cursor in a text field.
+    var onOpenKeyboard: () -> Void = {}
 
     func makeUIView(context: Context) -> SampleBufferView {
         let view = SampleBufferView()
@@ -433,6 +440,7 @@ private struct VideoLayerView: UIViewRepresentable {
             }
         }
         sink.onFocus = onFocus
+        sink.onOpenKeyboard = onOpenKeyboard
         sink.onFrame = { [weak view] data, keyframe, pts in
             view?.decoder?.decode(annexB: data, keyframe: keyframe, ptsValue: pts)
         }

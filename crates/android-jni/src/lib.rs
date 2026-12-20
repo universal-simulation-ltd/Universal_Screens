@@ -222,11 +222,12 @@ pub extern "system" fn Java_com_universalsim_extender_ExtenderNative_nativeNextE
     let Some(s) = (unsafe { session(handle) }) else {
         return -1;
     };
-    // Where typing lands (StreamEvent::Focus) is skipped here: the Android
-    // client doesn't zoom to it yet, and its Kotlin pump knows only kinds 0-4.
+    // Where typing lands (StreamEvent::Focus) and the request for a keyboard
+    // are skipped here: the Android client doesn't act on them yet, and its
+    // Kotlin pump knows only kinds 0-4.
     let event = loop {
         match s.session.next_event() {
-            Some(StreamEvent::Focus { .. }) => continue,
+            Some(StreamEvent::Focus { .. } | StreamEvent::OpenKeyboard) => continue,
             other => break other,
         }
     };
@@ -278,7 +279,7 @@ pub extern "system" fn Java_com_universalsim_extender_ExtenderNative_nativeNextE
             4
         }
         // Skipped by the loop above.
-        Some(StreamEvent::Focus { .. }) | None => {
+        Some(StreamEvent::Focus { .. } | StreamEvent::OpenKeyboard) | None => {
             s.kind = -1;
             -1
         }
