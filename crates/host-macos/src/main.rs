@@ -9,6 +9,7 @@ mod awake;
 mod background;
 mod notify;
 mod discovery;
+mod focus;
 mod gui;
 mod host;
 mod placement;
@@ -131,7 +132,7 @@ pub(crate) fn serve_loop(
                          brute-forced for the PIN — update that app"
                     );
                 }
-                if let Some((platform, mode, w, h, name, scale)) =
+                if let Some((platform, mode, w, h, name, scale, version)) =
                     read_hello(&mut conn, &peer, expected_pin, &mut guard)
                 {
                     let _ = conn.end_handshake();
@@ -154,7 +155,16 @@ pub(crate) fn serve_loop(
                     let _awake = awake::Awake::hold();
                     let result = match mode {
                         CaptureMode::ControlOnly => host::serve_control_only(conn),
-                        _ => host::serve_session(conn, mode, w, h, scale, &name, vdisplays),
+                        _ => host::serve_session(
+                            conn,
+                            mode,
+                            w,
+                            h,
+                            scale,
+                            &name,
+                            vdisplays,
+                            protocol::sends_focus(version),
+                        ),
                     };
                     if let Err(e) = result {
                         on_event(HostEvent::Error(format!("session with {peer} ended: {e}")));
@@ -179,7 +189,7 @@ fn read_hello(
     peer: &str,
     expected_pin: u32,
     guard: &mut PinGuard,
-) -> Option<(ClientPlatform, CaptureMode, u32, u32, String, u16)> {
+) -> Option<(ClientPlatform, CaptureMode, u32, u32, String, u16, u32)> {
     // `read_hello` also picks up the scaling a newer client appends (else 100%).
     let (hello, extras): (ClientHello, protocol::HelloExtras) = match protocol::read_hello(stream) {
         Ok(h) => h,
@@ -235,6 +245,7 @@ fn read_hello(
         hello.height,
         display_name,
         scale,
+        hello.protocol_version,
     ))
 }
 

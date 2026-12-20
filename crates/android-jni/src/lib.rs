@@ -222,7 +222,15 @@ pub extern "system" fn Java_com_universalsim_extender_ExtenderNative_nativeNextE
     let Some(s) = (unsafe { session(handle) }) else {
         return -1;
     };
-    match s.session.next_event() {
+    // Where typing lands (StreamEvent::Focus) is skipped here: the Android
+    // client doesn't zoom to it yet, and its Kotlin pump knows only kinds 0-4.
+    let event = loop {
+        match s.session.next_event() {
+            Some(StreamEvent::Focus { .. }) => continue,
+            other => break other,
+        }
+    };
+    match event {
         Some(StreamEvent::Start { width, height, codec, parameter_sets }) => {
             s.kind = 0;
             s.width = width as i32;
@@ -269,7 +277,8 @@ pub extern "system" fn Java_com_universalsim_extender_ExtenderNative_nativeNextE
             s.data = lines.join("\n").into_bytes();
             4
         }
-        None => {
+        // Skipped by the loop above.
+        Some(StreamEvent::Focus { .. }) | None => {
             s.kind = -1;
             -1
         }

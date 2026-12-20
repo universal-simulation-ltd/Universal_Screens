@@ -69,6 +69,9 @@ final class ExtenderSession {
         var onSnapshot: (_ slot: Int32, _ jpeg: Data) -> Void = { _, _ in }
         var onHostInfo: (_ os: String, _ name: String) -> Void = { _, _ in }
         var onWindowList: (_ windows: [(id: Int64, title: String)]) -> Void = { _ in }
+        /// Where typing would land on the computer, as a rectangle in 0...1 of
+        /// the picture from its top left; nil = not known. Hosts from v11 on.
+        var onFocus: (_ rect: CGRect?) -> Void = { _ in }
         var onEnded: () -> Void = {}
     }
 
@@ -98,6 +101,9 @@ final class ExtenderSession {
                 case EXTENDER_EVENT_WINDOWLIST:
                     let windows = Self.parseWindows(data)
                     DispatchQueue.main.async { sink.onWindowList(windows) }
+                case EXTENDER_EVENT_FOCUS:
+                    let rect = Self.parseFocus(data)
+                    DispatchQueue.main.async { sink.onFocus(rect) }
                 default:
                     break // unknown event kind
                 }
@@ -182,6 +188,16 @@ final class ExtenderSession {
     deinit { close() }
 
     // MARK: - Helpers
+
+    /// Four little-endian u16s, x y w h in 1/65535ths of the picture; all zero
+    /// (or anything malformed) = not known.
+    static func parseFocus(_ data: Data) -> CGRect? {
+        let b = [UInt8](data)
+        guard b.count == 8 else { return nil }
+        let v = (0..<4).map { CGFloat(UInt16(b[$0 * 2]) | UInt16(b[$0 * 2 + 1]) << 8) / 65535 }
+        guard v[2] > 0, v[3] > 0 else { return nil }
+        return CGRect(x: v[0], y: v[1], width: v[2], height: v[3])
+    }
 
     private static func eventData(_ event: OpaquePointer) -> Data {
         var len = 0

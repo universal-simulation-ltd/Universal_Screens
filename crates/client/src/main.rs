@@ -164,10 +164,12 @@ fn decode_loop(session: &Session, shared: &Shared) -> Result<bool, Box<dyn std::
                 }
             }
             // The desktop client renders the live video stream; Snapshot, HostInfo,
-            // and WindowList are for the mobile clicker, so ignore them here.
+            // and WindowList are for the mobile clicker, and Focus for a phone's
+            // on-screen keyboard, so ignore them here.
             StreamEvent::Snapshot { .. }
             | StreamEvent::HostInfo { .. }
-            | StreamEvent::WindowList { .. } => {}
+            | StreamEvent::WindowList { .. }
+            | StreamEvent::Focus { .. } => {}
         }
     }
     Ok(started)

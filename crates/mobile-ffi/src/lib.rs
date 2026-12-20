@@ -60,6 +60,9 @@ pub enum ExtenderEventKind {
     HostInfo = 3,
     /// Open windows: `data` = UTF-8, one `"id\ttitle"` line per window.
     WindowList = 4,
+    /// Where typing would land: `data` = four little-endian u16s, x y w h, in
+    /// 1/65535ths of the frame from its top left; all zero = not known.
+    Focus = 5,
 }
 
 /// Opaque downstream event returned by [`extender_session_next_event`]. Field
@@ -587,6 +590,11 @@ fn ffi_event(event: StreamEvent) -> ExtenderEvent {
             data: format!("{os}\n{name}").into_bytes(),
             ..base
         },
+        StreamEvent::Focus { x, y, w, h } => ExtenderEvent {
+            kind: ExtenderEventKind::Focus,
+            data: [x, y, w, h].iter().flat_map(|v| v.to_le_bytes()).collect(),
+            ..base
+        },
         StreamEvent::WindowList { windows } => {
             let lines: Vec<String> =
                 windows.iter().map(|(id, title)| format!("{id}\t{title}")).collect();
@@ -801,6 +809,7 @@ mod tests {
             protocol::write_framed(&mut sock, &Message::HostInfo { os: "windows".into(), name: "PC".into() }).unwrap();
             protocol::write_framed(&mut sock, &Message::WindowList { windows: vec![(42, "slides.pdf".into())] }).unwrap();
             protocol::write_framed(&mut sock, &Message::Snapshot { width: 960, height: 540, slot: 1, data: vec![0xFF, 0xD8, 1, 2] }).unwrap();
+            protocol::write_framed(&mut sock, &Message::Focus { x: 1, y: 2, w: 0x0300, h: 4 }).unwrap();
             let scan: Input = protocol::read_framed(&mut r).unwrap();
             let focus: Input = protocol::read_framed(&mut r).unwrap();
             (scan, focus)
@@ -833,6 +842,13 @@ mod tests {
         assert_eq!(unsafe { extender_event_slot(e) }, 1);
         let p = unsafe { extender_event_data(e, &mut len) };
         assert_eq!(unsafe { std::slice::from_raw_parts(p, len) }, &[0xFF, 0xD8, 1, 2]);
+        unsafe { extender_event_free(e) };
+
+        // Focus -> four little-endian u16s.
+        let e = unsafe { extender_session_next_event(session) };
+        assert_eq!(unsafe { extender_event_kind(e) }, ExtenderEventKind::Focus);
+        let p = unsafe { extender_event_data(e, &mut len) };
+        assert_eq!(unsafe { std::slice::from_raw_parts(p, len) }, &[1, 0, 2, 0, 0, 3, 4, 0]);
         unsafe { extender_event_free(e) };
 
         // Scan + focus reach the host with the right Input variants.

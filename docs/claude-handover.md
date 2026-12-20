@@ -4,6 +4,34 @@ Newest entry first. Each dated `## Update` overrides anything older that conflic
 A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top.
 
+## Update — 2026-12-20 (iPhone keyboard: Remote control zooms to the field being typed into)
+
+James: "When I open the keyboard i would like the screen to focus on the input
+field it will type into so that it doesn't go behind the osk".
+
+- **Protocol v11:** `Message::Focus { x, y, w, h }` (u16, 1/65535ths of the
+  frame, all zero = not known), appended last. A host sends it ONLY when the
+  client's hello says v11+ (`protocol::sends_focus`): released clients end the
+  stream on a message they can't decode. Core `StreamEvent::Focus`; mobile-ffi
+  `EXTENDER_EVENT_FOCUS = 5` (data = 4 LE u16); wasm kind "Focus" (the browser
+  ignores it); Android JNI skips it in Rust (its Kotlin knows kinds 0-4).
+- **Mac host:** `src/focus.rs` reads the focused element's caret
+  (AXSelectedTextRange + AXBoundsForRange), else its frame (if under 400 pt
+  tall), on a `focus-watch` thread every 250 ms with a 0.25 s AX messaging
+  timeout. `stream_to_client` writes a Focus when it changes (the one writer,
+  so frames never interleave; its timeout is now 250 ms so a still screen
+  still gets it). Mirror (Show its screen / Remote control) only.
+- **iPhone:** `StreamView.followFocus` zooms Remote control so the field sits a
+  third of the way down the space above the keyboard, about 22 pt per line
+  (1.5× to 4×, never below the current zoom); moves again only when the caret
+  leaves sight; the previous zoom comes back when the keyboard goes.
+- The xcframework was rebuilt (it was from 2026-12-17). Debug build on iPhone
+  JPM. **Not seen working:** the Accessibility query only answers in the
+  signed, permitted Mac app, so it needs the Mac reinstall and a real try.
+  Windows and Linux hosts don't send Focus yet; Android doesn't use it.
+- The rustls `default_provider` deprecation warning is from `ae6d440`
+  (another session's Cargo.lock security update), not this work.
+
 ## Update — 2026-12-20 (iPhone: picture comes back after the app is minimised)
 
 James: "when I minimise and come back the screen is blank on remote control of

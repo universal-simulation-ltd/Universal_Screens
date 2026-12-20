@@ -33,6 +33,8 @@ typedef enum {
   EXTENDER_EVENT_SNAPSHOT = 2,   /* slide preview: width/height/slot valid; data = JPEG */
   EXTENDER_EVENT_HOSTINFO = 3,   /* host identity; data = UTF-8 "os\nname"               */
   EXTENDER_EVENT_WINDOWLIST = 4, /* open windows; data = UTF-8 "id\ttitle" lines         */
+  EXTENDER_EVENT_FOCUS = 5,      /* where typing lands; data = 4 LE u16 x,y,w,h in
+                                    1/65535ths of the frame; all zero = not known      */
 } ExtenderEventKind;
 
 typedef enum {

@@ -21,8 +21,22 @@ use serde::{Deserialize, Serialize};
 /// a `platform` field to [`ClientHello`] so a host can show the device type. v9
 /// added a `pin` field for the host's optional 4-digit pairing code. v10 added a
 /// `device_name` field so a host can label a virtual display by the connecting
-/// device (e.g. "James's iPhone").
-pub const PROTOCOL_VERSION: u32 = 10;
+/// device (e.g. "James's iPhone"). v11 added [`Message::Focus`], which a host
+/// sends only to a client whose hello says v11 or later ([`sends_focus`]).
+pub const PROTOCOL_VERSION: u32 = 11;
+
+/// The first protocol version whose clients understand [`Message::Focus`].
+pub const FOCUS_SINCE: u32 = 11;
+
+/// Whether a client that said `protocol_version` in its hello may be sent
+/// [`Message::Focus`].
+///
+/// ⚠️ A client reads messages until one fails to decode, then ends the stream,
+/// so an older phone or browser sent a `Focus` would lose its picture. Every
+/// host checks this before sending one.
+pub fn sends_focus(protocol_version: u32) -> bool {
+    protocol_version >= FOCUS_SINCE
+}
 
 /// Video codec used for the encoded frame stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -100,6 +114,42 @@ pub enum Message {
     WindowList {
         windows: Vec<(i64, String)>,
     },
+    /// Where typing would land on the streamed screen: the text cursor, else
+    /// the focused control, as a rectangle in 1/65535ths of the frame from its
+    /// top left ([`FOCUS_UNIT`]; whole numbers keep `Message: Eq`).
+    /// `w == 0 && h == 0` means not known, or not on this screen. Sent when it changes, so a phone whose keyboard covers half the
+    /// picture can zoom to the field it is typing into. Appended last to keep
+    /// existing discriminants stable; only for v11+ clients ([`sends_focus`]).
+    Focus { x: u16, y: u16, w: u16, h: u16 },
+}
+
+/// [`Message::Focus`]'s unit: the frame's width (or height) is this many.
+pub const FOCUS_UNIT: f64 = 65535.0;
+
+impl Message {
+    /// A [`Message::Focus`] for `rect` (x, y, w, h in the same units as
+    /// `frame`, e.g. points in global screen coordinates) on the display at
+    /// `frame`, or the "not known" one when `rect` is missing or its centre is
+    /// not on that display.
+    pub fn focus_on(rect: Option<(f64, f64, f64, f64)>, frame: (f64, f64, f64, f64)) -> Self {
+        let none = Message::Focus { x: 0, y: 0, w: 0, h: 0 };
+        let unit = |v: f64| (v.clamp(0.0, 1.0) * FOCUS_UNIT).round() as u16;
+        let (fx, fy, fw, fh) = frame;
+        let Some((x, y, w, h)) = rect else { return none };
+        if fw <= 0.0 || fh <= 0.0 || w < 0.0 || h < 0.0 {
+            return none;
+        }
+        let (cx, cy) = (x + w / 2.0, y + h / 2.0);
+        if cx < fx || cy < fy || cx > fx + fw || cy > fy + fh {
+            return none;
+        }
+        Message::Focus {
+            x: unit((x - fx) / fw),
+            y: unit((y - fy) / fh),
+            w: unit(w / fw).max(1),
+            h: unit(h / fh).max(1),
+        }
+    }
 }
 
 /// The first message a client sends upstream, immediately after connecting and
@@ -522,6 +572,35 @@ mod tests {
         write_framed(&mut buf, &hello).unwrap();
         let body = read_frame(&mut io::Cursor::new(buf)).unwrap();
         assert_eq!(body, postcard::to_stdvec(&hello).unwrap());
+    }
+
+    #[test]
+    fn focus_is_normalised_to_the_display_it_is_on() {
+        // A 1440×900 display at x = -1440 (left of the main one).
+        let frame = (-1440.0, 0.0, 1440.0, 900.0);
+        assert_eq!(
+            Message::focus_on(Some((-720.0, 450.0, 144.0, 18.0)), frame),
+            Message::Focus { x: 32768, y: 32768, w: 6554, h: 1311 }
+        );
+        // On another display, or not known: the "none" message.
+        let none = Message::Focus { x: 0, y: 0, w: 0, h: 0 };
+        assert_eq!(Message::focus_on(Some((100.0, 100.0, 10.0, 10.0)), frame), none);
+        assert_eq!(Message::focus_on(None, frame), none);
+    }
+
+    #[test]
+    fn focus_goes_only_to_clients_that_can_read_it() {
+        assert!(!sends_focus(10));
+        assert!(sends_focus(11));
+        assert!(sends_focus(PROTOCOL_VERSION));
+    }
+
+    #[test]
+    fn focus_roundtrips() {
+        let mut buf = Vec::new();
+        let m = Message::Focus { x: 16384, y: 32768, w: 6554, h: 1311 };
+        write_framed(&mut buf, &m).unwrap();
+        assert_eq!(read_framed::<_, Message>(&mut buf.as_slice()).unwrap(), m);
     }
 
     #[test]

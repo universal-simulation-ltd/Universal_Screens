@@ -46,6 +46,13 @@ struct StreamView: View {
     @State private var showHint = true
     /// Remote control: the phone's keyboard is up, typing on the computer.
     @State private var typing = false
+    /// Where typing lands on the computer (0...1 of the picture), from the
+    /// host; nil when it doesn't say (an older host, or nothing focused).
+    @State private var focusRect: CGRect?
+    /// Remote control's picture area, kept to zoom to `focusRect` in it.
+    @State private var pictureArea: CGSize = .zero
+    /// The zoom before the keyboard came up, put back when it goes away.
+    @State private var zoomBeforeTyping: (scale: CGFloat, offset: CGSize)?
 
     /// Remote control keeps this much above the bottom safe area for its
     /// buttons: 56 pt high, 8 pt above and below (see `buttonBar`).
@@ -82,6 +89,12 @@ struct StreamView: View {
                         Spacer(minLength: 0)
                     }
                     .ignoresSafeArea(.container, edges: .top)
+                    // The area shrinks when the keyboard comes up: that's when
+                    // there's room to zoom into, so follow the field then.
+                    .onChange(of: area, initial: true) { _, now in
+                        pictureArea = now
+                        if typing { followFocus(force: true) }
+                    }
                     RemoteKeyboard(session: session, active: $typing)
                         .frame(width: 1, height: 1)
                         .opacity(0.01)
@@ -94,6 +107,20 @@ struct StreamView: View {
                 }
                 if chrome { header }
             }
+        }
+        .onChange(of: typing) { _, on in
+            if on {
+                zoomBeforeTyping = (scale, offset)
+                followFocus(force: true)
+            } else if let before = zoomBeforeTyping {
+                zoomBeforeTyping = nil
+                withAnimation(.easeInOut(duration: 0.25)) { scale = before.scale; offset = before.offset }
+            }
+        }
+        .onChange(of: focusRect) { _, _ in
+            // Typing moves the caret a little each key: only move the picture
+            // when it has gone out of sight (a new field, a new line).
+            if typing { followFocus(force: false) }
         }
         .onDisappear {
             // Safety net: never leave the left button stuck down on the host.
@@ -110,10 +137,10 @@ struct StreamView: View {
             : clampOffset(CGSize(width: offset.width + pan.width, height: offset.height + pan.height),
                           scale: effScale, container: size)
 
-        let layer = VideoLayerView(session: session) { w, h in
+        let layer = VideoLayerView(session: session, onStart: { w, h in
                 videoSize = CGSize(width: w, height: h)
                 videoAspect = CGFloat(w) / CGFloat(h)
-            }
+            }, onFocus: { focusRect = $0 })
             .aspectRatio(videoAspect, contentMode: .fit)
             .scaleEffect(effScale)
             .offset(effOffset)
@@ -150,6 +177,45 @@ struct StreamView: View {
     }
 
     private func clampScale(_ s: CGFloat) -> CGFloat { min(max(s, 1), 5) }
+
+    /// With the keyboard up, zoom and pan Remote control's picture so the
+    /// field being typed into sits in the space above the keyboard, at about
+    /// the size it is on the computer (James, 2026-12-20: "focus on the input
+    /// field it will type into so that it doesn't go behind the osk"). Never
+    /// zooms out from where it was. `force: false` moves only when the field
+    /// is out of sight, so the picture stays put while a line is typed.
+    private func followFocus(force: Bool) {
+        guard forwardInput, let f = focusRect, let aspect = videoAspect,
+              pictureArea.width > 1, pictureArea.height > 1 else { return }
+        let area = pictureArea
+        // The picture fitted into the area, before any zoom.
+        let fitted = area.width / area.height > aspect
+            ? CGSize(width: area.height * aspect, height: area.height)
+            : CGSize(width: area.width, height: area.width / aspect)
+        let centre = CGPoint(x: area.width / 2, y: area.height / 2)
+        // Where a point of the picture (0...1) lands on the phone now.
+        func onPhone(_ p: CGPoint, scale s: CGFloat, offset o: CGSize) -> CGPoint {
+            CGPoint(x: centre.x + s * (p.x - 0.5) * fitted.width + o.width,
+                    y: centre.y + s * (p.y - 0.5) * fitted.height + o.height)
+        }
+        let mid = CGPoint(x: f.midX, y: f.midY)
+        if !force {
+            let p = onPhone(mid, scale: scale, offset: offset)
+            let inset: CGFloat = 24
+            if p.x > inset, p.x < area.width - inset, p.y > inset, p.y < area.height - inset { return }
+        }
+        // A line of text about 22 pt tall on the phone, the field's width
+        // still fitting across, between 1.5× and 4×; never less than now.
+        let lineHeight = max(f.height * fitted.height, 1)
+        var s = 22 / lineHeight
+        if f.width * fitted.width > 0 { s = min(s, area.width * 0.9 / (f.width * fitted.width)) }
+        s = min(max(s, 1.5, scale), 4)
+        // The field's middle across the centre, a third of the way down.
+        let target = CGPoint(x: area.width / 2, y: area.height / 3)
+        let at = onPhone(mid, scale: s, offset: .zero)
+        let o = clampOffset(CGSize(width: target.x - at.x, height: target.y - at.y), scale: s, container: area)
+        withAnimation(.easeInOut(duration: 0.25)) { scale = s; offset = o }
+    }
 
     /// Keep the panned picture within the zoomed bounds (mirrors the Android clamp:
     /// `size * (scale - 1) / 2`). No pan when not zoomed.
@@ -349,6 +415,8 @@ private struct VideoLayerView: UIViewRepresentable {
     let session: ExtenderSession
     /// Called on the main queue with the stream's width/height once it starts.
     let onStart: (Int, Int) -> Void
+    /// Called on the main queue when where typing lands moves (or goes).
+    var onFocus: (CGRect?) -> Void = { _ in }
 
     func makeUIView(context: Context) -> SampleBufferView {
         let view = SampleBufferView()
@@ -364,6 +432,7 @@ private struct VideoLayerView: UIViewRepresentable {
                 view?.makeDecoder(codec: codec, csd: csd)
             }
         }
+        sink.onFocus = onFocus
         sink.onFrame = { [weak view] data, keyframe, pts in
             view?.decoder?.decode(annexB: data, keyframe: keyframe, ptsValue: pts)
         }

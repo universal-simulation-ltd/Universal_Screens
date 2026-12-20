@@ -119,6 +119,7 @@ pub(crate) fn serve_session(
     scale: u16,
     name: &str,
     vdisplays: &Arc<Mutex<VDisplays>>,
+    client_reads_focus: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let _ = stream.set_nodelay(true);
 
@@ -135,7 +136,11 @@ pub(crate) fn serve_session(
             Ok(())
         }
         _ => {
-            let result = serve_video(stream, id, size, bounds, device);
+            // Where typing lands, for a phone driving the real screen (its
+            // keyboard covers half the picture). Not for a second screen:
+            // nobody types into one from the phone.
+            let focus = client_reads_focus && mode == CaptureMode::MirrorPrimary;
+            let result = serve_video(stream, id, size, bounds, device, focus);
             if mode == CaptureMode::VirtualDisplay {
                 remove_display(vdisplays, id);
                 println!("removed virtual display {id}: its device disconnected");
@@ -180,6 +185,7 @@ fn serve_video(
     capture: (u32, u32),
     bounds: Bounds,
     device: Option<String>,
+    focus: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let _ = stream.set_nodelay(true);
     let content = SCShareableContent::get()?;
@@ -280,7 +286,8 @@ fn serve_video(
     };
 
     sc.start_capture()?;
-    let result = stream_to_client(stream, &rx, width, height, &dead, &gone);
+    let watcher = focus.then(crate::focus::Watcher::start);
+    let result = stream_to_client(stream, &rx, width, height, &dead, &gone, watcher.as_ref(), target_id);
     let _ = sc.stop_capture();
     // Barrier: an empty block on the serial capture queue can only run once
     // every already-queued sample callback has finished, so after this returns
@@ -584,6 +591,8 @@ fn stream_to_client(
     height: u32,
     dead: &AtomicBool,
     gone: &AtomicBool,
+    focus: Option<&crate::focus::Watcher>,
+    target_id: u32,
 ) -> Result<(), Box<dyn std::error::Error>> {
     // A client that vanished (Wi-Fi off, lid shut) never closes the socket, and
     // the session cleared its timeouts after the handshake. Video flows
@@ -593,12 +602,26 @@ fn stream_to_client(
     let mut out = BufWriter::new(stream);
     let mut started = false;
     let mut count = 0u64;
+    let mut sent_focus: Option<Message> = None;
 
     loop {
+        // Where typing lands, when it has moved: written here, by the one
+        // writer, between frames (a second writer would interleave frames). A
+        // still screen sends no frames, so this also runs on the timeout below.
+        if let (true, Some(watch)) = (started, focus) {
+            let now = Message::focus_on(watch.latest(), display_bounds(target_id));
+            if sent_focus.as_ref() != Some(&now) {
+                if protocol::write_framed(&mut out, &now).is_err() || out.flush().is_err() {
+                    return Ok(());
+                }
+                sent_focus = Some(now);
+            }
+        }
         // Poll rather than block forever: if the capture stops (display removed /
         // SCStream error) no more frames arrive, so we watch `dead` and return so
         // the session ends and the accept loop is free to serve the next client.
-        let frame = match rx.recv_timeout(Duration::from_millis(500)) {
+        // A quarter second, so a moved cursor reaches a still screen's phone soon.
+        let frame = match rx.recv_timeout(Duration::from_millis(250)) {
             Ok(frame) => frame,
             Err(RecvTimeoutError::Timeout) => {
                 if dead.load(Ordering::Relaxed) || gone.load(Ordering::Relaxed) {
