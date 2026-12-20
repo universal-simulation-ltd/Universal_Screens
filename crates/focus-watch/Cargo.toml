@@ -19,3 +19,11 @@ windows = { version = "0.62", features = [
     "Win32_System_Variant",
     "Win32_UI_Accessibility",
 ] }
+
+# AT-SPI is D-Bus. zbus is already in every Linux build (eframe's AccessKit
+# uses it), so this adds no new crates, only a direct use of them.
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "4", default-features = false, features = ["async-io"] }
+async-io = "2"
+futures-lite = "2"
+serde = "1"

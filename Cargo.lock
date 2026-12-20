@@ -1637,7 +1637,11 @@ dependencies = [
 name = "extender-focus-watch"
 version = "0.4.9"
 dependencies = [
+ "async-io",
+ "futures-lite",
+ "serde",
  "windows 0.62.2",
+ "zbus",
 ]
 
 [[package]]

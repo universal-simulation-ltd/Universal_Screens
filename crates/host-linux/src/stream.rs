@@ -31,9 +31,11 @@
 
 use std::io::{BufWriter, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use extender_focus_watch::Watcher;
 use extender_protocol::{self as protocol, Codec, Message};
 use crate::capture::{self, Region};
 use crate::vdisplay::VirtualScreen;
@@ -96,7 +98,10 @@ impl StreamRequest {
 /// exactly as long as this call, so the desktop is back to its normal size by
 /// the time the client is disconnected. When it cannot be made, the reason is
 /// logged and the primary display is mirrored instead.
-pub(crate) fn run(stream: Conn, stop: &AtomicBool, req: &StreamRequest) {
+///
+/// `focus`, when set, says where typing lands and when a click has landed in a
+/// text field; this thread, the only writer, sends both between frames.
+pub(crate) fn run(stream: Conn, stop: &AtomicBool, req: &StreamRequest, focus: Option<Arc<Watcher>>) {
     // ⚠️ Bound to a named local, not a temporary: dropping the `VirtualScreen`
     // is what shrinks the desktop again, so it has to outlive the whole stream
     // rather than the `if` that made it.
@@ -116,7 +121,7 @@ pub(crate) fn run(stream: Conn, stop: &AtomicBool, req: &StreamRequest) {
     };
     let area = virtual_screen.as_ref().map(VirtualScreen::region);
 
-    if let Err(e) = run_inner(stream, stop, area) {
+    if let Err(e) = run_inner(stream, stop, area, focus.as_deref()) {
         eprintln!("screen stream ended: {e}");
     }
 }
@@ -125,6 +130,7 @@ fn run_inner(
     stream: Conn,
     stop: &AtomicBool,
     area: Option<Region>,
+    focus: Option<&Watcher>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     // Learn the display size from a first capture; H.264 needs even dimensions.
     let (cap_w, cap_h, _) = capture::grab_bgra_of(area).ok_or("screen capture failed")?;
@@ -163,9 +169,26 @@ fn run_inner(
     let frame_dur = Duration::from_millis(u64::from(1000 / FPS));
     let mut scratch = extender_h264::Scratch::new();
     let mut misses: u32 = 0;
+    // The mirrored screen in X pixels: the root window, at the origin. (A
+    // second screen is never sent where typing lands.)
+    let screen = (0.0, 0.0, f64::from(cap_w), f64::from(cap_h));
+    let mut sent_focus: Option<Message> = None;
 
     while !stop.load(Ordering::Relaxed) {
         let t0 = Instant::now();
+
+        if let (true, Some(watch)) = (started, focus) {
+            let now = Message::focus_on(watch.latest(), screen);
+            if sent_focus.as_ref() != Some(&now) {
+                protocol::write_framed(&mut out, &now)?;
+                out.flush()?;
+                sent_focus = Some(now);
+            }
+            if watch.take_keyboard_request() {
+                protocol::write_framed(&mut out, &Message::OpenKeyboard)?;
+                out.flush()?;
+            }
+        }
 
         let Some((cw, ch, bgra)) = capture::grab_bgra_of(area) else {
             misses += 1;

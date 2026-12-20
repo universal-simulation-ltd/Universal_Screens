@@ -48,7 +48,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use extender_protocol::{
-    self as protocol, CaptureMode, ClientHello, ClientPlatform, Input, Message,
+    self as protocol, Button, CaptureMode, ClientHello, ClientPlatform, Input, Message,
 };
 use extender_transport::{self as transport, Conn, PinGuard};
 
@@ -239,6 +239,9 @@ struct ClientRequest {
     /// The device's name, already defaulted from the platform when the client
     /// sent none.
     label: String,
+    /// The client's protocol version, which decides what else it may be sent
+    /// (where typing lands, a request for its keyboard).
+    version: u32,
 }
 
 /// Read and log the client's [`ClientHello`], tolerating a protocol-version skew
@@ -303,6 +306,7 @@ fn read_hello(
         mode: hello.capture_mode,
         size: (hello.width, hello.height),
         label,
+        version: hello.protocol_version,
     })
 }
 
@@ -353,6 +357,7 @@ fn serve(stream: Conn, req: &ClientRequest) -> Result<(), Box<dyn std::error::Er
                     client_size: req.size,
                     label: req.label.clone(),
                 },
+                req.version,
             )
         }
         Err(reason) => {
@@ -376,18 +381,32 @@ fn serve_mirror(
     stream: Conn,
     writer: Conn,
     req: &stream::StreamRequest,
+    version: u32,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let injector = open_injector();
     let stop = Arc::new(AtomicBool::new(false));
     let stop_worker = Arc::clone(&stop);
     let req = req.clone();
-    let stream_thread = thread::spawn(move || stream::run(writer, &stop_worker, &req));
+    // Driving the real screen (not a second one), a phone is told where typing
+    // lands and, once a click lands in a text field, to bring its keyboard up.
+    // Each only to a client that can read it: an older one would lose its
+    // picture on a message it doesn't know.
+    let watcher = (!req.second_screen && protocol::sends_focus(version))
+        .then(|| Arc::new(extender_focus_watch::Watcher::start()));
+    let clicks = watcher.clone().filter(|_| protocol::sends_keyboard(version));
+    let stream_thread = thread::spawn(move || stream::run(writer, &stop_worker, &req, watcher));
 
     let mut input = stream;
     while let Ok(event) = protocol::read_framed::<_, Input>(&mut input) {
+        let click_done = matches!(event, Input::MouseButton { button: Button::Left, pressed: false });
         if let Ok(mut guard) = injector.lock() {
             if let Some(i) = guard.as_mut() {
                 i.inject(event);
+            }
+        }
+        if let (true, Some(watch)) = (click_done, &clicks) {
+            if let Some(at) = capture::pointer() {
+                watch.clicked(at);
             }
         }
     }

@@ -494,6 +494,15 @@ pub fn is_available() -> bool {
     status().is_ok()
 }
 
+/// Where the pointer is, in root-window pixels (the screen the mirror shows):
+/// where a click from the phone just landed.
+pub fn pointer() -> Option<(f64, f64)> {
+    with_capturer(|c| {
+        let reply = c.conn.query_pointer(c.root).ok()?.reply().ok()?;
+        Some((f64::from(reply.root_x), f64::from(reply.root_y)))
+    })
+}
+
 /// Capture the primary display into top-down BGRA. Mirrors the Windows host's
 /// `snapshot::grab_primary_bgra`, so `stream.rs` can consume either.
 pub fn grab_primary_bgra() -> Option<(u32, u32, Vec<u8>)> {

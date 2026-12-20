@@ -156,6 +156,11 @@ impl Watcher {
         self.latest.lock().ok().and_then(|r| r.rect)
     }
 
+    /// Everything last seen: where typing lands and the text field, if any.
+    pub fn latest_focused(&self) -> Focused {
+        self.latest.lock().map(|f| *f).unwrap_or_default()
+    }
+
     /// The phone clicked at `at` (global screen coordinates): watch whether
     /// that puts the cursor in a text field.
     pub fn clicked(&self, at: (f64, f64)) {
@@ -211,6 +216,35 @@ mod tests {
         let old = (100.0, 100.0, 200.0, 24.0);
         let new = Focused { rect: None, field: Some((400.0, 300.0, 300.0, 24.0)) };
         assert!(click_opens_keyboard(&click((20.0, 20.0), Some(old)), &new));
+    }
+
+    /// Against a live desktop: a GTK window whose text field takes the focus a
+    /// couple of seconds in (scripts/test-linux-atspi.sh sets it up in a
+    /// container). Ignored elsewhere: it needs an accessibility bus.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore]
+    fn atspi_follows_a_focused_text_field() {
+        let w = Watcher::start();
+        let deadline = Instant::now() + Duration::from_secs(15);
+        let field = loop {
+            if let Some(f) = w.latest_focused().field {
+                break f;
+            }
+            assert!(Instant::now() < deadline, "no focused text field seen: {:?}", w.latest_focused());
+            thread::sleep(Duration::from_millis(100));
+        };
+        println!("focused text field at {field:?}, typing at {:?}", w.latest());
+        w.clicked((field.0 + field.2 / 2.0, field.1 + field.3 / 2.0));
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while !w.take_keyboard_request() {
+            assert!(Instant::now() < deadline, "a click in the field never asked for the keyboard");
+            thread::sleep(Duration::from_millis(50));
+        }
+        // A click well away from it, while it keeps the focus, doesn't ask.
+        w.clicked((field.0 + field.2 + 300.0, field.1 + field.3 + 300.0));
+        thread::sleep(Duration::from_millis(1500));
+        assert!(!w.take_keyboard_request(), "a click elsewhere asked for the keyboard");
     }
 
     #[test]

@@ -348,7 +348,7 @@ fn the_mirror_streams_decodable_frames_of_the_painted_screen() {
 
     let stop = Arc::new(AtomicBool::new(false));
     let stop_worker = Arc::clone(&stop);
-    let host = std::thread::spawn(move || crate::stream::run(Conn::Plain(server), &stop_worker, &crate::stream::StreamRequest::mirror()));
+    let host = std::thread::spawn(move || crate::stream::run(Conn::Plain(server), &stop_worker, &crate::stream::StreamRequest::mirror(), None));
 
     // 1. The stream must open with geometry a client can size a surface from.
     let start: Message = protocol::read_framed(&mut client).expect("StreamStart arrives");
@@ -666,7 +666,7 @@ fn asking_for_a_second_screen_streams_the_second_screen() {
         label: "test phone".to_owned(),
     };
     let host =
-        std::thread::spawn(move || crate::stream::run(Conn::Plain(server), &stop_worker, &req));
+        std::thread::spawn(move || crate::stream::run(Conn::Plain(server), &stop_worker, &req, None));
 
     let start: Message = protocol::read_framed(&mut client).expect("StreamStart arrives");
     let Message::StreamStart { width, height, .. } = start else {
