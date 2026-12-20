@@ -27,7 +27,8 @@ field it will type into so that it doesn't go behind the osk".
   leaves sight; the previous zoom comes back when the keyboard goes.
 - The xcframework was rebuilt (it was from 2026-12-17). Debug build on iPhone
   JPM. **Not seen working:** the Accessibility query only answers in the
-  signed, permitted Mac app, so it needs the Mac reinstall and a real try.
+  signed, permitted Mac app: that build (`939af5f`) is installed on the Mac
+  (2026-12-20); James to try it.
   Windows and Linux hosts don't send Focus yet; Android doesn't use it.
 - The rustls `default_provider` deprecation warning is from `ae6d440`
   (another session's Cargo.lock security update), not this work.
