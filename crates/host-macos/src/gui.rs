@@ -29,7 +29,7 @@ use extender_host_ui::{
     account_menu_row, show_account_window, UserAccount,
     show_knowledge_window, KnowledgeReader, KB_LANGUAGE_KEY,
     about_panel, connect_url, device_icon, first_free_port, gen_pin,
-    paint_brand_strip, platform_display, platform_tag, sep_dot, startup_pin, style_navbar,
+    paint_brand_strip, platform_display, platform_tag, startup_pin, style_navbar,
     DeviceKind, OwnPinChange, OwnPinEditor, BASE_PORT, CHANGELOG, CHANGELOG_URL,
     OPENSOURCE_ROOT, OPENSOURCE_URL, OWN_PIN_KEY, RECENT_MAX, SIBLING_APPS, VIEWER_KEY,
 };
@@ -69,8 +69,8 @@ struct HostApp {
     /// When the window was last hidden to the Dock (None = showing). The Dock
     /// click that brings it back is noticed in `update`.
     hidden_since: Option<Instant>,
-    /// Actions ▸ Advanced ▸ Knowledge base. The articles are the shared ones in
-    /// `apps/web/knowledge/`, embedded by host-ui.
+    /// Tune this app ▸ Advanced ▸ Knowledge base. The articles are the shared
+    /// ones in `apps/web/knowledge/`, embedded by host-ui.
     knowledge: KnowledgeReader,
     show_pc_info: bool,
     port: String,
@@ -83,12 +83,14 @@ struct HostApp {
     app_logo: Option<egui::TextureHandle>,
     /// The big app icon at the top of the home screen.
     hero_logo: Option<egui::TextureHandle>,
-    /// The "Advanced ›" fold on the home screen.
-    show_advanced: bool,
-    /// Scroll the Advanced fold on screen on the frame after it opens.
-    reveal_advanced: bool,
-    /// The signed-out profile disc — painted once, then cached like the logos.
-    avatar: Option<egui::TextureHandle>,
+    /// "Use my own PIN" opened in place in the Actions menu (on a click).
+    own_pin_open: bool,
+    /// The Tune this app window, and its two folds.
+    tune_open: bool,
+    tune_security_open: bool,
+    tune_about_open: bool,
+    /// A Nearby row's "Show here" opened Tune: scroll Another computer on screen.
+    reveal_viewer: bool,
     wifi: Option<crate::wifi::WifiInfo>,
     combined_qr: Option<egui::TextureHandle>,
     wifi_show_password: bool,
@@ -185,9 +187,11 @@ impl HostApp {
             logo: None,
             app_logo: None,
             hero_logo: None,
-            show_advanced: false,
-            reveal_advanced: false,
-            avatar: None,
+            own_pin_open: false,
+            tune_open: false,
+            tune_security_open: false,
+            tune_about_open: false,
+            reveal_viewer: false,
             wifi: crate::wifi::current_wifi(),
             combined_qr: None,
             wifi_show_password: false,
@@ -552,7 +556,7 @@ impl HostApp {
         }
 
         // Nearby: other Universal Screens hosts on the network, as the phone
-        // app lists them. Click one to show it here.
+        // app lists them. A click fills in "Another computer" in Tune this app.
         let nearby = self.discovered_peers.lock().unwrap().clone();
         if !nearby.is_empty() {
             look::group_label(ui, "Nearby");
@@ -560,8 +564,8 @@ impl HostApp {
                 let addr = format!("{}:{}", peer.addr, peer.port);
                 if look::row_card(ui, &addr, Icon::Nearby, &peer.name, &addr, Some("Show here")).clicked() {
                     self.viewer.choose(&peer.addr, peer.port);
-                    self.show_advanced = true;
-                    self.reveal_advanced = true;
+                    self.tune_open = true;
+                    self.reveal_viewer = true;
                 }
             }
         }
@@ -592,43 +596,10 @@ impl HostApp {
             self.show_virtual_displays(ui);
         }
 
-        // "Advanced ›": the things most people never need, folded away, as on
-        // the phone.
-        ui.add_space(14.0);
-        ui.vertical_centered(|ui| {
-            if look::disclosure(ui, "Advanced", self.show_advanced).clicked() {
-                self.show_advanced = !self.show_advanced;
-                self.reveal_advanced = self.show_advanced;
-            }
-        });
-        if self.show_advanced {
-            self.show_recent(ui, dark);
-            look::group_label(ui, "Another computer");
-            look::card(ui, |ui| self.viewer.card_ui(ui));
-            look::group_label(ui, "Remote access");
-            look::card(ui, |ui| {
-                let port = if self.running {
-                    self.address
-                        .as_deref()
-                        .and_then(|a| a.rsplit_once(':'))
-                        .and_then(|(_, p)| p.parse::<u16>().ok())
-                } else {
-                    None
-                };
-                self.remote.ui(ui, port);
-            });
-            if self.vdisplays.lock().unwrap().entries.is_empty() {
-                self.show_virtual_displays(ui);
-            }
-            // The suite rule for folds: an opened one scrolls fully on screen.
-            if std::mem::take(&mut self.reveal_advanced) {
-                ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
-            }
-        }
         ui.add_space(18.0);
     }
 
-    /// Recent connections, with Rename, in the Advanced fold.
+    /// Recent connections, with Rename, in Tune this app.
     fn show_recent(&mut self, ui: &mut egui::Ui, dark: bool) {
         let recent = self.recent.lock().unwrap().clone();
         if recent.is_empty() {
@@ -686,6 +657,184 @@ impl HostApp {
         }
     }
 
+    /// Tune this app: the settings and the rarer things, in one window, as the
+    /// web apps' Tune this app (James, 2026-12-21: "Move the security info into
+    /// tune this app (new) and move advanced items into tune this app also").
+    /// Folds open on a click.
+    fn show_tune(&mut self, ctx: &egui::Context) {
+        if !self.tune_open {
+            return;
+        }
+        let mut open = true;
+        egui::Window::new("🎛  Tune this app")
+            .id(egui::Id::new("tune_this_app"))
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .default_width(360.0)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                let max_h = ctx.screen_rect().height() - 140.0;
+                egui::ScrollArea::vertical().max_height(max_h.max(200.0)).show(ui, |ui| {
+                    ui.set_width(340.0);
+                    self.tune_ui(ctx, ui);
+                });
+            });
+        if !open {
+            self.tune_open = false;
+        }
+    }
+
+    fn tune_ui(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
+        look::group_label(ui, "Appearance");
+        look::card(ui, |ui| {
+            // Dark mode reflects the effective theme and pins it once toggled.
+            let mut dark = self.dark_mode.unwrap_or(ui.visuals().dark_mode);
+            if look::tick(ui, &mut dark, "Dark mode").changed() {
+                self.dark_mode = Some(dark);
+            }
+            let follow = self.dark_mode.is_none();
+            if look::radio(ui, follow, "Follow the system theme").clicked() {
+                self.dark_mode = None;
+            }
+        });
+
+        look::group_label(ui, "Language");
+        look::card(ui, |ui| {
+            let _ = look::radio(ui, true, "English");
+            ui.label(egui::RichText::new("More coming soon").size(12.5).color(look::muted(ui.visuals().dark_mode)));
+        });
+
+        look::group_label(ui, "Connecting");
+        look::card(ui, |ui| {
+            let mut dont = !self.auto_connect;
+            if look::tick(ui, &mut dont, "Don't connect automatically").changed() {
+                self.auto_connect = !dont;
+            }
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.label("Port");
+                ui.add(egui::TextEdit::singleline(&mut self.port).hint_text("auto").desired_width(64.0));
+                if look::button(ui, "Apply", look::Rank::Quiet).clicked() {
+                    self.start(ctx);
+                }
+            });
+            ui.small("Blank = first free port.");
+            ui.add_space(4.0);
+            let has_recent = !self.recent.lock().unwrap().is_empty();
+            if look::button_enabled(ui, has_recent, "Clear recent connections", look::Rank::Quiet).clicked() {
+                self.recent.lock().unwrap().clear();
+            }
+        });
+
+        // Security: an honest summary of what is and isn't protected, folded.
+        look::group_label(ui, "Security");
+        look::card(ui, |ui| {
+            if look::disclosure(ui, "What's protected, and what isn't", self.tune_security_open).clicked() {
+                self.tune_security_open = !self.tune_security_open;
+            }
+            if self.tune_security_open {
+                ui.add_space(6.0);
+                ui.label(egui::RichText::new("What's protected").strong());
+                ui.label("• A 4-digit pairing PIN is required to connect; scanning the QR fills it in automatically.");
+                ui.label("• The PIN changes every time the host starts, unless you choose your own in the Actions menu.");
+                ui.label("• The host only accepts connections while it is running. Once a device has easy connect, closing this window keeps it running in the Dock: quit it from the Dock to stop.");
+                // ⚠️ CORRECTED 2026-08-29 (see the twin in host-windows). These two bullets said
+                // "Traffic is sent unencrypted over your local network
+                // (no TLS)" and "the PIN is a basic gate, not
+                // encryption". That was written 2026-06-17 and stopped
+                // being true on 2026-08-26, when the Noise tunnel
+                // landed (crates/transport) and made the PIN the
+                // pre-shared key. The copy understated the app rather
+                // than overstating it, which is why nothing caught it —
+                // but it flatly contradicted the new About panel two
+                // items along in the same menu.
+                ui.label("• The connection is encrypted end to end, with your PIN as the key, so nobody else on the network can read the screen or the keystrokes.");
+                // Keep in step with extender_transport::guard.
+                ui.label("• After three wrong PINs in a row the host stops accepting connections for a while (1 second, doubling each time, up to 5 minutes), so the PIN can't be guessed quickly.");
+                ui.add_space(8.0);
+                ui.label(egui::RichText::new("Not fully locked down").strong());
+                ui.label("• The PIN is what the encryption is built on, so anyone who has it (or sees the QR) can connect and control this Mac.");
+                ui.label("• An old client that predates the encryption can still connect in plaintext; the host logs a warning when one does.");
+                ui.label("• A PIN you chose keeps working until you change it, for anyone who has learned it.");
+                ui.label("• That pause is for everyone: while someone keeps guessing, your own devices have to wait too.");
+                ui.label("• A device you allow easy connect can connect without the PIN whenever the host is running, so allow only your own, and untick it under Paired devices if it is lost.");
+                ui.label("• The host listens on all network interfaces on its port.");
+                ui.add_space(6.0);
+                ui.small("Tip: regenerate the PIN (Actions menu) after showing your screen to others.");
+            }
+        });
+
+        // Last, Advanced: the knowledge base, then About this app, which stays
+        // last, as in the web apps.
+        //
+        // ⚠️ APP_VERSION is passed IN. It is env!("CARGO_PKG_VERSION"), which
+        // resolves against the crate being compiled — read inside host-ui it
+        // would report host-ui's version, not this host's.
+        // Then the things most people never need, which were folded under
+        // "Advanced" on the main screen until 2026-12-21 (James: "move
+        // advanced items into tune this app also"): recent connections,
+        // showing another computer's screen, and remote access.
+        let dark = ui.visuals().dark_mode;
+        self.show_recent(ui, dark);
+        look::group_label(ui, "Another computer");
+        let reveal = std::mem::take(&mut self.reveal_viewer);
+        look::card(ui, |ui| {
+            self.viewer.card_ui(ui);
+            // A Nearby row on the main screen just filled this in: bring it on screen.
+            if reveal {
+                ui.scroll_to_cursor(Some(egui::Align::Center));
+            }
+        });
+        look::group_label(ui, "Remote access");
+        look::card(ui, |ui| {
+            let port = if self.running {
+                self.address
+                    .as_deref()
+                    .and_then(|a| a.rsplit_once(':'))
+                    .and_then(|(_, p)| p.parse::<u16>().ok())
+            } else {
+                None
+            };
+            self.remote.ui(ui, port);
+        });
+        // Second screens: the list sits on the home screen while there are
+        // any; with none, what they are lives here.
+        if self.vdisplays.lock().unwrap().entries.is_empty() {
+            self.show_virtual_displays(ui);
+        }
+
+        look::group_label(ui, "Advanced");
+        look::card(ui, |ui| {
+            if look::button(ui, "📖  Knowledge base", look::Rank::Quiet).clicked() {
+                self.knowledge.open();
+                self.tune_open = false;
+            }
+            ui.add_space(4.0);
+            if look::disclosure(ui, "About this app", self.tune_about_open).clicked() {
+                self.tune_about_open = !self.tune_about_open;
+            }
+            if self.tune_about_open {
+                ui.add_space(6.0);
+                about_panel(ui, APP_VERSION);
+            }
+        });
+        ui.add_space(8.0);
+    }
+
+    /// The top bar, drawn as the website's Universal Apps navbar
+    /// (`@unisim/sdk` UniversalAppsNavBar on a wide screen; James, 2026-12-21:
+    /// "Can the top bar use the SDK so it's same style and form as website?").
+    /// The SDK is React, so this redraws it rather than sharing it:
+    ///
+    /// - left, the app's icon and its full name with a chevron, opening the
+    ///   suite switcher;
+    /// - right, one slanted pill, "Actions ⌄" with the Tune glyph, opening one
+    ///   menu: the host's actions on top, then the account and Tune this app,
+    ///   as the website merges the app's rows into its profile menu;
+    /// - and last the UNI·SIM mark, for what's new.
+    ///
+    /// Every part opens on a click, never a hover.
     fn show_navbar(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
         if self.logo.is_none() {
             if let Some(img) = crate::qr::logo_image(48) {
@@ -699,132 +848,44 @@ impl HostApp {
                     Some(ctx.load_texture("app-logo", img, egui::TextureOptions::LINEAR));
             }
         }
-        if self.avatar.is_none() {
-            self.avatar = Some(ctx.load_texture(
-                "profile-avatar",
-                crate::qr::profile_avatar_image(48),
-                egui::TextureOptions::LINEAR,
-            ));
-        }
         let logo = self.logo.as_ref().map(eframe::egui::TextureHandle::id);
         let app_logo = self.app_logo.as_ref().map(eframe::egui::TextureHandle::id);
-        let avatar = self.avatar.as_ref().map(eframe::egui::TextureHandle::id);
         let dark = ui.visuals().dark_mode;
         style_navbar(ui, dark);
 
         egui::menu::bar(ui, |ui| {
+            // Left: the app's icon and "Universal Screens ⌄", the suite switcher.
             if let Some(id) = app_logo {
                 ui.add(egui::Image::from_texture(egui::load::SizedTexture::new(
                     id,
                     egui::vec2(24.0, 24.0),
                 )));
             }
-            let title = ui.menu_button(
-                look::suite_title(dark),
-                |ui| {
-                    ui.label(egui::RichText::new("Geeky").strong());
-                    ui.label(egui::RichText::new("UNI·SIM open-source").weak().small());
-                    ui.separator();
-                    let _ = ui.selectable_label(true, "Universal Screens (this app)");
-                    for (name, path, blurb) in SIBLING_APPS {
-                        ui.hyperlink_to(
-                            egui::RichText::new(*name).strong(),
-                            format!("{OPENSOURCE_ROOT}/{path}"),
-                        );
-                        ui.label(egui::RichText::new(*blurb).weak().small());
-                    }
-                    ui.separator();
-                    ui.hyperlink_to("Browse the suite ↗", OPENSOURCE_URL);
-                },
-            );
-            look::suite_title_chevron(ui, title.response.rect, title.inner.is_some());
-
-            sep_dot(ui, dark);
-
-            ui.menu_button("Actions", |ui| {
-                if self.running {
-                    if ui.button("🔄  Restart host").clicked() {
-                        self.start(ctx);
-                        ui.close_menu();
-                    }
-                } else if ui.button("▶  Start hosting").clicked() {
-                    self.start(ctx);
-                    ui.close_menu();
-                }
+            let title = ui.menu_button(look::nav_title(dark, "Universal Screens"), |ui| {
+                ui.label(egui::RichText::new("Geeky").strong());
+                ui.label(egui::RichText::new("UNI·SIM open-source").weak().small());
                 ui.separator();
-                if ui.button("🔁  Regenerate PIN").clicked() {
-                    self.pin = gen_pin();
-                    // A regenerated PIN is a random one, so it stops being "your
-                    // own" — otherwise the old one would come back next start.
-                    self.own_pin = None;
-                    if self.running {
-                        self.start(ctx);
-                    }
-                    ui.close_menu();
-                }
-                ui.menu_button("🔑  Use my own PIN", |ui| {
-                    if let Some(change) = self.own_pin_editor.ui(ui, self.own_pin) {
-                        self.apply_own_pin(change, ctx);
-                        ui.close_menu();
-                    }
-                });
-                ui.menu_button("🔗  Paired devices", |ui| {
-                    let mut changed = self.paired_panel.ui(ui);
-                    let easy = self.paired_panel.any_easy_connect();
-                    changed |= self.background.ui(ui, easy, "in the Dock");
-                    if changed {
-                        self.sync_sign_in();
-                    }
-                });
-                ui.horizontal(|ui| {
-                    ui.label("Port");
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.port)
-                            .hint_text("auto")
-                            .desired_width(56.0),
+                let _ = ui.selectable_label(true, "Universal Screens (this app)");
+                for (name, path, blurb) in SIBLING_APPS {
+                    ui.hyperlink_to(
+                        egui::RichText::new(*name).strong(),
+                        format!("{OPENSOURCE_ROOT}/{path}"),
                     );
-                    if ui.button("Apply").clicked() {
-                        self.start(ctx);
-                    }
-                });
-                ui.small("Blank = first free port.");
-                ui.separator();
-                let has_recent = !self.recent.lock().unwrap().is_empty();
-                if ui
-                    .add_enabled(has_recent, egui::Button::new("🗑  Clear recent connections"))
-                    .clicked()
-                {
-                    self.recent.lock().unwrap().clear();
-                    ui.close_menu();
+                    ui.label(egui::RichText::new(*blurb).weak().small());
                 }
                 ui.separator();
-                // Advanced — the same category the web apps gained on
-                // 2026-08-29, in the same place in the same menu, holding the
-                // same "About this app". The panel itself is shared (host-ui),
-                // so the two hosts cannot drift apart on what the app claims.
-                //
-                // ⚠️ APP_VERSION is passed IN. It is env!("CARGO_PKG_VERSION"),
-                // which resolves against the crate being compiled — read inside
-                // host-ui it would report host-ui's version, not this host's.
-                ui.menu_button("⚙  Advanced", |ui| {
-                    // The knowledge base sits above About, which stays last,
-                    // as in the web apps' Advanced menu.
-                    if ui.button("📖  Knowledge base").clicked() {
-                        self.knowledge.open();
-                        ui.close_menu();
-                    }
-                    ui.menu_button("ℹ  About this app", |ui| {
-                        about_panel(ui, APP_VERSION);
-                    });
-                });
+                ui.hyperlink_to("Browse the suite ↗", OPENSOURCE_URL);
             });
+            look::nav_title_chevron(ui, title.response.rect, title.inner.is_some());
 
+            // Right: the Actions pill, then the UNI·SIM mark at the far end.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                // UNI·SIM mark → "what's new" popup.
                 let mark = if let Some(id) = logo {
                     ui.add(
                         egui::ImageButton::new(egui::load::SizedTexture::new(
                             id,
-                            egui::vec2(20.0, 20.0),
+                            egui::vec2(22.0, 22.0),
                         ))
                         .frame(false),
                     )
@@ -844,8 +905,7 @@ impl HostApp {
                     |ui| {
                         ui.set_min_width(230.0);
                         ui.label(
-                            egui::RichText::new(format!("Universal Screens v{APP_VERSION}"))
-                                .strong(),
+                            egui::RichText::new(format!("Universal Screens v{APP_VERSION}")).strong(),
                         );
                         ui.separator();
                         for line in CHANGELOG {
@@ -859,54 +919,80 @@ impl HostApp {
                         ui.hyperlink_to("See all changes ↗", CHANGELOG_URL);
                     },
                 );
+                ui.add_space(6.0);
 
-                sep_dot(ui, dark);
-                // The trigger is the avatar disc rather than the word "Profile":
-                // the suite's web chrome puts UserProfile behind a circular
-                // avatar, and this bar is meant to read as that same navbar.
-                // menu_custom_button, not menu_button, because the trigger is a
-                // frameless image — menu_button would draw a button box round it.
-                let profile_btn = match avatar {
-                    Some(id) => egui::Button::image(egui::Image::from_texture(
-                        egui::load::SizedTexture::new(id, egui::vec2(24.0, 24.0)),
-                    ))
-                    .frame(false),
-                    // Only reachable if the texture upload failed. A word is a
-                    // worse trigger than a disc but an infinitely better one
-                    // than nothing at all, which is what an Image with no
-                    // texture would render.
-                    None => egui::Button::new("Profile").frame(false),
-                };
-                egui::menu::menu_custom_button(ui, profile_btn, |ui| {
-                    let mut dark = self.dark_mode.unwrap_or(ui.visuals().dark_mode);
-                    if ui.checkbox(&mut dark, "🌙  Dark mode").changed() {
-                        self.dark_mode = Some(dark);
-                    }
-                    if ui.button("Follow system theme").clicked() {
-                        self.dark_mode = None;
-                        ui.close_menu();
-                    }
-                    ui.separator();
-                    ui.menu_button("🌐  Language", |ui| {
-                        let _ = ui.selectable_label(true, "English");
-                        ui.add_enabled(false, egui::Button::new("More coming soon"));
-                    });
-                    ui.separator();
-                    let mut dont = !self.auto_connect;
-                    if ui.checkbox(&mut dont, "Don't connect automatically").changed() {
-                        self.auto_connect = !dont;
-                    }
-                    ui.separator();
-                    // Optional, and identity-only on a host — see
-                    // host-ui/account.rs for why there is nothing here to sync.
-                    account_menu_row(ui, &mut self.account);
-                })
-                .response
-                // The disc carries no text, so without this the control is
-                // unnameable — nothing on hover, nothing for assistive tech.
-                .on_hover_text("Profile & tuning");
+                // The pill. egui's menus take only a plain Button as their
+                // trigger, so the pill is drawn here and handed to the same
+                // menu machinery `menu_button` uses (BarState), which keeps
+                // the click-to-open, click-outside-to-close behaviour. Whether
+                // the menu is open is remembered from the last frame, for the
+                // pill's open look.
+                let open_id = ui.make_persistent_id("actions_pill_open");
+                let was_open = ui.ctx().data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
+                let pill = look::nav_pill(ui, "Actions", was_open).on_hover_text("Actions & Tune this app");
+                let bar_id = ui.make_persistent_id("actions_pill_bar");
+                let mut bar = egui::menu::BarState::load(ui.ctx(), bar_id);
+                let shown = bar.bar_menu(&pill, |ui| {
+                    ui.set_min_width(230.0);
+                    self.actions_menu(ctx, ui);
+                });
+                bar.store(ui.ctx(), bar_id);
+                ui.ctx().data_mut(|d| d.insert_temp(open_id, shown.is_some()));
             });
         });
+    }
+
+    /// The pill's menu: the host's actions, then the account and Tune this app.
+    fn actions_menu(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
+        if self.running {
+            // Restart re-reads the network (new Wi-Fi / IP) and rebinds in
+            // one click — start() stops first. (Closing the window stops it.)
+            if ui.button("🔄  Restart host").clicked() {
+                self.start(ctx);
+                ui.close_menu();
+            }
+        } else if ui.button("▶  Start hosting").clicked() {
+            self.start(ctx);
+            ui.close_menu();
+        }
+        if ui.button("🔁  Regenerate PIN").clicked() {
+            self.pin = gen_pin();
+            // A regenerated PIN is a random one, so it stops being "your
+            // own" — otherwise the old one would come back next start.
+            self.own_pin = None;
+            if self.running {
+                self.start(ctx); // restart so the new PIN is enforced
+            }
+            ui.close_menu();
+        }
+        // Parts open on a click, never on hover (James, 2026-12-21): "Use my
+        // own PIN" opens in place, "Paired devices" opens its window, and the
+        // rest lives in Tune this app.
+        if ui.button(if self.own_pin_open { "🔑  Use my own PIN  ▾" } else { "🔑  Use my own PIN  ›" }).clicked() {
+            self.own_pin_open = !self.own_pin_open;
+        }
+        if self.own_pin_open {
+            ui.indent("own-pin", |ui| {
+                if let Some(change) = self.own_pin_editor.ui(ui, self.own_pin) {
+                    self.apply_own_pin(change, ctx);
+                    self.own_pin_open = false;
+                    ui.close_menu();
+                }
+            });
+        }
+        if ui.button("🔗  Paired devices…").clicked() {
+            extender_host_ui::request_manage_paired();
+            ui.close_menu();
+        }
+        ui.separator();
+        // Optional, and identity-only on a host — see host-ui/account.rs for
+        // why there is nothing here to sync.
+        account_menu_row(ui, &mut self.account);
+        ui.separator();
+        if ui.button("🎛  Tune this app…").clicked() {
+            self.tune_open = true;
+            ui.close_menu();
+        }
     }
 
     /// Lists the virtual displays created for second-screen sessions, and lets the
@@ -1066,7 +1152,9 @@ impl eframe::App for HostApp {
         // The sign-in window, when the profile menu's account row opened it.
         // Draws nothing otherwise, and drains its worker thread either way.
         show_account_window(ctx, &mut self.account);
-        // The knowledge base, when Actions ▸ Advanced opened it.
+        // Tune this app, from the Actions pill.
+        self.show_tune(ctx);
+        // The knowledge base, when Tune this app opened it.
         show_knowledge_window(ctx, &mut self.knowledge);
         // "Allow easy connect?" for a device that just paired with the code.
         if show_easy_connect_question(ctx, "from anywhere on your network, even when this window is closed").is_some() {
@@ -1106,84 +1194,6 @@ impl eframe::App for HostApp {
                 let y = ui.max_rect().bottom() + 6.0;
                 let screen = ctx.screen_rect();
                 ui.painter().hline(screen.x_range(), y, egui::Stroke::new(1.0_f32, border));
-            });
-
-        // Footer: "With ❤ from UNISIM.co.uk" + security info button.
-        egui::TopBottomPanel::bottom("footer")
-            .exact_height(36.0)
-            .frame(
-                egui::Frame::none()
-                    .fill(look::bar_surface(dark))
-                    .inner_margin(egui::Margin { left: 16.0, right: 12.0, top: 6.0, bottom: 6.0 })
-                    .stroke(egui::Stroke::NONE),
-            )
-            .show_separator_line(false)
-            .show(ctx, |ui| {
-                let y = ui.max_rect().top() - 6.0;
-                let screen = ctx.screen_rect();
-                ui.painter().hline(screen.x_range(), y, egui::Stroke::new(1.0_f32, border));
-
-                let muted = if dark {
-                    egui::Color32::from_rgb(0x9a, 0x9a, 0xa6)
-                } else {
-                    egui::Color32::from_rgb(0x6b, 0x6b, 0x76)
-                };
-                ui.horizontal(|ui| {
-                    let btn_w = 28.0;
-                    ui.add_space(btn_w);
-                    let remaining = ui.available_width() - btn_w;
-                    ui.allocate_ui(egui::vec2(remaining, ui.available_height()), |ui| {
-                        ui.centered_and_justified(|ui| {
-                            ui.hyperlink_to(
-                                egui::RichText::new("With \u{2764} from UNISIM.co.uk")
-                                    .color(muted)
-                                    .size(12.0),
-                                "https://opensource.unisim.co.uk",
-                            );
-                        });
-                    });
-                    let lock = ui.button("\u{1f512}").on_hover_text("Security");
-                    let lock_popup = ui.make_persistent_id("security_popup");
-                    if lock.clicked() {
-                        ui.memory_mut(|m| m.toggle_popup(lock_popup));
-                    }
-                    egui::popup::popup_below_widget(
-                        ui,
-                        lock_popup,
-                        &lock,
-                        egui::PopupCloseBehavior::CloseOnClickOutside,
-                        |ui| {
-                            ui.set_max_width(320.0);
-                            ui.label(
-                                egui::RichText::new("\u{1f512}  Security").strong().size(15.0),
-                            );
-                            ui.separator();
-                            ui.label(egui::RichText::new("What's protected").strong());
-                            ui.label("• A 4-digit pairing PIN is required to connect; scanning the QR fills it in automatically.");
-                            ui.label("• The PIN changes every time the host starts, unless you choose your own in the Actions menu.");
-                            ui.label("• The host only accepts connections while it is running. Once a device has easy connect, closing this window keeps it running in the Dock: quit it from the Dock to stop.");
-                            // ⚠️ CORRECTED 2026-08-29 — see the twin comment in
-                            // host-windows. The old bullets said the traffic was
-                            // unencrypted and the PIN "not encryption"; both
-                            // stopped being true on 2026-08-26 when the Noise
-                            // tunnel landed, and both contradicted the new About
-                            // panel in the same menu.
-                            ui.label("• The connection is encrypted end to end, with your PIN as the key, so nobody else on the network can read the screen or the keystrokes.");
-                            // Keep in step with extender_transport::guard.
-                            ui.label("• After three wrong PINs in a row the host stops accepting connections for a while (1 second, doubling each time, up to 5 minutes), so the PIN can't be guessed quickly.");
-                            ui.add_space(8.0);
-                            ui.label(egui::RichText::new("Not fully locked down").strong());
-                            ui.label("• The PIN is what the encryption is built on, so anyone who has it (or sees the QR) can connect and control this Mac.");
-                            ui.label("• An old client that predates the encryption can still connect in plaintext; the host logs a warning when one does.");
-                            ui.label("• A PIN you chose keeps working until you change it, for anyone who has learned it.");
-                            ui.label("• That pause is for everyone: while someone keeps guessing, your own devices have to wait too.");
-                            ui.label("• A device you allow easy connect can connect without the PIN whenever the host is running, so allow only your own, and untick it under Paired devices if it is lost.");
-                            ui.label("• The host listens on all network interfaces on its port.");
-                            ui.add_space(6.0);
-                            ui.small("Tip: regenerate the PIN (Actions menu) after sharing your screen.");
-                        },
-                    );
-                });
             });
 
         let page = look::page(dark);

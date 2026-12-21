@@ -1,6 +1,19 @@
 # Claude session handover
 
-Newest entry first. Each dated `## Update — 2026-12-21 (tap-to-click: iPhone and Mac host done)
+Newest entry first. Each dated `## Update` overrides anything older that conflicts.
+
+## Update — 2026-12-21 (Mac host: the website navbar and Tune this app, as Windows b8ec089)
+
+- **Mac host (`crates/host-macos/src/gui.rs`)**, the same as the Windows and Linux hosts in `b8ec089`/`e76e757`. James approved both on Windows.
+  - **Top bar:** app icon + "Universal Screens ⌄" (`look::nav_title`, suite switcher) on the left. On the right: the slanted "Actions ⌄" pill (`look::nav_pill` through `BarState`) and the UNI·SIM mark (what's new). The avatar profile menu and the old Actions menu are gone, and so is `qr::profile_avatar_image`.
+  - **The pill's one menu (`actions_menu`):** Restart/Start, Regenerate PIN, Use my own PIN (opens in place on a click), Paired devices… (`request_manage_paired`, the shared window, "in the Dock"), the account row, Tune this app….
+  - **Tune this app window:** Appearance, Language, Connecting (auto-connect, port, clear recent), Security (fold), Recent connections (with Rename), Another computer, Remote access, Virtual displays (only while there are none; the list stays on the home screen while there are some), Advanced (knowledge base, About).
+  - The home screen's Advanced fold is gone. A Nearby row's "Show here" opens Tune and scrolls to Another computer.
+  - The footer (heart link + 🔒 Security popup) is gone too: Security lives in Tune, as on Windows.
+- **Checks:** host-ui 61 and host-macos 12 tests pass; clippy shows only old warnings.
+- **Installed** signed in /Applications under the standing yes (same designated requirement, previous build in `~/unisim-backups/`). Not seen on screen: `screencapture` couldn't read the window this time.
+
+## Update — 2026-12-21 (tap-to-click: iPhone and Mac host done)
 
 - **`92ffe89`:** the Mac host writes `Message::PointerFollowsTaps` right after StreamStart for a mirror session when `sends_pointer_follows(version)`. It already placed the pointer on `Input::MouseMove`. The iPhone (`ExtenderSession` `onPointerFollowsTaps`, `sendMouseMove`) sets `pointerFollows` in StreamView. When that's set, a quick one-finger tap in `RemoteSurfaceView` maps where the finger landed to 0..1 of the picture (`pictureSpot`: aspect-fit, scale about the centre, offset), sends the absolute move, then clicks. A tap on the bars clicks nothing. Without the message it clicks where the pointer is, as before. The hint reads "Tap to click there · drag to move the pointer · two fingers to zoom or scroll".
 - **Installed:** iPhone JPM Debug (xcframework rebuilt for v13), and the signed Mac app in /Applications under the standing yes (previous backed up in `~/unisim-backups/`). Not yet tried by James against SPECTRE or the Mac.
