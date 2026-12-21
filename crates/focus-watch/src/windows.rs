@@ -5,8 +5,10 @@
 use windows::core::Interface;
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
 use windows::Win32::UI::Accessibility::{
-    CUIAutomation, IUIAutomation, IUIAutomation2, IUIAutomationElement, IUIAutomationValuePattern,
-    UIA_DocumentControlTypeId, UIA_EditControlTypeId, UIA_ValuePatternId,
+    CUIAutomation, IUIAutomation, IUIAutomation2, IUIAutomationElement,
+    IUIAutomationLegacyIAccessiblePattern, IUIAutomationTextPattern, IUIAutomationValuePattern,
+    UIA_DocumentControlTypeId, UIA_EditControlTypeId, UIA_LegacyIAccessiblePatternId, UIA_TextPatternId,
+    UIA_ValuePatternId,
 };
 
 use crate::{Focused, Rect};
@@ -58,7 +60,28 @@ fn is_text_input(element: &IUIAutomationElement) -> bool {
     if kind == UIA_EditControlTypeId {
         return !read_only(element).unwrap_or(false);
     }
-    kind == UIA_DocumentControlTypeId && read_only(element) == Some(false)
+    if kind != UIA_DocumentControlTypeId {
+        return false;
+    }
+    match read_only(element) {
+        Some(flag) => !flag,
+        // Some editors (Windows 11 Notepad's rich edit, Word) give their page no
+        // value to carry the flag. Text they can say plus no read-only state in
+        // the older accessibility layer is the next best sign of a typing place.
+        None => has_text(element) && legacy_read_only(element) == Some(false),
+    }
+}
+
+fn has_text(element: &IUIAutomationElement) -> bool {
+    unsafe { element.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId) }.is_ok()
+}
+
+/// MSAA's STATE_SYSTEM_READONLY, through UI Automation's bridge to it.
+fn legacy_read_only(element: &IUIAutomationElement) -> Option<bool> {
+    const STATE_SYSTEM_READONLY: u32 = 0x40;
+    let legacy: IUIAutomationLegacyIAccessiblePattern =
+        unsafe { element.GetCurrentPatternAs(UIA_LegacyIAccessiblePatternId) }.ok()?;
+    unsafe { legacy.CurrentState() }.ok().map(|state| state & STATE_SYSTEM_READONLY != 0)
 }
 
 /// The element's read-only flag, where it has a value to say it with.

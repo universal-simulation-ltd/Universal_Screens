@@ -1,6 +1,11 @@
 # Claude session handover
 
-Newest entry first. Each dated `## Update` overrides anything older that conflicts.
+Newest entry first. Each dated `## Update — 2026-12-21 (Windows text-field check: Notepad/Word fallback)
+
+- `crates/focus-watch/src/windows.rs`: a Document with no ValuePattern (Windows 11 Notepad, Word, per the SPECTRE session's warning) now counts as a typing place when it has a TextPattern and its LegacyIAccessible state lacks STATE_SYSTEM_READONLY. Documents that do carry a ValuePattern (Edge/Chromium pages) still go by its read-only flag. Compiles for x86_64-pc-windows-msvc; not yet run on a real PC.
+- Next: SPECTRE pulls, rebuilds (`.\scripts\build-installer.ps1`), and James does the iPhone tap test on an unlocked PC: Notepad, Edge address bar, Word, then a toolbar or blank area (should not open the keyboard), and a read-only Edge page body (should not).
+
+## Update` overrides anything older that conflicts.
 A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top.
 
