@@ -1,6 +1,15 @@
 # Claude session handover
 
-Newest entry first. Each dated `## Update — 2026-12-21 (Windows text-field keyboard confirmed; Mac reinstalled with the slim scroll bar)
+Newest entry first. Each dated `## Update — 2026-12-21 (Remote control: a tap clicks where the finger is — protocol v13; Windows, Linux, Android done, iOS + Mac host to do)
+
+James: every time he taps a text field in Remote control he first forgets it's a trackpad. Agreed: a quick one-finger tap clicks where the finger is; a one-finger drag still moves the pointer relatively (fine moves); two fingers unchanged; a tap on the letterbox bars clicks nothing. `8fad49c`:
+- **Protocol v13**: `Message::PointerFollowsTaps` (postcard 7), sent once after `StreamStart` to v13+ clients (`sends_pointer_follows`): "this host puts its pointer where `Input::MouseMove` says". `protocol::place_on_screen` maps 0..1 to the streamed screen's pixels (tested). Before v13 the Windows and Linux hosts ignored `MouseMove`, which is why the phones were trackpad-only.
+- **Windows host**: `stream::Placement` (capture rect, filled by the stream thread) → `SetCursorPos`. Built, tests pass, installed on SPECTRE (0.4.9, no bump), not yet tried from a phone.
+- **Linux host**: same, by X `WarpPointer` (`capture::warp_pointer`), not an absolute uinput device (X11/libinput would treat that as a touchscreen). Not built locally (Docker down): CI.
+- **Android**: kind 7 → `pointerFollows`; a quick tap maps through letterbox, zoom and pan (`onPicture`), sends `sendMouseMove` then the click; new hint. Compiles; not run on a device.
+- **To do (Mac session asked)**: Mac host sends `PointerFollowsTaps` (it already honours `MouseMove`); iOS handles `EXTENDER_EVENT_POINTER_FOLLOWS_TAPS` (its `default:` ignores it meanwhile) and does the same tap mapping. Changelog entry once iOS is in.
+
+## Update — 2026-12-21 (Windows text-field keyboard confirmed; Mac reinstalled with the slim scroll bar)
 
 - **Windows confirmed on SPECTRE (ab5ec54):** James's iPhone tap test "seems to work fine". UIA probe at 150%: Notepad is a Document with no ValuePattern, TextPattern yes, legacy state without 0x40, so the fallback counts it. Edge address bar, Start search and the Claude desktop prompt are Edits that aren't read-only. The Edge page body is a read-only Document and a toolbar button has no patterns, so neither counts. Word untested. Headless CLI DPI fix (c486dcb) untested on the PC.
 - **Mac:** signed build of 5e4c2c3 (the Windows session's slim overlay scroll bar for all three hosts) installed in /Applications under the standing yes. Designated requirement matched; the previous app is backed up in `~/unisim-backups/`; it reopened fine.
