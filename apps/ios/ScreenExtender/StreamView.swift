@@ -51,6 +51,9 @@ struct StreamView: View {
     @State private var focusRect: CGRect?
     /// Remote control's picture area, kept to zoom to `focusRect` in it.
     @State private var pictureArea: CGSize = .zero
+    /// Remote control: the host places its pointer on an absolute move (v13),
+    /// so a quick tap clicks where the finger is, not where the pointer was.
+    @State private var pointerFollows = false
     /// The zoom before the keyboard came up, put back when it goes away.
     @State private var zoomBeforeTyping: (scale: CGFloat, offset: CGSize)?
 
@@ -79,7 +82,8 @@ struct StreamView: View {
                         ZStack {
                             picture(in: area)
                             RemoteSurface(session: session, videoSize: videoSize, videoAspect: videoAspect,
-                                          scale: scale, offset: offset, leftHeld: leftHeld) { s, o in
+                                          scale: scale, offset: offset, leftHeld: leftHeld,
+                                          pointerFollows: pointerFollows) { s, o in
                                 scale = s
                                 offset = o
                             }
@@ -145,7 +149,7 @@ struct StreamView: View {
                 // keyboard up, as tapping a field on the phone itself does
                 // (James, 2026-12-20). The zoom to the field follows from it.
                 if forwardInput, !typing { typing = true }
-            })
+            }, onPointerFollowsTaps: { pointerFollows = true })
             .aspectRatio(videoAspect, contentMode: .fit)
             .scaleEffect(effScale)
             .offset(effOffset)
@@ -284,7 +288,9 @@ struct StreamView: View {
                 .buttonStyle(.plain)
             }
             if showHint && !leftHeld {
-                Text("Drag to move · tap to click · two fingers to zoom or scroll")
+                Text(pointerFollows
+                     ? "Tap to click there · drag to move the pointer · two fingers to zoom or scroll"
+                     : "Drag to move · tap to click · two fingers to zoom or scroll")
                     .font(.caption2)
                     .foregroundStyle(.white.opacity(0.8))
                     .padding(.horizontal, 10).padding(.vertical, 4)
@@ -424,6 +430,8 @@ private struct VideoLayerView: UIViewRepresentable {
     var onFocus: (CGRect?) -> Void = { _ in }
     /// Called on the main queue when a click put the cursor in a text field.
     var onOpenKeyboard: () -> Void = {}
+    /// Called on the main queue when the host says a tap may place its pointer.
+    var onPointerFollowsTaps: () -> Void = {}
 
     func makeUIView(context: Context) -> SampleBufferView {
         let view = SampleBufferView()
@@ -441,6 +449,7 @@ private struct VideoLayerView: UIViewRepresentable {
         }
         sink.onFocus = onFocus
         sink.onOpenKeyboard = onOpenKeyboard
+        sink.onPointerFollowsTaps = onPointerFollowsTaps
         sink.onFrame = { [weak view] data, keyframe, pts in
             view?.decoder?.decode(annexB: data, keyframe: keyframe, ptsValue: pts)
         }
@@ -475,6 +484,7 @@ private struct RemoteSurface: UIViewRepresentable {
     let scale: CGFloat
     let offset: CGSize
     let leftHeld: Bool
+    let pointerFollows: Bool
     let onTransform: (CGFloat, CGSize) -> Void
 
     func makeUIView(context: Context) -> RemoteSurfaceView {
@@ -490,6 +500,7 @@ private struct RemoteSurface: UIViewRepresentable {
         view.videoSize = videoSize
         view.videoAspect = videoAspect
         view.leftHeld = leftHeld
+        view.pointerFollows = pointerFollows
         view.onTransform = onTransform
         // Mid-gesture the view's own zoom is the truth (SwiftUI's copy lags a
         // frame behind); otherwise take SwiftUI's, e.g. after "Reset zoom".
@@ -507,18 +518,22 @@ private struct RemoteSurface: UIViewRepresentable {
 ///    picture, scaled so the pointer crosses as much of the host's screen as the
 ///    finger crosses of the picture (so it gets finer as you zoom in);
 ///  • a **quick tap** left-clicks (skipped while Left is held), a quick
-///    **two-finger tap** right-clicks;
+///    **two-finger tap** right-clicks. From a v13 host on (`pointerFollows`)
+///    the tap first puts the pointer where the finger landed (James,
+///    2026-12-21: he kept tapping a field as if it were the phone's own); a
+///    tap on the black bars beside the picture clicks nothing;
 ///  • **two fingers** pinch to zoom and drag to pan the picture on the phone only
 ///    — or, at 1×, drag to scroll the host. Nothing is clicked while zooming or
 ///    panning. Which one a gesture is gets decided early and kept.
 ///
-/// It is all relative motion, buttons and scroll, which every host injects;
-/// touches and absolute positions reach only the Mac host, so they aren't used.
+/// Otherwise it is relative motion, buttons and scroll, which every host
+/// injects; an absolute move is sent only to a host that said it places it.
 final class RemoteSurfaceView: UIView {
     var session: ExtenderSession?
     var videoSize: CGSize = .zero
     var videoAspect: CGFloat?
     var leftHeld = false
+    var pointerFollows = false
     var onTransform: ((CGFloat, CGSize) -> Void)?
     var scale: CGFloat = 1
     var offset: CGSize = .zero
@@ -536,6 +551,8 @@ final class RemoteSurfaceView: UIView {
     private let scrollDivisor: CGFloat = 40
 
     private var lastPositions: [UITouch: CGPoint] = [:]
+    /// Where the gesture's first finger landed: a tap clicks there.
+    private var startPoint: CGPoint = .zero
     private var startTime: CFTimeInterval = 0
     private var moved: CGFloat = 0
     private var maxPointers = 0
@@ -564,6 +581,7 @@ final class RemoteSurfaceView: UIView {
         if before == 0 {
             // First finger of a new gesture.
             lastPositions.removeAll()
+            startPoint = touches.first?.location(in: self) ?? .zero
             startTime = CACurrentMediaTime()
             moved = 0
             maxPointers = 0
@@ -630,6 +648,13 @@ final class RemoteSurfaceView: UIView {
             if maxPointers >= 2 {
                 click(1)
             } else if !leftHeld {
+                guard pointerFollows else { return click(0) }
+                // On the picture: the pointer there, then the click. On the
+                // black bars beside it: nothing.
+                guard let at = pictureSpot(startPoint) else { return }
+                session?.sendMouseMove(x: Float(at.x), y: Float(at.y))
+                carryX = 0
+                carryY = 0
                 click(0)
             }
         }
@@ -647,6 +672,20 @@ final class RemoteSurfaceView: UIView {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         session?.sendMouseButton(button: button, pressed: true)
         session?.sendMouseButton(button: button, pressed: false)
+    }
+
+    /// Where `point` falls on the picture, 0...1 from its top left, at the
+    /// current zoom and pan; nil off the picture. The picture is aspect-fit
+    /// into this view, scaled about the view's centre and moved by `offset`.
+    private func pictureSpot(_ point: CGPoint) -> CGPoint? {
+        let fit = fittedSize()
+        let w = fit.width * scale
+        let h = fit.height * scale
+        guard w > 0, h > 0 else { return nil }
+        let x = (point.x - (bounds.midX + offset.width - w / 2)) / w
+        let y = (point.y - (bounds.midY + offset.height - h / 2)) / h
+        guard (0...1).contains(x), (0...1).contains(y) else { return nil }
+        return CGPoint(x: x, y: y)
     }
 
     /// The picture's on-screen size at 1× — aspect-fit into this view, which covers

@@ -143,7 +143,10 @@ pub(crate) fn serve_session(
             let focus = mirror && protocol::sends_focus(client_version);
             // And, once a click lands in a text field, ask for its keyboard.
             let keyboard = mirror && protocol::sends_keyboard(client_version);
-            let result = serve_video(stream, id, size, bounds, device, focus, keyboard);
+            // A tap on the picture clicks where the finger is (v13): the phone
+            // sends an absolute move first, which receive_and_inject places.
+            let follows = mirror && protocol::sends_pointer_follows(client_version);
+            let result = serve_video(stream, id, size, bounds, device, focus, keyboard, follows);
             if mode == CaptureMode::VirtualDisplay {
                 remove_display(vdisplays, id);
                 println!("removed virtual display {id}: its device disconnected");
@@ -190,6 +193,7 @@ fn serve_video(
     device: Option<String>,
     focus: bool,
     keyboard: bool,
+    follows: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let _ = stream.set_nodelay(true);
     let content = SCShareableContent::get()?;
@@ -294,7 +298,7 @@ fn serve_video(
     };
 
     sc.start_capture()?;
-    let result = stream_to_client(stream, &rx, width, height, &dead, &gone, watcher.as_deref(), target_id);
+    let result = stream_to_client(stream, &rx, width, height, &dead, &gone, watcher.as_deref(), target_id, follows);
     let _ = sc.stop_capture();
     // Barrier: an empty block on the serial capture queue can only run once
     // every already-queued sample callback has finished, so after this returns
@@ -615,6 +619,7 @@ fn stream_to_client(
     gone: &AtomicBool,
     focus: Option<&extender_focus_watch::Watcher>,
     target_id: u32,
+    follows: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     // A client that vanished (Wi-Fi off, lid shut) never closes the socket, and
     // the session cleared its timeouts after the handshake. Video flows
@@ -675,6 +680,9 @@ fn stream_to_client(
             let start =
                 Message::StreamStart { width, height, codec: WireCodec::H264, parameter_sets };
             if protocol::write_framed(&mut out, &start).is_err() {
+                return Ok(());
+            }
+            if follows && protocol::write_framed(&mut out, &Message::PointerFollowsTaps).is_err() {
                 return Ok(());
             }
             started = true;

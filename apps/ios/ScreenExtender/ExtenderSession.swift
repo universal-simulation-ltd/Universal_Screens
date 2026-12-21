@@ -75,6 +75,9 @@ final class ExtenderSession {
         /// A click put the cursor in a text field on the computer: bring up
         /// the keyboard. Hosts from v12 on.
         var onOpenKeyboard: () -> Void = {}
+        /// The host puts its pointer where an absolute move says, so a tap
+        /// can click where the finger is (Remote control). Hosts from v13 on.
+        var onPointerFollowsTaps: () -> Void = {}
         var onEnded: () -> Void = {}
     }
 
@@ -109,6 +112,8 @@ final class ExtenderSession {
                     DispatchQueue.main.async { sink.onFocus(rect) }
                 case EXTENDER_EVENT_OPEN_KEYBOARD:
                     DispatchQueue.main.async { sink.onOpenKeyboard() }
+                case EXTENDER_EVENT_POINTER_FOLLOWS_TAPS:
+                    DispatchQueue.main.async { sink.onPointerFollowsTaps() }
                 default:
                     break // unknown event kind
                 }
@@ -138,6 +143,12 @@ final class ExtenderSession {
     func sendTouch(id: UInt32, phase: ExtenderTouchPhase, x: Float, y: Float) {
         guard let handle else { return }
         extender_send_touch(handle, id, phase, x, y)
+    }
+
+    /// The pointer to a place on the picture, 0...1 from its top left.
+    func sendMouseMove(x: Float, y: Float) {
+        guard let handle else { return }
+        extender_send_mouse_move(handle, x, y)
     }
 
     func sendMouseMoveRelative(dx: Float, dy: Float) {
