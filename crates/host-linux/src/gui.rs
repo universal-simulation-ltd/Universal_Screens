@@ -287,15 +287,15 @@ impl eframe::App for HostApp {
             }
         }
         egui::TopBottomPanel::top("bar")
-            .exact_height(56.0)
+            .exact_height(look::NAVBAR_HEIGHT)
             .frame(
                 egui::Frame::none()
                     .fill(look::bar_surface(dark))
-                    .inner_margin(egui::Margin { left: 20.0, right: 12.0, top: 6.0, bottom: 6.0 }),
+                    .inner_margin(look::navbar_margin(20.0, 12.0)),
             )
             .show_separator_line(false)
             .show(ctx, |ui| {
-                let y = ui.max_rect().bottom() + 6.0;
+                let y = ui.max_rect().bottom() + look::NAVBAR_BOTTOM;
                 ui.painter().hline(ctx.screen_rect().x_range(), y, egui::Stroke::new(1.0_f32, look::bar_border(dark)));
                 ui.horizontal_centered(|ui| {
                     if let Some(tex) = &self.bar_logo {

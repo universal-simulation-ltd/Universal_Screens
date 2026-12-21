@@ -108,6 +108,34 @@ fn faded(c: Color32, alpha: f32) -> Color32 {
 pub fn bar_surface(dark: bool) -> Color32 {
     if dark { Color32::from_rgb(0x0f, 0x17, 0x2a) } else { Color32::WHITE }
 }
+/// The top bar's size. The brand strip (5pt, painted over the top of the
+/// window) gets clear space under it before the bar's contents start, and
+/// the row is centred in what is left (James, 2026-12-21: "a bit of padding
+/// between top bar and lightbar, middle valign the items").
+pub const NAVBAR_HEIGHT: f32 = 64.0;
+pub const NAVBAR_TOP: f32 = 14.0;
+pub const NAVBAR_BOTTOM: f32 = 8.0;
+
+/// The bar's frame margins, with the given sides.
+pub fn navbar_margin(left: f32, right: f32) -> egui::Margin {
+    egui::Margin { left, right, top: NAVBAR_TOP, bottom: NAVBAR_BOTTOM }
+}
+
+/// One bar row, every item centred on the bar's middle line. egui's
+/// `menu::bar` is only one button tall, so a taller item (the Actions pill)
+/// grew it downwards and left the icon and title riding high.
+pub fn navbar_row<R>(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R> {
+    ui.horizontal_centered(|ui| {
+        let style = ui.style_mut();
+        style.spacing.button_padding = egui::vec2(2.0, 0.0);
+        style.visuals.widgets.active.bg_stroke = egui::Stroke::NONE;
+        style.visuals.widgets.hovered.bg_stroke = egui::Stroke::NONE;
+        style.visuals.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+        style.visuals.widgets.inactive.bg_stroke = egui::Stroke::NONE;
+        add_contents(ui)
+    })
+}
+
 pub fn bar_border(dark: bool) -> Color32 {
     if dark { Color32::from_rgb(0x1e, 0x29, 0x3b) } else { Color32::from_rgb(0xe2, 0xe8, 0xf0) }
 }

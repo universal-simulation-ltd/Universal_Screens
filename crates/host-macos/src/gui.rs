@@ -853,7 +853,7 @@ impl HostApp {
         let dark = ui.visuals().dark_mode;
         style_navbar(ui, dark);
 
-        egui::menu::bar(ui, |ui| {
+        look::navbar_row(ui, |ui| {
             // Left: the app's icon and "Universal Screens ⌄", the suite switcher.
             if let Some(id) = app_logo {
                 ui.add(egui::Image::from_texture(egui::load::SizedTexture::new(
@@ -1176,22 +1176,17 @@ impl eframe::App for HostApp {
         look::apply_style(ctx);
         let border = look::bar_border(dark);
         egui::TopBottomPanel::top("navbar")
-            .exact_height(56.0)
+            .exact_height(look::NAVBAR_HEIGHT)
             .frame(
                 egui::Frame::none()
                     .fill(look::bar_surface(dark))
-                    .inner_margin(egui::Margin {
-                        left: 16.0,
-                        right: 12.0,
-                        top: 6.0,
-                        bottom: 6.0,
-                    })
+                    .inner_margin(look::navbar_margin(16.0, 12.0))
                     .stroke(egui::Stroke::NONE),
             )
             .show_separator_line(false)
             .show(ctx, |ui| {
                 self.show_navbar(ctx, ui);
-                let y = ui.max_rect().bottom() + 6.0;
+                let y = ui.max_rect().bottom() + look::NAVBAR_BOTTOM;
                 let screen = ctx.screen_rect();
                 ui.painter().hline(screen.x_range(), y, egui::Stroke::new(1.0_f32, border));
             });

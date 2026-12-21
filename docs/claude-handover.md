@@ -5,6 +5,12 @@ A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top. Insert below this paragraph: never anchor an insert on
 the string `## Update`, which first matches the backticked one in this sentence.
 
+## Update — 2026-12-21 (top bar: clear space under the orange strip, items centred)
+
+- James: "a bit of padding between top bar and lightbar, middle valign the items eg logo". The Actions pill touched the 5pt orange brand strip, and the icon and title sat higher than the pill.
+- `host-ui/src/look.rs`: `NAVBAR_HEIGHT` 64, `NAVBAR_TOP` 14, `NAVBAR_BOTTOM` 8, `navbar_margin(left, right)` and `navbar_row` (a `horizontal_centered` row with egui's menu-bar button style). egui's `menu::bar` is only one button tall, so a taller item grew it downwards; that was the misalignment.
+- Mac, Windows and Linux bars all use them. Mac built, signed and installed (standing yes). Windows and Linux can't be compiled on this Mac (winresource, x11rb, ring), so they are unbuilt: the change there is the same few lines.
+
 ## Update — 2026-12-21 (Windows and Linux: the website's navbar in egui, and Tune this app)
 
 James, today: "In menu, don't open sub menus automatically, only on click. Move the security info into tune this app (new) and move advanced items into tune this app also." Then: "Can the top bar use the SDK so it's same style and form as website?" Then "yes" to both moving the home screen's Advanced fold into Tune and redrawing the bar. The Mac half is the entry below (`e73e91e`); this is the Windows (SPECTRE) and Linux half.
