@@ -1,9 +1,10 @@
 //! The host control window (GUI mode). Aimed at a non-technical user: on launch
 //! it starts listening on the first free port and shows the address + branded QR
-//! to use on the phone. It also shows this PC's identity and a list of recent
-//! connections, each tagged with the device's platform icon. Settings and the
-//! rarer things (theme, port, auto-connect, security, the knowledge base, About)
-//! live in the Tune this app window; menus open their parts on a click.
+//! to use on the phone, this PC's identity and who is connected now. Settings
+//! and the rarer things (theme, port, auto-connect, security, recent
+//! connections, another computer's screen, remote access, the knowledge base,
+//! About) live in the Tune this app window. The top bar is drawn as the
+//! website's navbar, and its menus open their parts on a click.
 
 use std::net::{TcpListener, UdpSocket};
 use std::os::windows::process::CommandExt;
@@ -33,7 +34,7 @@ use extender_host_ui::{
     account_menu_row, show_account_window, UserAccount,
     show_knowledge_window, KnowledgeReader, KB_LANGUAGE_KEY,
     about_panel, connect_url, device_icon, first_free_port, gen_pin,
-    paint_brand_strip, platform_display, platform_tag, sep_dot, startup_pin, style_navbar,
+    paint_brand_strip, platform_display, platform_tag, startup_pin, style_navbar,
     DeviceKind, OwnPinChange, OwnPinEditor, BASE_PORT, CHANGELOG, CHANGELOG_URL,
     OPENSOURCE_ROOT, OPENSOURCE_URL, OWN_PIN_KEY, RECENT_MAX, SIBLING_APPS, VIEWER_KEY,
 };
@@ -143,8 +144,6 @@ struct HostApp {
     logo: Option<egui::TextureHandle>,
     /// The Universal Screens app icon, lazily uploaded for the navbar product logo.
     app_logo: Option<egui::TextureHandle>,
-    /// The signed-out profile disc — painted once, then cached like the logos.
-    avatar: Option<egui::TextureHandle>,
     /// This PC's current Wi-Fi network (for the "join this network" step), if any.
     wifi: Option<crate::wifi::WifiInfo>,
     /// The Wi-Fi join QR, lazily built from `wifi`.
@@ -183,10 +182,9 @@ struct HostApp {
     qr_zoom_armed: bool,
     /// The app icon drawn large as the home screen's hero.
     hero_logo: Option<egui::TextureHandle>,
-    /// Whether the "Advanced" fold is open, and whether it should scroll into
-    /// view on the next frame (it was just opened, or a Nearby row filled it in).
-    show_advanced: bool,
-    reveal_advanced: bool,
+    /// Whether Tune this app should scroll "Another computer" into view on
+    /// the next frame (a Nearby row just filled it in).
+    reveal_viewer: bool,
 }
 
 impl HostApp {
@@ -253,7 +251,6 @@ impl HostApp {
             address: None,
             logo: None,
             app_logo: None,
-            avatar: None,
             wifi: crate::wifi::current_wifi(),
             wifi_qr: None,
             combined_qr: None,
@@ -277,8 +274,7 @@ impl HostApp {
             qr_zoom: None,
             qr_zoom_armed: false,
             hero_logo: None,
-            show_advanced: false,
-            reveal_advanced: false,
+            reveal_viewer: false,
         }
     }
 
@@ -461,8 +457,8 @@ impl HostApp {
     /// The home screen, laid out as the phone app's and the Mac host's (James,
     /// 2026-12-19: "make it look and feel more in keeping with the iPhone
     /// app"): a grouped grey page, the app icon and name as the hero, the code
-    /// in a white card, small grey capitals over each group, and the rarer
-    /// things folded under "Advanced". The look lives in host-ui's `look`.
+    /// in a white card, small grey capitals over each group. The rarer things
+    /// are in Tune this app. The look lives in host-ui's `look`.
     ///
     /// What only this host has stays: the plain Wi-Fi-join QR before hosting
     /// starts, a click on a QR to enlarge it, and the firewall fix, which comes
@@ -621,7 +617,7 @@ impl HostApp {
 
         // Nearby: other Universal Screens hosts on the network, as the phone
         // app lists them. A computer has no camera to scan with, so a click
-        // fills it in under Advanced to show its screen here.
+        // fills in "Another computer" in Tune this app to show its screen here.
         let nearby = self.discovered_peers.lock().unwrap().clone();
         if !nearby.is_empty() {
             look::group_label(ui, "Nearby");
@@ -629,8 +625,8 @@ impl HostApp {
                 let addr = format!("{}:{}", peer.addr, peer.port);
                 if look::row_card(ui, &addr, Icon::Nearby, &peer.name, &addr, Some("Show here")).clicked() {
                     self.viewer.choose(&peer.addr, peer.port);
-                    self.show_advanced = true;
-                    self.reveal_advanced = true;
+                    self.tune_open = true;
+                    self.reveal_viewer = true;
                 }
             }
         }
@@ -660,54 +656,6 @@ impl HostApp {
             look::card(ui, |ui| self.sessions.rows_ui(ui));
         }
 
-        // "Advanced": the things most people never need, folded away, as on
-        // the phone.
-        ui.add_space(14.0);
-        ui.vertical_centered(|ui| {
-            if look::disclosure(ui, "Advanced", self.show_advanced).clicked() {
-                self.show_advanced = !self.show_advanced;
-                self.reveal_advanced = self.show_advanced;
-            }
-        });
-        if self.show_advanced {
-            let recent = self.recent.lock().unwrap().clone();
-            if !recent.is_empty() {
-                look::group_label(ui, "Recent connections");
-                look::card(ui, |ui| {
-                    for conn in recent.iter().take(3) {
-                        ui.horizontal(|ui| {
-                            device_icon(ui, DeviceKind::from_tag(&conn.platform), 18.0);
-                            ui.vertical(|ui| {
-                                ui.label(
-                                    egui::RichText::new(platform_display(&conn.platform))
-                                        .font(look::bold(15.0))
-                                        .color(look::ink(dark)),
-                                );
-                                ui.label(egui::RichText::new(conn.peer.as_str()).size(12.5).color(look::muted(dark)));
-                            });
-                        });
-                    }
-                });
-            }
-            look::group_label(ui, "Another computer");
-            look::card(ui, |ui| self.viewer.card_ui(ui));
-            look::group_label(ui, "Remote access");
-            look::card(ui, |ui| {
-                let port = if self.running {
-                    self.address
-                        .as_deref()
-                        .and_then(|a| a.rsplit_once(':'))
-                        .and_then(|(_, p)| p.parse::<u16>().ok())
-                } else {
-                    None
-                };
-                self.remote.ui(ui, port);
-            });
-            // The suite rule for folds: an opened one scrolls fully on screen.
-            if std::mem::take(&mut self.reveal_advanced) {
-                ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
-            }
-        }
         ui.add_space(18.0);
     }
 
@@ -819,12 +767,58 @@ impl HostApp {
             }
         });
 
-        // Advanced: the knowledge base, then About this app, which stays last,
-        // as in the web apps.
+        // Last, Advanced: the knowledge base, then About this app, which stays
+        // last, as in the web apps.
         //
         // ⚠️ APP_VERSION is passed IN. It is env!("CARGO_PKG_VERSION"), which
         // resolves against the crate being compiled — read inside host-ui it
         // would report host-ui's version, not this host's.
+        // Then the things most people never need, which were folded under
+        // "Advanced" on the main screen until 2026-12-21 (James: "move
+        // advanced items into tune this app also"): recent connections,
+        // showing another computer's screen, and remote access.
+        let dark = ui.visuals().dark_mode;
+        let recent = self.recent.lock().unwrap().clone();
+        if !recent.is_empty() {
+            look::group_label(ui, "Recent connections");
+            look::card(ui, |ui| {
+                for conn in recent.iter().take(3) {
+                    ui.horizontal(|ui| {
+                        device_icon(ui, DeviceKind::from_tag(&conn.platform), 18.0);
+                        ui.vertical(|ui| {
+                            ui.label(
+                                egui::RichText::new(platform_display(&conn.platform))
+                                    .font(look::bold(15.0))
+                                    .color(look::ink(dark)),
+                            );
+                            ui.label(egui::RichText::new(conn.peer.as_str()).size(12.5).color(look::muted(dark)));
+                        });
+                    });
+                }
+            });
+        }
+        look::group_label(ui, "Another computer");
+        let reveal = std::mem::take(&mut self.reveal_viewer);
+        look::card(ui, |ui| {
+            self.viewer.card_ui(ui);
+            // A Nearby row on the main screen just filled this in: bring it on screen.
+            if reveal {
+                ui.scroll_to_cursor(Some(egui::Align::Center));
+            }
+        });
+        look::group_label(ui, "Remote access");
+        look::card(ui, |ui| {
+            let port = if self.running {
+                self.address
+                    .as_deref()
+                    .and_then(|a| a.rsplit_once(':'))
+                    .and_then(|(_, p)| p.parse::<u16>().ok())
+            } else {
+                None
+            };
+            self.remote.ui(ui, port);
+        });
+
         look::group_label(ui, "Advanced");
         look::card(ui, |ui| {
             if look::button(ui, "📖  Knowledge base", look::Rank::Quiet).clicked() {
@@ -843,9 +837,19 @@ impl HostApp {
         ui.add_space(8.0);
     }
 
-    /// The Universal navbar row: product logo + "Geek Apps" switcher, an Actions
-    /// menu (host controls), then a Profile menu (theme/language) and the UNI·SIM
-    /// mark with a changelog popup. Mirrors the suite's web navbar layout.
+    /// The top bar, drawn as the website's Universal Apps navbar
+    /// (`@unisim/sdk` UniversalAppsNavBar on a wide screen; James, 2026-12-21:
+    /// "Can the top bar use the SDK so it's same style and form as website?").
+    /// The SDK is React, so this redraws it rather than sharing it:
+    ///
+    /// - left, the app's icon and its full name with a chevron, opening the
+    ///   suite switcher;
+    /// - right, one slanted pill, "Actions ⌄" with the Tune glyph, opening one
+    ///   menu: the host's actions on top, then the account and Tune this app,
+    ///   as the website merges the app's rows into its profile menu;
+    /// - and last the UNI·SIM mark, for what's new.
+    ///
+    /// Every part opens on a click, never a hover.
     fn show_navbar(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
         if self.logo.is_none() {
             if let Some(img) = crate::qr::logo_image(48) {
@@ -859,28 +863,20 @@ impl HostApp {
                     Some(ctx.load_texture("app-logo", img, egui::TextureOptions::LINEAR));
             }
         }
-        if self.avatar.is_none() {
-            self.avatar = Some(ctx.load_texture(
-                "profile-avatar",
-                crate::qr::profile_avatar_image(48),
-                egui::TextureOptions::LINEAR,
-            ));
-        }
         let logo = self.logo.as_ref().map(eframe::egui::TextureHandle::id);
         let app_logo = self.app_logo.as_ref().map(eframe::egui::TextureHandle::id);
-        let avatar = self.avatar.as_ref().map(eframe::egui::TextureHandle::id);
         let dark = ui.visuals().dark_mode;
         style_navbar(ui, dark);
 
         egui::menu::bar(ui, |ui| {
-            // Left: product mark + "Universal Screens" → the Geek Apps switcher.
+            // Left: the app's icon and "Universal Screens ⌄", the suite switcher.
             if let Some(id) = app_logo {
                 ui.add(egui::Image::from_texture(egui::load::SizedTexture::new(
                     id,
                     egui::vec2(24.0, 24.0),
                 )));
             }
-            let title = ui.menu_button(look::suite_title(dark), |ui| {
+            let title = ui.menu_button(look::nav_title(dark, "Universal Screens"), |ui| {
                 ui.label(egui::RichText::new("Geeky").strong());
                 ui.label(egui::RichText::new("UNI·SIM open-source").weak().small());
                 ui.separator();
@@ -895,68 +891,16 @@ impl HostApp {
                 ui.separator();
                 ui.hyperlink_to("Browse the suite ↗", OPENSOURCE_URL);
             });
-            look::suite_title_chevron(ui, title.response.rect, title.inner.is_some());
+            look::nav_title_chevron(ui, title.response.rect, title.inner.is_some());
 
-            sep_dot(ui, dark);
-
-            // Actions: host controls (moved out of the old "More options").
-            ui.menu_button("Actions", |ui| {
-                if self.running {
-                    // Restart re-reads the network (new Wi-Fi / IP) and rebinds in
-                    // one click — start() stops first. (Closing the window stops it.)
-                    if ui.button("🔄  Restart host").clicked() {
-                        self.start(ctx);
-                        ui.close_menu();
-                    }
-                } else if ui.button("▶  Start hosting").clicked() {
-                    self.start(ctx);
-                    ui.close_menu();
-                }
-                ui.separator();
-                if ui.button("🔁  Regenerate PIN").clicked() {
-                    self.pin = gen_pin();
-                    // A regenerated PIN is a random one, so it stops being "your
-                    // own" — otherwise the old one would come back next start.
-                    self.own_pin = None;
-                    if self.running {
-                        self.start(ctx); // restart so the new PIN is enforced
-                    }
-                    ui.close_menu();
-                }
-                // Submenus open on a click, never on hover (James, 2026-12-21):
-                // "Use my own PIN" opens in place, "Paired devices" opens its
-                // window, and the rest lives in Tune this app.
-                if ui.button(if self.own_pin_open { "🔑  Use my own PIN  ▾" } else { "🔑  Use my own PIN  ›" }).clicked() {
-                    self.own_pin_open = !self.own_pin_open;
-                }
-                if self.own_pin_open {
-                    ui.indent("own-pin", |ui| {
-                        if let Some(change) = self.own_pin_editor.ui(ui, self.own_pin) {
-                            self.apply_own_pin(change, ctx);
-                            self.own_pin_open = false;
-                            ui.close_menu();
-                        }
-                    });
-                }
-                if ui.button("🔗  Paired devices…").clicked() {
-                    extender_host_ui::request_manage_paired();
-                    ui.close_menu();
-                }
-                ui.separator();
-                if ui.button("🎛  Tune this app…").clicked() {
-                    self.tune_open = true;
-                    ui.close_menu();
-                }
-            });
-
-            // Right side: Profile (settings) and the UNI·SIM changelog mark.
+            // Right: the Actions pill, then the UNI·SIM mark at the far end.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 // UNI·SIM mark → "what's new" popup.
                 let mark = if let Some(id) = logo {
                     ui.add(
                         egui::ImageButton::new(egui::load::SizedTexture::new(
                             id,
-                            egui::vec2(20.0, 20.0),
+                            egui::vec2(22.0, 22.0),
                         ))
                         .frame(false),
                     )
@@ -990,44 +934,80 @@ impl HostApp {
                         ui.hyperlink_to("See all changes ↗", CHANGELOG_URL);
                     },
                 );
+                ui.add_space(6.0);
 
-                sep_dot(ui, dark);
-
-                sep_dot(ui, dark);
-                // The trigger is the avatar disc rather than the word "Profile":
-                // the suite's web chrome puts UserProfile behind a circular
-                // avatar, and this bar is meant to read as that same navbar.
-                // menu_custom_button, not menu_button, because the trigger is a
-                // frameless image — menu_button would draw a button box round it.
-                let profile_btn = match avatar {
-                    Some(id) => egui::Button::image(egui::Image::from_texture(
-                        egui::load::SizedTexture::new(id, egui::vec2(24.0, 24.0)),
-                    ))
-                    .frame(false),
-                    // Only reachable if the texture upload failed. A word is a
-                    // worse trigger than a disc but an infinitely better one
-                    // than nothing at all, which is what an Image with no
-                    // texture would render.
-                    None => egui::Button::new("Profile").frame(false),
-                };
-                egui::menu::menu_custom_button(ui, profile_btn, |ui| {
-                    // Optional, and identity-only on a host — see
-                    // host-ui/account.rs for why there is nothing here to sync.
-                    account_menu_row(ui, &mut self.account);
-                    ui.separator();
-                    // Theme, language, connecting, security and the rarer
-                    // things: one window, as the web apps' Tune this app.
-                    if ui.button("🎛  Tune this app…").clicked() {
-                        self.tune_open = true;
-                        ui.close_menu();
-                    }
-                })
-                .response
-                // The disc carries no text, so without this the control is
-                // unnameable — nothing on hover, nothing for assistive tech.
-                .on_hover_text("Profile & tuning");
+                // The pill. egui's menus take only a plain Button as their
+                // trigger, so the pill is drawn here and handed to the same
+                // menu machinery `menu_button` uses (BarState), which keeps
+                // the click-to-open, click-outside-to-close behaviour. Whether
+                // the menu is open is remembered from the last frame, for the
+                // pill's open look.
+                let open_id = ui.make_persistent_id("actions_pill_open");
+                let was_open = ui.ctx().data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
+                let pill = look::nav_pill(ui, "Actions", was_open).on_hover_text("Actions & Tune this app");
+                let bar_id = ui.make_persistent_id("actions_pill_bar");
+                let mut bar = egui::menu::BarState::load(ui.ctx(), bar_id);
+                let shown = bar.bar_menu(&pill, |ui| {
+                    ui.set_min_width(230.0);
+                    self.actions_menu(ctx, ui);
+                });
+                bar.store(ui.ctx(), bar_id);
+                ui.ctx().data_mut(|d| d.insert_temp(open_id, shown.is_some()));
             });
         });
+    }
+
+    /// The pill's menu: the host's actions, then the account and Tune this app.
+    fn actions_menu(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
+        if self.running {
+            // Restart re-reads the network (new Wi-Fi / IP) and rebinds in
+            // one click — start() stops first. (Closing the window stops it.)
+            if ui.button("🔄  Restart host").clicked() {
+                self.start(ctx);
+                ui.close_menu();
+            }
+        } else if ui.button("▶  Start hosting").clicked() {
+            self.start(ctx);
+            ui.close_menu();
+        }
+        if ui.button("🔁  Regenerate PIN").clicked() {
+            self.pin = gen_pin();
+            // A regenerated PIN is a random one, so it stops being "your
+            // own" — otherwise the old one would come back next start.
+            self.own_pin = None;
+            if self.running {
+                self.start(ctx); // restart so the new PIN is enforced
+            }
+            ui.close_menu();
+        }
+        // Parts open on a click, never on hover (James, 2026-12-21): "Use my
+        // own PIN" opens in place, "Paired devices" opens its window, and the
+        // rest lives in Tune this app.
+        if ui.button(if self.own_pin_open { "🔑  Use my own PIN  ▾" } else { "🔑  Use my own PIN  ›" }).clicked() {
+            self.own_pin_open = !self.own_pin_open;
+        }
+        if self.own_pin_open {
+            ui.indent("own-pin", |ui| {
+                if let Some(change) = self.own_pin_editor.ui(ui, self.own_pin) {
+                    self.apply_own_pin(change, ctx);
+                    self.own_pin_open = false;
+                    ui.close_menu();
+                }
+            });
+        }
+        if ui.button("🔗  Paired devices…").clicked() {
+            extender_host_ui::request_manage_paired();
+            ui.close_menu();
+        }
+        ui.separator();
+        // Optional, and identity-only on a host — see host-ui/account.rs for
+        // why there is nothing here to sync.
+        account_menu_row(ui, &mut self.account);
+        ui.separator();
+        if ui.button("🎛  Tune this app…").clicked() {
+            self.tune_open = true;
+            ui.close_menu();
+        }
     }
 }
 

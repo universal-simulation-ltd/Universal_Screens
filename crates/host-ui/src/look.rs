@@ -433,6 +433,96 @@ pub fn suite_title_chevron(ui: &Ui, rect: Rect, open: bool) {
     chevron(ui.painter(), c, 3.5, if open { -1.0 } else { 1.0 }, bar_muted(dark));
 }
 
+// ── The website's navbar ─────────────────────────────────────────────────────
+//
+// The desktop hosts' top bar draws the SDK's UniversalAppsNavBar as the web
+// apps show it on a wide screen (James, 2026-12-21: "Can the top bar use the
+// SDK so it's same style and form as website?"). The SDK is React and these
+// windows are egui, so the bar is redrawn from its numbers, not shared:
+// the app's icon and its full name with a chevron on the left (the suite
+// switcher), and on the right one slanted pill, "Actions ⌄" with the Tune
+// glyph, opening one menu, then the UNI·SIM mark for what's new.
+
+/// The bar's ink (SDK `BAR.text`).
+pub fn bar_ink(dark: bool) -> Color32 {
+    if dark { Color32::from_rgb(0xf1, 0xf5, 0xf9) } else { Color32::from_rgb(0x0f, 0x17, 0x2a) }
+}
+
+/// The product name as the website's bar sets it when there is room
+/// (`productNameStyle`: 15px semibold in the bar's ink), with room after it for
+/// [`nav_title_chevron`].
+pub fn nav_title(dark: bool, name: &str) -> egui::WidgetText {
+    egui::RichText::new(format!("{name}      ")).font(bold(15.5)).color(bar_ink(dark)).into()
+}
+
+/// The muted chevron after [`nav_title`]. Pass the rect it was drawn in.
+pub fn nav_title_chevron(ui: &Ui, rect: Rect, open: bool) {
+    let dark = ui.visuals().dark_mode;
+    let c = Pos2::new(rect.right() - 12.0, rect.center().y + 1.0);
+    chevron(ui.painter(), c, 3.5, if open { -1.0 } else { 1.0 }, bar_muted(dark));
+}
+
+/// The website's merged profile control (UserProfile.tsx `pillTriggerStyle`):
+/// a 38px slanted pill holding the label, a chevron and the Tune glyph in a
+/// slanted face, ringed like an Orbit chip. The accent arc runs further under
+/// the pointer, and the whole way round while its menu is `open`.
+pub fn nav_pill(ui: &mut Ui, label: &str, open: bool) -> Response {
+    let dark = ui.visuals().dark_mode;
+    let colour = if open { accent_text(dark) } else { bar_ink(dark) };
+    let galley = ui.painter().layout_no_wrap(label.to_owned(), bold(13.5), colour);
+    // The SDK's padding: 20 at the leaning start, 7 between the parts, a 12px
+    // chevron, the 28px face and 12 at the end.
+    const FACE: f32 = 28.0;
+    let width = 20.0 + galley.size().x + 7.0 + 12.0 + 7.0 + FACE + 12.0;
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 38.0), Sense::click());
+    if ui.is_rect_visible(rect) {
+        let target = if open {
+            1.0
+        } else if resp.hovered() {
+            0.82
+        } else {
+            0.62
+        };
+        let sweep = ui.ctx().animate_value_with_time(resp.id.with("sweep"), target, 0.35);
+        let base = bar_surface(dark);
+        let fill = if open {
+            tint(dark, if dark { 14.0 } else { 8.0 }, base)
+        } else if resp.hovered() {
+            tint(dark, 3.0, base)
+        } else {
+            base
+        };
+        let p = ui.painter();
+        paint_slant(p, rect, 8.0, fill, Stroke::NONE);
+        paint_orbit_ring(p, rect, 8.0, sweep, line(dark), accent(dark));
+        let text_x = rect.left() + 20.0;
+        p.galley(Pos2::new(text_x, rect.center().y - galley.size().y / 2.0 + 0.5), galley.clone(), colour);
+        let chev = Pos2::new(text_x + galley.size().x + 7.0 + 6.0, rect.center().y);
+        chevron(p, chev, 3.5, if open { -1.0 } else { 1.0 }, colour);
+        let face = Rect::from_center_size(
+            Pos2::new(rect.right() - 12.0 - FACE / 2.0, rect.center().y),
+            Vec2::splat(FACE),
+        );
+        paint_slant(p, face, 6.0, tint(dark, if dark { 18.0 } else { 10.0 }, base), Stroke::NONE);
+        tune_glyph(p, face.shrink(7.0), accent_text(dark), tint(dark, if dark { 18.0 } else { 10.0 }, base));
+        focus_ring(ui, &resp, rect, 8.0, true);
+    }
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, open, label));
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// The suite's Tune glyph (TuneGlyph.tsx): two sliders, their knobs at
+/// opposite ends. `behind` fills the knobs so the track does not show through.
+pub fn tune_glyph(p: &egui::Painter, r: Rect, colour: Color32, behind: Color32) {
+    let s = Stroke::new(1.7_f32, colour);
+    let at = |x: f32, y: f32| Pos2::new(r.left() + r.width() * x, r.top() + r.height() * y);
+    let knob = r.width() * 0.14;
+    for (y, kx) in [(0.28, 0.68), (0.72, 0.32)] {
+        p.line_segment([at(0.0, y), at(1.0, y)], s);
+        p.circle(at(kx, y), knob, behind, s);
+    }
+}
+
 // ── Icons ────────────────────────────────────────────────────────────────────
 
 /// The few line icons the window draws in tiles and on buttons, painted rather

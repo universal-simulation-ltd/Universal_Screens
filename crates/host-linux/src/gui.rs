@@ -106,10 +106,15 @@ struct HostApp {
     qr_cache: Vec<(String, egui::TextureHandle)>,
     /// The app icon drawn large as the hero.
     hero_logo: Option<egui::TextureHandle>,
-    /// Whether the "Advanced" fold is open, and whether it should scroll into
-    /// view on the next frame (it was just opened).
-    show_advanced: bool,
-    reveal_advanced: bool,
+    /// The app icon at bar size.
+    bar_logo: Option<egui::TextureHandle>,
+    /// Tune this app (James, 2026-12-21, as the Windows host): whether its
+    /// window is open, and its two folds.
+    tune_open: bool,
+    tune_about_open: bool,
+    /// Whether "Use my own PIN" is open in the Actions menu. Parts open on a
+    /// click, never a hover.
+    own_pin_open: bool,
 }
 
 impl HostApp {
@@ -142,8 +147,10 @@ impl HostApp {
             mdns_ad: None,
             qr_cache: Vec::new(),
             hero_logo: None,
-            show_advanced: false,
-            reveal_advanced: false,
+            bar_logo: None,
+            tune_open: false,
+            tune_about_open: false,
+            own_pin_open: false,
         }
     }
 
@@ -267,47 +274,51 @@ impl eframe::App for HostApp {
         look::apply_style(ctx);
         let dark = ctx.style().visuals.dark_mode;
 
-        // The bar, as the phone's: "UNIVERSAL / Screens" on the left; the
-        // version and this window's one menu on the right.
+        // Tune this app, from the Actions menu.
+        self.show_tune(ctx);
+
+        // The top bar, drawn as the website's Universal Apps navbar (James,
+        // 2026-12-21; see host-ui's look): the app's icon and name on the
+        // left, the slanted "Actions" pill on the right.
+        if self.bar_logo.is_none() {
+            if let Some(rgba) = crate::qr::app_icon_rgba(64) {
+                let img = egui::ColorImage::from_rgba_unmultiplied([64, 64], &rgba);
+                self.bar_logo = Some(ctx.load_texture("bar-logo", img, egui::TextureOptions::LINEAR));
+            }
+        }
         egui::TopBottomPanel::top("bar")
-            .exact_height(52.0)
+            .exact_height(56.0)
             .frame(
                 egui::Frame::none()
                     .fill(look::bar_surface(dark))
-                    .inner_margin(egui::Margin { left: 16.0, right: 12.0, top: 6.0, bottom: 6.0 }),
+                    .inner_margin(egui::Margin { left: 20.0, right: 12.0, top: 6.0, bottom: 6.0 }),
             )
             .show_separator_line(false)
             .show(ctx, |ui| {
                 let y = ui.max_rect().bottom() + 6.0;
                 ui.painter().hline(ctx.screen_rect().x_range(), y, egui::Stroke::new(1.0_f32, look::bar_border(dark)));
                 ui.horizontal_centered(|ui| {
-                    ui.label(look::suite_title(dark));
+                    if let Some(tex) = &self.bar_logo {
+                        ui.add(egui::Image::from_texture(egui::load::SizedTexture::new(tex.id(), egui::vec2(24.0, 24.0))).rounding(6.0));
+                    }
+                    ui.add_space(4.0);
+                    ui.label(egui::RichText::new("Universal Screens").font(look::bold(15.5)).color(look::bar_ink(dark)));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        // Advanced ▸ About this app, the category every app in
-                        // the suite gained on 2026-08-29, with this window's
-                        // settings. Same shared panels as the other two hosts.
-                        //
-                        // ⚠️ APP_VERSION is passed IN: see host-ui.
-                        ui.menu_button(egui::RichText::new("Settings").color(look::ink(dark)), |ui| {
-                            let mut dark_now = self.dark_mode.unwrap_or(ui.visuals().dark_mode);
-                            if look::tick(ui, &mut dark_now, "Dark mode").changed() {
-                                self.dark_mode = Some(dark_now);
-                            }
-                            ui.separator();
-                            ui.menu_button("Use my own PIN", |ui| {
-                                if let Some(change) = self.own_pin_editor.ui(ui, self.own_pin) {
-                                    self.apply_own_pin(change, ctx);
-                                    ui.close_menu();
-                                }
-                            });
-                            ui.menu_button("Paired devices", |ui| {
-                                let _ = self.paired_panel.ui(ui);
-                            });
-                            ui.menu_button("About this app", |ui| {
-                                about_panel(ui, APP_VERSION);
-                            });
+                        // egui's menus take only a plain Button as their
+                        // trigger, so the pill is drawn here and handed to the
+                        // same menu machinery (BarState): click to open, click
+                        // outside to close. The open look comes from last frame.
+                        let open_id = ui.make_persistent_id("actions_pill_open");
+                        let was_open = ui.ctx().data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
+                        let pill = look::nav_pill(ui, "Actions", was_open).on_hover_text("Actions & Tune this app");
+                        let bar_id = ui.make_persistent_id("actions_pill_bar");
+                        let mut bar = egui::menu::BarState::load(ui.ctx(), bar_id);
+                        let shown = bar.bar_menu(&pill, |ui| {
+                            ui.set_min_width(220.0);
+                            self.actions_menu(ctx, ui);
                         });
-                        ui.label(egui::RichText::new(format!("v{APP_VERSION}")).size(12.0).color(look::bar_muted(dark)));
+                        bar.store(ui.ctx(), bar_id);
+                        ui.ctx().data_mut(|d| d.insert_temp(open_id, shown.is_some()));
                     });
                 });
             });
@@ -421,37 +432,6 @@ impl HostApp {
             });
         }
 
-        // "Advanced": the things most people never need, folded away.
-        ui.add_space(14.0);
-        ui.vertical_centered(|ui| {
-            if look::disclosure(ui, "Advanced", self.show_advanced).clicked() {
-                self.show_advanced = !self.show_advanced;
-                self.reveal_advanced = self.show_advanced;
-            }
-        });
-        if self.show_advanced {
-            look::group_label(ui, "Get the app");
-            look::card(ui, |ui| {
-                ui.vertical_centered(|ui| {
-                    if let Some(tex) = self.qr(ctx, OPENSOURCE_URL) {
-                        ui.image((tex.id(), egui::vec2(150.0, 150.0)));
-                    }
-                    ui.hyperlink_to(egui::RichText::new(OPENSOURCE_URL).size(12.5), OPENSOURCE_URL);
-                });
-            });
-            // Remote access: the dial-out bridge to the cloud rendezvous.
-            // Nothing in it is platform code (web-bridge has no cfg at all),
-            // and the host side is a loopback connection to the listener.
-            look::group_label(ui, "Remote access");
-            look::card(ui, |ui| {
-                let port = self.running.then_some(self.port);
-                self.remote.ui(ui, port);
-            });
-            if std::mem::take(&mut self.reveal_advanced) {
-                ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
-            }
-        }
-
         ui.add_space(14.0);
         ui.vertical_centered(|ui| {
             ui.hyperlink_to(
@@ -464,6 +444,115 @@ impl HostApp {
 }
 
 impl HostApp {
+    /// The Actions pill's menu: the host's actions, then Tune this app. Parts
+    /// open on a click, never a hover (James, 2026-12-21).
+    fn actions_menu(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
+        if self.running {
+            if ui.button("Restart hosting").clicked() {
+                self.stop();
+                self.start(ctx);
+                ui.close_menu();
+            }
+        } else if ui.button("Start hosting").clicked() {
+            self.start(ctx);
+            ui.close_menu();
+        }
+        if ui.button(if self.own_pin_open { "Use my own PIN  ▾" } else { "Use my own PIN  ›" }).clicked() {
+            self.own_pin_open = !self.own_pin_open;
+        }
+        if self.own_pin_open {
+            ui.indent("own-pin", |ui| {
+                if let Some(change) = self.own_pin_editor.ui(ui, self.own_pin) {
+                    self.apply_own_pin(change, ctx);
+                    self.own_pin_open = false;
+                    ui.close_menu();
+                }
+            });
+        }
+        if ui.button("Paired devices…").clicked() {
+            extender_host_ui::request_manage_paired();
+            ui.close_menu();
+        }
+        ui.separator();
+        if ui.button("Tune this app…").clicked() {
+            self.tune_open = true;
+            ui.close_menu();
+        }
+    }
+
+    /// Tune this app: the settings and the rarer things, in one window, as the
+    /// web apps' and the Windows host's.
+    fn show_tune(&mut self, ctx: &egui::Context) {
+        if !self.tune_open {
+            return;
+        }
+        let mut open = true;
+        egui::Window::new("Tune this app")
+            .id(egui::Id::new("tune_this_app"))
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .default_width(360.0)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                let max_h = ctx.screen_rect().height() - 140.0;
+                egui::ScrollArea::vertical().max_height(max_h.max(200.0)).show(ui, |ui| {
+                    ui.set_width(340.0);
+                    self.tune_ui(ctx, ui);
+                });
+            });
+        if !open {
+            self.tune_open = false;
+        }
+    }
+
+    fn tune_ui(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
+        look::group_label(ui, "Appearance");
+        look::card(ui, |ui| {
+            let mut dark = self.dark_mode.unwrap_or(ui.visuals().dark_mode);
+            if look::tick(ui, &mut dark, "Dark mode").changed() {
+                self.dark_mode = Some(dark);
+            }
+            let follow = self.dark_mode.is_none();
+            if look::radio(ui, follow, "Follow the system theme").clicked() {
+                self.dark_mode = None;
+            }
+        });
+
+        // What was folded under "Advanced" on the home screen until
+        // 2026-12-21 (James: "move advanced items into tune this app also").
+        look::group_label(ui, "Get the app");
+        look::card(ui, |ui| {
+            ui.vertical_centered(|ui| {
+                if let Some(tex) = self.qr(ctx, OPENSOURCE_URL) {
+                    ui.image((tex.id(), egui::vec2(150.0, 150.0)));
+                }
+                ui.hyperlink_to(egui::RichText::new(OPENSOURCE_URL).size(12.5), OPENSOURCE_URL);
+            });
+        });
+        // Remote access: the dial-out bridge to the cloud rendezvous.
+        // Nothing in it is platform code (web-bridge has no cfg at all),
+        // and the host side is a loopback connection to the listener.
+        look::group_label(ui, "Remote access");
+        look::card(ui, |ui| {
+            let port = self.running.then_some(self.port);
+            self.remote.ui(ui, port);
+        });
+
+        // ⚠️ APP_VERSION is passed IN: see host-ui.
+        look::group_label(ui, "Advanced");
+        look::card(ui, |ui| {
+            if look::disclosure(ui, "About this app", self.tune_about_open).clicked() {
+                self.tune_about_open = !self.tune_about_open;
+            }
+            if self.tune_about_open {
+                ui.add_space(6.0);
+                about_panel(ui, APP_VERSION);
+            }
+        });
+        ui.add_space(8.0);
+    }
+
     /// The two things that stop a Linux host working, checked before the user
     /// discovers them the hard way.
     fn readiness_section(&mut self, ui: &mut egui::Ui) {
