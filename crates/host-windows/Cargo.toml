@@ -41,6 +41,8 @@ windows = { version = "0.62", features = [
     "Win32_Graphics_Dwm",
     # Starting at sign-in for easy connect: the per-user Run key (src/background.rs).
     "Win32_System_Registry",
+    # The headless host measures in physical pixels, as winit makes the GUI do.
+    "Win32_UI_HiDpi",
     # "Easy connect was used" as a toast (src/notify.rs).
     "UI_Notifications",
     "Data_Xml_Dom",

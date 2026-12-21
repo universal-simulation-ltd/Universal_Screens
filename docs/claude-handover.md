@@ -3,6 +3,7 @@
 Newest entry first. Each dated `## Update — 2026-12-21 (Windows text-field check: Notepad/Word fallback)
 
 - `crates/focus-watch/src/windows.rs`: a Document with no ValuePattern (Windows 11 Notepad, Word, per the SPECTRE session's warning) now counts as a typing place when it has a TextPattern and its LegacyIAccessible state lacks STATE_SYSTEM_READONLY. Documents that do carry a ValuePattern (Edge/Chromium pages) still go by its read-only flag. Compiles for x86_64-pc-windows-msvc; not yet run on a real PC.
+- `host-windows` headless CLI (`host.exe <addr>`, scripts only) now calls SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2) first, so its focus rects match the capture on SPECTRE's 150% screen. The GUI already got this from winit. Windows CI checks it.
 - Next: SPECTRE pulls, rebuilds (`.\scripts\build-installer.ps1`), and James does the iPhone tap test on an unlocked PC: Notepad, Edge address bar, Word, then a toolbar or blank area (should not open the keyboard), and a read-only Edge page body (should not).
 
 ## Update` overrides anything older that conflicts.

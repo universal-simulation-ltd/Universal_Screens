@@ -81,6 +81,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Headless console host: bind, then serve clients forever, logging to stdout.
 fn run_cli(addr: &str) -> Result<(), Box<dyn std::error::Error>> {
+    // Capture, the cursor and UI Automation's text-field rects must all be in
+    // physical pixels, or a scaled screen (150%) puts the phone's zoom in the
+    // wrong place. The GUI gets this from winit; nothing does it for us here.
+    unsafe {
+        use windows::Win32::UI::HiDpi::{
+            SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+        };
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
     let listener = TcpListener::bind(addr)?;
     println!(
         "extender-host-windows listening on {addr} (protocol v{}, clicker + screen mirror)",
