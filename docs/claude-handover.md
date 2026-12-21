@@ -1,6 +1,24 @@
 # Claude session handover
 
 Newest entry first. Each dated `## Update` overrides anything older that conflicts.
+A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
+newest entry at the top. Insert below this paragraph: never anchor an insert on
+the string `## Update`, which first matches the backticked one in this sentence.
+
+## Update — 2026-12-21 (Windows and Linux: the website's navbar in egui, and Tune this app)
+
+James, today: "In menu, don't open sub menus automatically, only on click. Move the security info into tune this app (new) and move advanced items into tune this app also." Then: "Can the top bar use the SDK so it's same style and form as website?" Then "yes" to both moving the home screen's Advanced fold into Tune and redrawing the bar. The Mac half is the entry below (`e73e91e`); this is the Windows (SPECTRE) and Linux half.
+
+- **`e76e757` (Windows):** menus open their parts on a click, never on hover. New Tune this app window: Appearance (dark, follow the system), Language, Connecting (don't connect automatically, port, clear recent), Security (the "What's protected, and what isn't" summary, folded; it was the top bar's lock button), Advanced (knowledge base, About).
+- **`b8ec089` (Windows + Linux):** the bar matches the SDK's `UniversalAppsNavBar`, but drawn in egui. "Use the SDK" can only mean match its tokens here: the SDK is React and the hosts are Rust/egui, so the helpers cite their SDK sources (`BAR.text`, `productNameStyle`, UserProfile.tsx `pillTriggerStyle`, TuneGlyph.tsx). When the website's bar changes, these do not follow by themselves.
+  - Left: app icon + "Universal Screens ⌄" → suite switcher. Right: one slanted "Actions ⌄" pill with the Tune glyph, one menu (Restart/Start, Regenerate PIN, Use my own PIN in place, Paired devices…, the account row, Tune this app…), then the UNI·SIM mark for what's new.
+  - Home screen's Advanced fold gone. Windows: Recent connections, Another computer, Remote access → Tune. Linux: Get the app, Remote access → Tune. A Nearby row's "Show here" opens Tune at Another computer.
+  - Linux's old hover-opening Settings menu is replaced by the same pill and a Tune window (Appearance, Get the app, Remote access, Advanced ▸ About).
+  - `qr::profile_avatar_image` deleted: the account is a row in the Actions menu now.
+- **Shared helpers** in `crates/host-ui/src/look.rs`: `nav_title` (+ `nav_title_chevron`), `nav_pill`, `tune_glyph`, `bar_ink`. Any future host chrome should go through these, not redraw.
+- **Verified:** Windows builds; `extender-host-ui` 61 and `extender-host-windows` 17 tests pass; CI on `b8ec089` green on all three jobs, the Linux host build included. 0.4.9 installer rebuilt and installed on SPECTRE (local test build, no version bump). **Not seen on screen:** the PC was locked, so nobody has looked at the new bar or the Tune window on Windows; the Linux GUI has never been run on a desktop.
+- **Changelog:** 2026.12.21.8, four entries covering all three hosts: the navbar, Tune this app, click-only menus, and the slim scroll bar from `5e4c2c3` (not logged before).
+- **Left:** James to look at the bar and Tune on Windows and the Mac. Run the Linux GUI on a real desktop.
 
 ## Update — 2026-12-21 (Mac host: the website navbar and Tune this app, as Windows b8ec089)
 
@@ -39,10 +57,6 @@ James: every time he taps a text field in Remote control he first forgets it's a
 - `crates/focus-watch/src/windows.rs`: a Document with no ValuePattern (Windows 11 Notepad, Word, per the SPECTRE session's warning) now counts as a typing place when it has a TextPattern and its LegacyIAccessible state lacks STATE_SYSTEM_READONLY. Documents that do carry a ValuePattern (Edge/Chromium pages) still go by its read-only flag. Compiles for x86_64-pc-windows-msvc; not yet run on a real PC.
 - `host-windows` headless CLI (`host.exe <addr>`, scripts only) now calls SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2) first, so its focus rects match the capture on SPECTRE's 150% screen. The GUI already got this from winit. Windows CI checks it.
 - Next: SPECTRE pulls, rebuilds (`.\scripts\build-installer.ps1`), and James does the iPhone tap test on an unlocked PC: Notepad, Edge address bar, Word, then a toolbar or blank area (should not open the keyboard), and a read-only Edge page body (should not).
-
-## Update` overrides anything older that conflicts.
-A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
-newest entry at the top.
 
 ## Update — 2026-12-21 (Windows: the text-field keyboard build is installed; the iPhone check is still to do)
 
