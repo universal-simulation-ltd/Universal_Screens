@@ -1,6 +1,12 @@
 # Claude session handover
 
-Newest entry first. Each dated `## Update — 2026-12-21 (Remote control: a tap clicks where the finger is — protocol v13; Windows, Linux, Android done, iOS + Mac host to do)
+Newest entry first. Each dated `## Update — 2026-12-21 (tap-to-click: iPhone and Mac host done)
+
+- **`92ffe89`:** the Mac host writes `Message::PointerFollowsTaps` right after StreamStart for a mirror session when `sends_pointer_follows(version)`. It already placed the pointer on `Input::MouseMove`. The iPhone (`ExtenderSession` `onPointerFollowsTaps`, `sendMouseMove`) sets `pointerFollows` in StreamView. When that's set, a quick one-finger tap in `RemoteSurfaceView` maps where the finger landed to 0..1 of the picture (`pictureSpot`: aspect-fit, scale about the centre, offset), sends the absolute move, then clicks. A tap on the bars clicks nothing. Without the message it clicks where the pointer is, as before. The hint reads "Tap to click there · drag to move the pointer · two fingers to zoom or scroll".
+- **Installed:** iPhone JPM Debug (xcframework rebuilt for v13), and the signed Mac app in /Applications under the standing yes (previous backed up in `~/unisim-backups/`). Not yet tried by James against SPECTRE or the Mac.
+- **Changelog:** 2026.12.21.6, one entry for the whole feature (Windows, Linux, Android, iPhone, Mac).
+
+## Update — 2026-12-21 (Remote control: a tap clicks where the finger is — protocol v13; Windows, Linux, Android done, iOS + Mac host to do)
 
 James: every time he taps a text field in Remote control he first forgets it's a trackpad. Agreed: a quick one-finger tap clicks where the finger is; a one-finger drag still moves the pointer relatively (fine moves); two fingers unchanged; a tap on the letterbox bars clicks nothing. `8fad49c`:
 - **Protocol v13**: `Message::PointerFollowsTaps` (postcard 7), sent once after `StreamStart` to v13+ clients (`sends_pointer_follows`): "this host puts its pointer where `Input::MouseMove` says". `protocol::place_on_screen` maps 0..1 to the streamed screen's pixels (tested). Before v13 the Windows and Linux hosts ignored `MouseMove`, which is why the phones were trackpad-only.
