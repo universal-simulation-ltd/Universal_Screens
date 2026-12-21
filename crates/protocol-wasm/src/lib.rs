@@ -191,6 +191,7 @@ impl DecodedMessage {
             Message::WindowList { .. } => "WindowList",
             Message::Focus { .. } => "Focus",
             Message::OpenKeyboard => "OpenKeyboard",
+            Message::PointerFollowsTaps => "PointerFollowsTaps",
         }
         .to_string()
     }

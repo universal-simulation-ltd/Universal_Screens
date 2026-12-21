@@ -24,7 +24,8 @@ use serde::{Deserialize, Serialize};
 /// device (e.g. "James's iPhone"). v11 added [`Message::Focus`], which a host
 /// sends only to a client whose hello says v11 or later ([`sends_focus`]). v12
 /// added [`Message::OpenKeyboard`], likewise only for v12+ ([`sends_keyboard`]).
-pub const PROTOCOL_VERSION: u32 = 12;
+/// v13 added [`Message::PointerFollowsTaps`], only for v13+ ([`sends_pointer_follows`]).
+pub const PROTOCOL_VERSION: u32 = 13;
 
 /// The first protocol version whose clients understand [`Message::Focus`].
 pub const FOCUS_SINCE: u32 = 11;
@@ -46,6 +47,27 @@ pub const KEYBOARD_SINCE: u32 = 12;
 /// [`Message::OpenKeyboard`] (see the warning on [`sends_focus`]).
 pub fn sends_keyboard(protocol_version: u32) -> bool {
     protocol_version >= KEYBOARD_SINCE
+}
+
+/// Where an absolute move ([`Input::MouseMove`], `x` and `y` from 0 to 1 across
+/// the streamed frame) lands on a host's screen, given the streamed screen as
+/// `(left, top, width, height)` in the pointer's pixels. Kept on that screen.
+pub fn place_on_screen(screen: (i32, i32, u32, u32), x: f32, y: f32) -> (i32, i32) {
+    let (left, top, w, h) = screen;
+    let along = |v: f32, len: u32| {
+        let len = len.max(1);
+        ((v.clamp(0.0, 1.0) * len as f32) as i64).min(i64::from(len) - 1) as i32
+    };
+    (left + along(x, w), top + along(y, h))
+}
+
+/// The first protocol version whose clients understand [`Message::PointerFollowsTaps`].
+pub const POINTER_FOLLOWS_SINCE: u32 = 13;
+
+/// Whether a client that said `protocol_version` in its hello may be sent
+/// [`Message::PointerFollowsTaps`] (see the warning on [`sends_focus`]).
+pub fn sends_pointer_follows(protocol_version: u32) -> bool {
+    protocol_version >= POINTER_FOLLOWS_SINCE
 }
 
 /// Video codec used for the encoded frame stream.
@@ -135,6 +157,13 @@ pub enum Message {
     /// may bring up its keyboard, as tapping a text field on the phone itself
     /// would. Appended last; only for v12+ clients ([`sends_keyboard`]).
     OpenKeyboard,
+    /// This host puts its pointer where an [`Input::MouseMove`] says, on the
+    /// streamed screen, so a phone in Remote control can click where a finger
+    /// taps instead of working as a trackpad. Sent once, after
+    /// [`Message::StreamStart`]. A host that doesn't send it may ignore
+    /// absolute positions (Windows and Linux did before v13). Appended last;
+    /// only for v13+ clients ([`sends_pointer_follows`]).
+    PointerFollowsTaps,
 }
 
 /// [`Message::Focus`]'s unit: the frame's width (or height) is this many.
@@ -616,6 +645,27 @@ mod tests {
         assert!(sends_keyboard(PROTOCOL_VERSION));
         // Appended after Focus (5): every earlier message keeps its number.
         assert_eq!(postcard::to_allocvec(&Message::OpenKeyboard).unwrap(), [6]);
+    }
+
+    #[test]
+    fn an_absolute_move_lands_on_the_streamed_screen() {
+        // A primary at 150%: physical pixels from the origin.
+        assert_eq!(place_on_screen((0, 0, 2880, 1800), 0.5, 0.5), (1440, 900));
+        assert_eq!(place_on_screen((0, 0, 2880, 1800), 0.0, 0.0), (0, 0));
+        // The far edge stays on the screen, and out-of-range input is clamped.
+        assert_eq!(place_on_screen((0, 0, 2880, 1800), 1.0, 1.0), (2879, 1799));
+        assert_eq!(place_on_screen((0, 0, 2880, 1800), -0.2, 1.7), (0, 1799));
+        // A second screen to the left of the primary.
+        assert_eq!(place_on_screen((-1920, 0, 1920, 1080), 0.25, 0.5), (-1440, 540));
+    }
+
+    #[test]
+    fn pointer_follows_taps_goes_only_to_clients_that_can_read_it() {
+        assert!(!sends_pointer_follows(12));
+        assert!(sends_pointer_follows(13));
+        assert!(sends_pointer_follows(PROTOCOL_VERSION));
+        // Appended after OpenKeyboard (6): every earlier message keeps its number.
+        assert_eq!(postcard::to_allocvec(&Message::PointerFollowsTaps).unwrap(), [7]);
     }
 
     #[test]

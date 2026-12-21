@@ -11,7 +11,7 @@
 
 use std::io::{BufWriter, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -48,11 +48,27 @@ const MAX_ENCODE_LONG_SIDE: u32 = 1280;
 ///
 /// `focus`, when set, says where typing lands and when a click has landed in a
 /// text field; this thread, the only writer, sends both between frames.
-pub(crate) fn run(stream: Conn, stop: &AtomicBool, extend: bool, focus: Option<Arc<Watcher>>) {
-    if let Err(e) = run_inner(stream, stop, extend, focus.as_deref()) {
+///
+/// `place` is filled with the streamed screen's rectangle once it is known, so
+/// the input loop can put the pointer where an absolute move says
+/// ([`protocol::place_on_screen`]); with `follows` the phone is told it can
+/// ([`Message::PointerFollowsTaps`]).
+pub(crate) fn run(
+    stream: Conn,
+    stop: &AtomicBool,
+    extend: bool,
+    focus: Option<Arc<Watcher>>,
+    place: &Placement,
+    follows: bool,
+) {
+    if let Err(e) = run_inner(stream, stop, extend, focus.as_deref(), place, follows) {
         eprintln!("screen stream ended: {e}");
     }
 }
+
+/// The streamed screen as `(left, top, width, height)` in screen pixels (the
+/// pointer's space), once the stream knows it.
+pub(crate) type Placement = Arc<Mutex<Option<(i32, i32, u32, u32)>>>;
 
 /// The virtual-screen region to capture: a secondary monitor when extending (the
 /// virtual display), else the whole primary. `None` means "use the primary".
@@ -84,10 +100,16 @@ fn run_inner(
     stop: &AtomicBool,
     extend: bool,
     focus: Option<&Watcher>,
+    place: &Placement,
+    follows: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let region = capture_region(extend);
     // Learn the display size from a first capture; H.264 needs even dimensions.
     let (cap_w, cap_h, _) = capture(region).ok_or("screen capture failed")?;
+    let (left, top) = region.map_or((0, 0), |(l, t, _, _)| (l, t));
+    if let Ok(mut slot) = place.lock() {
+        *slot = Some((left, top, cap_w, cap_h));
+    }
     let src_w = cap_w & !1;
     let src_h = cap_h & !1;
     if src_w == 0 || src_h == 0 {
@@ -177,6 +199,9 @@ fn run_inner(
                     parameter_sets: split.parameter_sets,
                 },
             )?;
+            if follows {
+                protocol::write_framed(&mut out, &Message::PointerFollowsTaps)?;
+            }
             started = true;
         }
         protocol::write_framed(

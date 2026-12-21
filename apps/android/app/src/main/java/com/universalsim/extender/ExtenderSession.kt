@@ -27,6 +27,9 @@ class ExtenderSession private constructor(private var handle: Long) : InputTarge
         /** A click put the cursor in a text field on the computer: bring up the
          *  keyboard (hosts from protocol v12 on). */
         fun onOpenKeyboard() {}
+        /** The host puts its pointer where an absolute move says, so a tap can
+         *  click where the finger is (hosts from protocol v13 on). */
+        fun onPointerFollowsTaps() {}
         fun onEnded()
     }
 
@@ -97,6 +100,7 @@ class ExtenderSession private constructor(private var handle: Long) : InputTarge
                         sink.onWindowList(windows)
                     }
                     6 -> sink.onOpenKeyboard()
+                    7 -> sink.onPointerFollowsTaps()
                     else -> {
                         pumping = false
                         sink.onEnded()
@@ -117,6 +121,8 @@ class ExtenderSession private constructor(private var handle: Long) : InputTarge
 
     fun sendKey(hid: Int, pressed: Boolean) = ifLive { ExtenderNative.nativeSendKey(handle, hid, pressed) }
     override fun sendMouseMoveRelative(dx: Float, dy: Float) = ifLive { ExtenderNative.nativeSendMouseMoveRelative(handle, dx, dy) }
+    /** The pointer to [x], [y], each 0..1 across the streamed picture. */
+    fun sendMouseMove(x: Float, y: Float) = ifLive { ExtenderNative.nativeSendMouseMove(handle, x, y) }
     /** [button]: 0 = left, 1 = right, 2 = middle. */
     override fun sendMouseButton(button: Int, pressed: Boolean) = ifLive { ExtenderNative.nativeSendMouseButton(handle, button, pressed) }
     fun sendTouch(id: Int, phase: Int, x: Float, y: Float) = ifLive { ExtenderNative.nativeSendTouch(handle, id, phase, x, y) }

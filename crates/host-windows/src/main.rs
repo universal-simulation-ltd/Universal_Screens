@@ -32,7 +32,7 @@ use extender_protocol::{
 };
 use extender_transport::{self as transport, Conn, PinGuard};
 use windows::Win32::Foundation::POINT;
-use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, SetCursorPos};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS,
     KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MOUSEEVENTF_HWHEEL,
@@ -348,11 +348,25 @@ fn serve_mirror(
     let watcher = (!extend && protocol::sends_focus(version))
         .then(|| Arc::new(extender_focus_watch::Watcher::start()));
     let clicks = watcher.clone().filter(|_| protocol::sends_keyboard(version));
-    let stream_thread = thread::spawn(move || stream::run(writer, &stop_worker, extend, watcher));
+    // Where the streamed screen sits, so an absolute move (a tap on the phone)
+    // puts the pointer there; the phone is told it may tap to click.
+    let place: stream::Placement = Arc::default();
+    let follows = protocol::sends_pointer_follows(version);
+    let stream_thread = {
+        let place = place.clone();
+        thread::spawn(move || stream::run(writer, &stop_worker, extend, watcher, &place, follows))
+    };
 
     let mut input = stream;
     while let Ok(event) = protocol::read_framed::<_, Input>(&mut input) {
         let click_done = matches!(event, Input::MouseButton { button: Button::Left, pressed: false });
+        if let Input::MouseMove { x, y } = event {
+            if let Some(screen) = place.lock().ok().and_then(|s| *s) {
+                let (px, py) = protocol::place_on_screen(screen, x, y);
+                let _ = unsafe { SetCursorPos(px, py) };
+            }
+            continue;
+        }
         inject(event);
         if let (true, Some(watch)) = (click_done, &clicks) {
             let mut at = POINT::default();
@@ -571,8 +585,9 @@ fn inject(input: Input) {
         }
         // Relative motion (the trackpad) needs no geometry — inject it directly.
         Input::MouseMoveRelative { dx, dy } => send_mouse_move_relative(dx as i32, dy as i32),
-        // Absolute pointer positioning would need display geometry this input-only
-        // host doesn't have, so it's ignored.
+        // Absolute pointer positioning needs the streamed screen's geometry:
+        // `serve_mirror` places it; an input-only session has none, so it's
+        // ignored here.
         Input::MouseMove { .. } | Input::Touch { .. } | Input::Gesture(_) => {}
         // Handled in serve() (control requests, not injectable events).
         Input::ScanDeck | Input::ListWindows | Input::FocusWindow { .. } | Input::PlaceDisplay { .. } => {}

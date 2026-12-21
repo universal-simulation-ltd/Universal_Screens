@@ -23,7 +23,7 @@ function check(name, actual, expected) {
 }
 
 // Canonical bytes (from the Rust test) the wasm must reproduce / parse.
-check("protocol_version", protocol_version(), 12);
+check("protocol_version", protocol_version(), 13);
 check("encode_hello", hex(encode_hello(10, 1920, 1080, 1, 0, 4321)), "0a800fb8080100e12100");
 check("encode_mouse_move", hex(encode_mouse_move(0.5, 0.5)), "000000003f0000003f");
 

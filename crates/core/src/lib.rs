@@ -147,6 +147,9 @@ pub enum StreamEvent {
     Focus { x: u16, y: u16, w: u16, h: u16 },
     /// A click put the cursor in a text field: bring up the keyboard.
     OpenKeyboard,
+    /// The host puts its pointer where an absolute move says: a tap may click
+    /// where the finger is.
+    PointerFollowsTaps,
 }
 
 impl From<Message> for StreamEvent {
@@ -165,6 +168,7 @@ impl From<Message> for StreamEvent {
             Message::WindowList { windows } => StreamEvent::WindowList { windows },
             Message::Focus { x, y, w, h } => StreamEvent::Focus { x, y, w, h },
             Message::OpenKeyboard => StreamEvent::OpenKeyboard,
+            Message::PointerFollowsTaps => StreamEvent::PointerFollowsTaps,
         }
     }
 }

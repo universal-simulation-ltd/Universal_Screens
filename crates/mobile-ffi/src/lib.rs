@@ -65,6 +65,9 @@ pub enum ExtenderEventKind {
     Focus = 5,
     /// A click put the cursor in a text field: bring up the keyboard. No data.
     OpenKeyboard = 6,
+    /// The host puts its pointer where an absolute move says, so a tap may
+    /// click where the finger is. No data.
+    PointerFollowsTaps = 7,
 }
 
 /// Opaque downstream event returned by [`extender_session_next_event`]. Field
@@ -598,6 +601,9 @@ fn ffi_event(event: StreamEvent) -> ExtenderEvent {
             ..base
         },
         StreamEvent::OpenKeyboard => ExtenderEvent { kind: ExtenderEventKind::OpenKeyboard, ..base },
+        StreamEvent::PointerFollowsTaps => {
+            ExtenderEvent { kind: ExtenderEventKind::PointerFollowsTaps, ..base }
+        }
         StreamEvent::WindowList { windows } => {
             let lines: Vec<String> =
                 windows.iter().map(|(id, title)| format!("{id}\t{title}")).collect();

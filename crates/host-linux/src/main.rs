@@ -394,11 +394,25 @@ fn serve_mirror(
     let watcher = (!req.second_screen && protocol::sends_focus(version))
         .then(|| Arc::new(extender_focus_watch::Watcher::start()));
     let clicks = watcher.clone().filter(|_| protocol::sends_keyboard(version));
-    let stream_thread = thread::spawn(move || stream::run(writer, &stop_worker, &req, watcher));
+    // Where the streamed area sits, so an absolute move (a tap on the phone)
+    // puts the pointer there; the phone is told it may tap to click.
+    let place: stream::Placement = Arc::default();
+    let follows = protocol::sends_pointer_follows(version);
+    let stream_thread = {
+        let place = Arc::clone(&place);
+        thread::spawn(move || stream::run(writer, &stop_worker, &req, watcher, &place, follows))
+    };
 
     let mut input = stream;
     while let Ok(event) = protocol::read_framed::<_, Input>(&mut input) {
         let click_done = matches!(event, Input::MouseButton { button: Button::Left, pressed: false });
+        if let Input::MouseMove { x, y } = event {
+            if let Some(screen) = place.lock().ok().and_then(|s| *s) {
+                let (px, py) = protocol::place_on_screen(screen, x, y);
+                capture::warp_pointer(px, py);
+            }
+            continue;
+        }
         if let Ok(mut guard) = injector.lock() {
             if let Some(i) = guard.as_mut() {
                 i.inject(event);

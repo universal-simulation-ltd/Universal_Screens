@@ -503,6 +503,19 @@ pub fn pointer() -> Option<(f64, f64)> {
     })
 }
 
+/// Put the pointer at `(x, y)` in root-window pixels: where a phone tapped,
+/// in Remote control. X's own pointer warp, so no absolute uinput device (which
+/// X11 and libinput would read as a touchscreen) is needed. False without X.
+pub fn warp_pointer(x: i32, y: i32) -> bool {
+    let clamp = |v: i32| v.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16;
+    with_capturer(|c| {
+        c.conn.warp_pointer(x11rb::NONE, c.root, 0, 0, 0, 0, clamp(x), clamp(y)).ok()?;
+        c.conn.flush().ok()?;
+        Some(())
+    })
+    .is_some()
+}
+
 /// Capture the primary display into top-down BGRA. Mirrors the Windows host's
 /// `snapshot::grab_primary_bgra`, so `stream.rs` can consume either.
 pub fn grab_primary_bgra() -> Option<(u32, u32, Vec<u8>)> {

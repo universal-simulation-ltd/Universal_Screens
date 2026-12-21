@@ -97,7 +97,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -1624,6 +1626,13 @@ fun StreamScreen(
     // Counts the host's requests for the keyboard: a tap clicked into a text
     // field on the computer (James, 2026-12-20, as on the iPhone).
     var keyboardAsks by remember { mutableStateOf(0) }
+    // The host puts its pointer where a tap is (protocol v13): a tap clicks
+    // there rather than at wherever the trackpad left the pointer (James,
+    // 2026-12-21: every tap on a text field, "before realising I have to use
+    // it like a trackpad").
+    var pointerFollows by remember { mutableStateOf(false) }
+    // Where the picture's area sits on screen, to turn a tap into a point on it.
+    var containerOrigin by remember { mutableStateOf(Offset.Zero) }
 
     // Size the video area to the host's aspect ratio (centred → letterboxed) once known.
     var viewModifier =
@@ -1685,7 +1694,8 @@ fun StreamScreen(
                     } else Modifier,
                 )
                 .clipToBounds()
-                .onSizeChanged { containerSize = it },
+                .onSizeChanged { containerSize = it }
+                .onGloballyPositioned { containerOrigin = it.positionInRoot() },
             contentAlignment = Alignment.Center,
         ) {
             AndroidView(modifier = viewModifier, factory = { ctx ->
@@ -1719,6 +1729,10 @@ fun StreamScreen(
                                     runOnUi { keyboardAsks++ }
                                 }
 
+                                override fun onPointerFollowsTaps() {
+                                    runOnUi { pointerFollows = true }
+                                }
+
                                 override fun onEnded() {
                                     decoder?.release()
                                     decoder = null
@@ -1750,6 +1764,8 @@ fun StreamScreen(
                 currentOffset = { offset },
                 onToggleChrome = onToggleChrome,
                 keyboardAsks = keyboardAsks,
+                pointerFollows = pointerFollows,
+                containerOrigin = { containerOrigin },
             )
         }
     }
@@ -1768,17 +1784,18 @@ private enum class TwoFinger { UNDECIDED, VIEW, SCROLL }
  *  • **one finger** moves the pointer — relative, like a trackpad laid over the
  *    picture, scaled so the pointer crosses as much of the host's screen as the
  *    finger crosses of the picture (so it gets finer as you zoom in);
- *  • a **quick tap** left-clicks (skipped while Left is held), a quick
- *    **two-finger tap** right-clicks;
+ *  • a **quick tap** left-clicks (skipped while Left is held): where the finger
+ *    is, when the host puts its pointer where it's told ([pointerFollows],
+ *    protocol v13), else where the pointer already is; a quick **two-finger
+ *    tap** right-clicks;
  *  • **two fingers** pinch to zoom and drag to pan the picture on the phone only
  *    — or, at 1×, drag to scroll the host. Nothing is clicked while zooming or
  *    panning;
  *  • **Left / Right** buttons click at the pointer; double-tap Left to hold it
  *    down (to select text or drag), tap it again to let go.
  *
- * It is all relative motion, buttons and scroll, which every host injects;
- * touches and absolute positions reach only the Mac host, so they aren't used.
- * Matches the iPhone's `RemoteSurfaceView`.
+ * Otherwise it is relative motion, buttons and scroll, which every host
+ * injects. Matches the iPhone's `RemoteSurfaceView`.
  */
 @Composable
 private fun RemoteControlLayer(
@@ -1791,6 +1808,8 @@ private fun RemoteControlLayer(
     currentOffset: () -> Offset,
     onToggleChrome: () -> Unit,
     keyboardAsks: Int,
+    pointerFollows: Boolean,
+    containerOrigin: () -> Offset,
 ) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
@@ -1800,6 +1819,9 @@ private fun RemoteControlLayer(
     val picture by rememberUpdatedState(viewSize)
     val container by rememberUpdatedState(containerSize)
     val zoom by rememberUpdatedState(scale)
+    val follows by rememberUpdatedState(pointerFollows)
+    // This layer's own place on screen: a touch here is measured from it.
+    var layerOrigin by remember { mutableStateOf(Offset.Zero) }
     var leftHeld by remember { mutableStateOf(false) }
     var pendingLeft by remember { mutableStateOf<Job?>(null) }
     // The phone's keyboard, typing on the computer (RemoteKeyboard.kt). Whether
@@ -1863,6 +1885,19 @@ private fun RemoteControlLayer(
         return s1 to Offset(o.x.coerceIn(-maxX, maxX), o.y.coerceIn(-maxY, maxY))
     }
 
+    // Where a touch at [at] (in this layer) falls on the streamed picture, 0..1
+    // each way, or null off the picture (its black bars). The picture sits in
+    // the middle of its area, scaled by [s] about its centre and moved by [o].
+    fun onPicture(at: Offset, s: Float, o: Offset): Offset? {
+        if (picture.width <= 0 || picture.height <= 0) return null
+        val p = at + layerOrigin - containerOrigin()
+        val cx = container.width / 2f + o.x
+        val cy = container.height / 2f + o.y
+        val u = (p.x - cx) / (picture.width * s) + 0.5f
+        val v = (p.y - cy) / (picture.height * s) + 0.5f
+        return if (u in 0f..1f && v in 0f..1f) Offset(u, v) else null
+    }
+
     LaunchedEffect(Unit) {
         delay(6_000)
         showHint = false
@@ -1876,6 +1911,7 @@ private fun RemoteControlLayer(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .onGloballyPositioned { layerOrigin = it.positionInRoot() }
                 .pointerInput(session) {
                     // Sub-pixel remainders, so slow or zoomed-in motion isn't rounded
                     // away (the Windows and Linux hosts inject whole pixels).
@@ -1956,7 +1992,21 @@ private fun RemoteControlLayer(
                         // while it's held down.
                         val quick = lastUptime - down.uptimeMillis < tapMaxMs
                         if (quick && moved < tapSlop && mode == TwoFinger.UNDECIDED) {
-                            if (maxPointers >= 2) click(1) else if (!leftHeld) click(0)
+                            if (maxPointers >= 2) {
+                                click(1)
+                            } else if (!leftHeld) {
+                                // Click where the finger is, when the host can put
+                                // its pointer there; a tap on the black bars
+                                // clicks nothing.
+                                val at = if (follows) onPicture(down.position, s, o) else null
+                                when {
+                                    at != null -> {
+                                        session.sendMouseMove(at.x, at.y)
+                                        click(0)
+                                    }
+                                    !follows -> click(0)
+                                }
+                            }
                         }
                     }
                 },
@@ -2016,7 +2066,8 @@ private fun RemoteControlLayer(
             }
             if (showHint && !leftHeld) {
                 Text(
-                    "Drag to move · tap to click · two fingers to zoom or scroll",
+                    if (pointerFollows) "Tap to click there · drag to move the pointer · two fingers to zoom or scroll"
+                    else "Drag to move · tap to click · two fingers to zoom or scroll",
                     color = Color.White.copy(alpha = 0.8f),
                     fontSize = 11.sp,
                     modifier = Modifier

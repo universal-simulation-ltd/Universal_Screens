@@ -211,7 +211,7 @@ pub extern "system" fn Java_com_universalsim_extender_ExtenderNative_nativeFree(
 
 /// Advance to the next event, storing it on the handle; returns its kind
 /// (0 = Start, 1 = Frame, 2 = Snapshot, 3 = HostInfo, 4 = WindowList,
-/// 6 = OpenKeyboard) or -1 once the stream ends. Call from one thread. For HostInfo the bytes are UTF-8
+/// 6 = OpenKeyboard, 7 = PointerFollowsTaps) or -1 once the stream ends. Call from one thread. For HostInfo the bytes are UTF-8
 /// "os\nname"; for WindowList they are one "id\ttitle" line per window.
 #[no_mangle]
 pub extern "system" fn Java_com_universalsim_extender_ExtenderNative_nativeNextEvent(
@@ -283,6 +283,12 @@ pub extern "system" fn Java_com_universalsim_extender_ExtenderNative_nativeNextE
             s.kind = 6;
             s.data = Vec::new();
             6
+        }
+        Some(StreamEvent::PointerFollowsTaps) => {
+            // The host puts its pointer where a tap is: tap to click there.
+            s.kind = 7;
+            s.data = Vec::new();
+            7
         }
         // Skipped by the loop above.
         Some(StreamEvent::Focus { .. }) | None => {

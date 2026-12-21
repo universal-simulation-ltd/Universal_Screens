@@ -36,6 +36,8 @@ typedef enum {
   EXTENDER_EVENT_FOCUS = 5,      /* where typing lands; data = 4 LE u16 x,y,w,h in
                                     1/65535ths of the frame; all zero = not known      */
   EXTENDER_EVENT_OPEN_KEYBOARD = 6, /* a click put the cursor in a text field; no data  */
+  EXTENDER_EVENT_POINTER_FOLLOWS_TAPS = 7, /* the host puts its pointer where an absolute
+                                              move says: a tap may click there; no data  */
 } ExtenderEventKind;
 
 typedef enum {
