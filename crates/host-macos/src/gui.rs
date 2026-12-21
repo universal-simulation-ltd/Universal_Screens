@@ -1188,9 +1188,9 @@ impl eframe::App for HostApp {
 
         let page = look::page(dark);
         egui::CentralPanel::default()
-            .frame(egui::Frame::none().fill(page).inner_margin(egui::Margin::symmetric(20.0, 0.0)))
+            .frame(egui::Frame::none().fill(page))
             .show(ctx, |ui| {
-                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                look::page_scroll(ui, 20.0, |ui| {
                     self.show_connect(ctx, ui);
                 });
             });

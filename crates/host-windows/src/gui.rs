@@ -1087,9 +1087,9 @@ impl eframe::App for HostApp {
 
         // The grouped grey page the cards sit on, as the phone's.
         egui::CentralPanel::default()
-            .frame(egui::Frame::none().fill(look::page(dark)).inner_margin(egui::Margin::symmetric(20.0, 0.0)))
+            .frame(egui::Frame::none().fill(look::page(dark)))
             .show(ctx, |ui| {
-                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                look::page_scroll(ui, 20.0, |ui| {
                     self.show_connect(ctx, ui);
                 });
             });

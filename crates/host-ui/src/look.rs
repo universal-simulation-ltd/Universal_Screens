@@ -244,7 +244,45 @@ pub fn apply_style(ctx: &egui::Context) {
         s.spacing.menu_margin = egui::Margin::same(8.0);
         s.spacing.window_margin = egui::Margin::same(16.0);
         s.spacing.interact_size.y = 26.0;
+        // A slim overlay scroll bar, as on a phone or a Mac: no track, a soft
+        // rounded thumb in the ink colour that shows only while the pointer is
+        // over a page that scrolls, and sits in the page's side margin (see
+        // `page_scroll`) rather than over the cards. egui's default showed a
+        // grey track and a solid ink thumb on hover. James, 2026-12-21.
+        s.spacing.scroll = egui::style::ScrollStyle {
+            floating: true,
+            bar_width: 6.0,
+            handle_min_length: 28.0,
+            bar_inner_margin: 2.0,
+            bar_outer_margin: 4.0,
+            floating_width: 4.0,
+            floating_allocated_width: 0.0,
+            foreground_color: true,
+            dormant_background_opacity: 0.0,
+            active_background_opacity: 0.0,
+            interact_background_opacity: 0.0,
+            dormant_handle_opacity: 0.0,
+            active_handle_opacity: 0.28,
+            interact_handle_opacity: 0.45,
+        };
     });
+}
+
+/// The window's scrolling page: the grouped grey, the column inset `side` from
+/// each edge, and the scroll bar out in that inset, clear of the cards.
+pub fn page_scroll<R>(ui: &mut Ui, side: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+    egui::ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            egui::Frame::none()
+                .inner_margin(egui::Margin::symmetric(side, 0.0))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    add(ui)
+                })
+                .inner
+        })
+        .inner
 }
 
 // ── The page's pieces ────────────────────────────────────────────────────────
