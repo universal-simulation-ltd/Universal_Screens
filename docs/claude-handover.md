@@ -4,6 +4,14 @@ Newest entry first. Each dated `## Update` overrides anything older that conflic
 A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top.
 
+## Update — 2026-12-21 (Windows: the text-field keyboard build is installed; the iPhone check is still to do)
+
+Asked by the Mac session. On SPECTRE at `f0d8d65`:
+- `cargo test -p extender-focus-watch`: 4 pass, `a_watcher_starts_and_stops` included.
+- `scripts/build-installer.ps1` built 0.4.9 again (no version bump, as with the earlier local builds); installed per-user, the installed exe is byte-identical to the build, running `--background` and listening on 0.0.0.0:9000.
+- The GUI host is per-monitor DPI aware (winit sets it), so `GetCursorPos`, UI Automation rects and the DXGI capture all answer in physical pixels; the `screen = (0,0,cap_w,cap_h)` frame is right for the primary. The headless CLI (`extender-host-windows <addr>`) sets no DPI awareness, so at a scaling above 100% its focus rect would be off; scripts only, left alone.
+- Not checked: the focus itself. The PC was locked, and while it is, UI Automation's focused element is the desktop pane (`#32769`, 1920x1200), so a local probe saw nothing for a test text box or Notepad. Untested still: Notepad (Windows 11 Notepad is a Document; it opens the keyboard only if its ValuePattern says not read-only, otherwise `read_only` is None and the Document branch says no), Word, Edge's address bar (Edit), and the iPhone keyboard and zoom themselves.
+
 ## Update — 2026-12-20 (Keyboard on a text-field tap: Windows, Linux and Android too)
 
 James: "Yes do all" (after the Mac + iPhone version worked). Shipped on main, no protocol change (still v12):
