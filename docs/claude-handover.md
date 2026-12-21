@@ -1,6 +1,12 @@
 # Claude session handover
 
-Newest entry first. Each dated `## Update — 2026-12-21 (Windows text-field check: Notepad/Word fallback)
+Newest entry first. Each dated `## Update — 2026-12-21 (Windows text-field keyboard confirmed; Mac reinstalled with the slim scroll bar)
+
+- **Windows confirmed on SPECTRE (ab5ec54):** James's iPhone tap test "seems to work fine". UIA probe at 150%: Notepad is a Document with no ValuePattern, TextPattern yes, legacy state without 0x40, so the fallback counts it. Edge address bar, Start search and the Claude desktop prompt are Edits that aren't read-only. The Edge page body is a read-only Document and a toolbar button has no patterns, so neither counts. Word untested. Headless CLI DPI fix (c486dcb) untested on the PC.
+- **Mac:** signed build of 5e4c2c3 (the Windows session's slim overlay scroll bar for all three hosts) installed in /Applications under the standing yes. Designated requirement matched; the previous app is backed up in `~/unisim-backups/`; it reopened fine.
+- **Next (from the Windows session):** James wants a Remote control tap that clicks where the finger lands instead of acting as a trackpad. The Windows session will propose it before anyone builds.
+
+## Update — 2026-12-21 (Windows text-field check: Notepad/Word fallback)
 
 - `crates/focus-watch/src/windows.rs`: a Document with no ValuePattern (Windows 11 Notepad, Word, per the SPECTRE session's warning) now counts as a typing place when it has a TextPattern and its LegacyIAccessible state lacks STATE_SYSTEM_READONLY. Documents that do carry a ValuePattern (Edge/Chromium pages) still go by its read-only flag. Compiles for x86_64-pc-windows-msvc; not yet run on a real PC.
 - `host-windows` headless CLI (`host.exe <addr>`, scripts only) now calls SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2) first, so its focus rects match the capture on SPECTRE's 150% screen. The GUI already got this from winit. Windows CI checks it.
