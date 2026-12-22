@@ -5,9 +5,16 @@ A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top. Insert below this paragraph: never anchor an insert on
 the string `## Update`, which first matches the backticked one in this sentence.
 
-## Update — 2026-12-22 (Remote control key row; a Mac host crash fixed, NOT released)
+## Update — 2026-12-22 (v0.7 released: the Mac crash fix)
 
-- **⚠️ Crash in the released 0.5 and 0.6 for Mac, fixed on main (`1e89a6f`), needs a 0.7 release.** The host aborted at 17:46 mid-session (crash report `extender-host-macos-2026-12-22-174611.ips`). `focus-watch` asks what has the keyboard focus from its own thread; when Universal Screens itself was in front, macOS answered in-process and ran AccessKit's `focus` off the main thread, where a RefCell was already borrowed. `focused_in` now looks up the focused app first and never asks our own. Checked: the new lookup returns the same element as the old for TextEdit, from a window app. A plain CLI probe gets -25204 for every system-wide query, so don't judge it from one.
+- James: "go ahead". Tag `v0.7` on `efcb04c`; GitHub release, downloads.unisim.co.uk (each file fetched back and compared, `latest.json` last), the Screens page checksums and changelog 2026.12.22.21. Windows and Linux are 0.6 with a new number.
+- ⚠️ **The Mac DMG was again built and notarised on James's Mac.** No `macos-26` runner for 5 minutes (0.6: twice, 15 minutes each), so the job was cancelled. Don't re-run it: the DMG's checksum would stop matching the page and `latest.json`. Check for a runner early at the next release, and cancel the job before building by hand.
+- **Release notes:** each platform's workflow writes the GitHub release body and only one survives. Written by hand for 0.6 and 0.7 with `gh release edit --notes-file`.
+- `the_live_feed_offers_an_older_build_its_installer` (ignored by default) passes against the 0.7 feed. James's Mac is on 0.6, so the update card should show there on the next launch; nobody has seen it yet.
+
+## Update — 2026-12-22 (Remote control key row; a Mac host crash fixed)
+
+- **Crash in the released 0.5 and 0.6 for Mac, fixed in `1e89a6f`, released in 0.7 (above).** The host aborted at 17:46 mid-session (crash report `extender-host-macos-2026-12-22-174611.ips`). `focus-watch` asks what has the keyboard focus from its own thread; when Universal Screens itself was in front, macOS answered in-process and ran AccessKit's `focus` off the main thread, where a RefCell was already borrowed. `focused_in` now looks up the focused app first and never asks our own. Checked: the new lookup returns the same element as the old for TextEdit, from a window app. A plain CLI probe gets -25204 for every system-wide query, so don't judge it from one.
 - **Key row (James: "keyboard functions to do common things like tab, arrow directions"):** above Left / Right while the phone keyboard is up. Esc, Tab, arrows; scroll for Del, Home, End, Pg Up, Pg Dn. Arrows, Del and page keys repeat when held. iPhone `RemoteKeyRow` in `RemoteKeyboard.swift`, Android `RemoteKeyRow.kt`; the picture area gives up the row's height. No protocol or host change. Seen in the simulator; installed on iPhone JPM (Debug). Android compiles only. Pressing the keys against a computer: not tried.
 - **Not in it:** Cmd / Ctrl / Alt / Shift. Shortcuts such as copy need held modifiers, and typed letters go as text, so they'd need sending as keys.
 - **Nearby + Saved (`d5ff40f`) checked:** it was already on iPhone JPM since the 21 December build. In the simulator the Mac shows once, in Saved, with the Nearby chip, at the right address and at an old one. Pairing is by key, so a new address doesn't bring the PIN back (by code reading).
