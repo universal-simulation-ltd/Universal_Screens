@@ -5,6 +5,15 @@ A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top. Insert below this paragraph: never anchor an insert on
 the string `## Update`, which first matches the backticked one in this sentence.
 
+## Update — 2026-12-22 (one copy at a time; the tiny-window fix; the playbook's rules)
+
+- James answered every question in `Docs_UNI_SIM/desktop-apps.md` (rules 1.1–1.17), then said "Yes" to bringing Screens in line.
+- **One copy (rule 1.13), Windows:** `host-windows/src/instance.rs`. `gui::run` takes the named mutex `Local\UniversalScreensHost`. A second launch finds the window titled "Universal Screens" that belongs to a process running the same exe (the title alone could match an Explorer window on the install folder), shows, restores and raises it, then exits 0. A start at sign-in exits quietly. The CLI modes take no lock. Needs the `Win32_Security` feature. Checked on SPECTRE: the second copy exited 0 and the first kept running. Mac and Linux: not done (macOS launches one copy of a bundle by itself; Linux is open).
+- **Window place (rule 1.16):** eframe's `persist_window` (on by default) already saves size and position. But a window saved while minimised or hidden came back as a 64-point box at 0,0, which is what SPECTRE's `app.ron` held, and `with_min_inner_size` does not stop it at creation. `look::rescue_window_size(ctx, normal, min)` resets it to the normal size, centred, on the first frame (all three hosts; the floor is also set). Checked: the window now reopens 440×720 (682×1136 px at 150%), centred, with the new bar and the white title bar.
+- Not checked on screen: hover-open (James was using the PC, so I stopped driving the mouse). Mac and Linux changes are unbuilt here; CI builds Linux.
+- Still to do for the playbook: a newer-version notice (rule 1.17) and publishing on downloads.unisim.co.uk plus GitHub Releases (rule 1.15). Both are outward-facing, so ask first.
+- Changelog 2026.12.22.6.
+
 ## Update — 2026-12-22 (bar menus open on hover; the parts inside on a click)
 
 - James: "I thought we changed it so actions opens on hover but sub menus need click". The 2026-12-21 change made every bar menu click-only, which was a misreading. The rule is only that the parts *inside* a menu need a click.
