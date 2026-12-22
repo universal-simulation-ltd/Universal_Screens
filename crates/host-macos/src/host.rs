@@ -299,15 +299,31 @@ fn serve_video(
 
     sc.start_capture()?;
     let result = stream_to_client(stream, &rx, width, height, &dead, &gone, watcher.as_deref(), target_id, follows);
-    let _ = sc.stop_capture();
-    // Barrier: an empty block on the serial capture queue can only run once
-    // every already-queued sample callback has finished, so after this returns
-    // nothing can touch `tx` (or the closure) — safe to drop `sc` and the
-    // channel without the use-after-free that crashed the host on disconnect.
-    dispatch_async_and_wait(&capture_queue, || {});
+    end_capture(rx, &capture_queue, || {
+        let _ = sc.stop_capture();
+    });
     let _ = closer.shutdown(std::net::Shutdown::Both);
     let _ = input_thread.join();
     result
+}
+
+/// Stop the capture and wait until no sample callback can still be running.
+///
+/// `rx` goes first. The callback hands frames over with a blocking send on a
+/// two-frame channel, so once nobody reads, it can be parked there on the
+/// capture queue. The barrier below would then wait for it forever, and the
+/// accept loop with it: the port still answered but no client was ever served
+/// again until the app was restarted (2026-12-22). Dropping the receiver makes
+/// that send, and any later one, return at once.
+///
+/// The barrier: an empty block on the serial capture queue can only run once
+/// every already-queued callback has finished, so after this returns nothing
+/// can touch the sender or the handler closure, and dropping the stream can't
+/// be the use-after-free that crashed the host on disconnect.
+fn end_capture<T>(rx: mpsc::Receiver<T>, queue: &DispatchQueue, stop: impl FnOnce()) {
+    drop(rx);
+    stop();
+    dispatch_async_and_wait(queue, || {});
 }
 
 /// Read input events from the client and inject them until the client disconnects.
@@ -875,5 +891,35 @@ mod session_end_tests {
         let started = Instant::now();
         read_inputs(&mut host, |_| panic!("no input was sent"));
         assert!(started.elapsed() < Duration::from_secs(5));
+    }
+}
+
+#[cfg(test)]
+mod end_capture_tests {
+    use super::*;
+    use apple_cf::dispatch_queue::dispatch_async;
+
+    /// A client that goes away while frames are flowing leaves the capture
+    /// callback blocked on a full channel. Ending the capture must still return.
+    #[test]
+    fn a_callback_blocked_on_a_full_channel_does_not_hang_the_session() {
+        let queue = DispatchQueue::new("test.end-capture", DispatchQoS::UserInteractive);
+        let (tx, rx) = mpsc::sync_channel::<u8>(2);
+        let (full, is_full) = mpsc::channel();
+        dispatch_async(&queue, move || {
+            tx.send(1).unwrap();
+            tx.send(2).unwrap();
+            full.send(()).unwrap();
+            let _ = tx.send(3);
+        });
+        is_full.recv_timeout(Duration::from_secs(5)).unwrap();
+        thread::sleep(Duration::from_millis(100));
+
+        let (done, finished) = mpsc::channel();
+        thread::spawn(move || {
+            end_capture(rx, &queue, || {});
+            let _ = done.send(());
+        });
+        assert!(finished.recv_timeout(Duration::from_secs(5)).is_ok(), "end_capture hung");
     }
 }

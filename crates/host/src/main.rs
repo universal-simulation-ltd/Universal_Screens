@@ -349,6 +349,9 @@ fn serve(
 
     sc.start_capture()?;
     let result = stream_to_client(stream, &rx, width, height);
+    // First, or a callback blocked sending on the full channel never finishes
+    // and the barrier below waits for it forever.
+    drop(rx);
     let _ = sc.stop_capture();
     // Barrier: an empty block on the serial capture queue can only run once
     // every already-queued sample callback has finished, so after this returns

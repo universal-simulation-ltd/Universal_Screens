@@ -5,6 +5,14 @@ A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top. Insert below this paragraph: never anchor an insert on
 the string `## Update`, which first matches the backticked one in this sentence.
 
+## Update — 2026-12-22 (Mac host: a dropped phone no longer jams it)
+
+- James: Remote control from the iPhone worked, dropped, then every Retry said "Something answered at that address, but it isn't Universal Screens". The Mac app was running and port 9000 still listening.
+- **Cause (from a `sample` of the stuck process):** a deadlock when a video session ends. The capture callback was parked in `tx.send` on the full two-frame channel; `serve_video` still held `rx` and waited for that callback in `dispatch_async_and_wait`. `serve_session` never returned, so the accept loop never served anyone again.
+- **Fix:** `host.rs` `end_capture` drops `rx` before stopping the capture and running the barrier. Same one-line fix in the CLI host (`crates/host`). The regression test hangs on the old order and passes on the new one.
+- **Not known:** why the first connection dropped. The app launched from Finder keeps no log of its prints, and the system log has nothing on it. A log file for the hosts would answer it next time.
+- ⚠️ **The released Mac 0.5 has this bug.** It needs a new release to reach anyone else. Windows and Linux don't use this capture code.
+
 ## Update — 2026-12-22 (v0.5 released; the newer-version notice)
 
 - James: "yes" to publishing and the update notice (desktop-apps rules 1.15 and 1.17).
