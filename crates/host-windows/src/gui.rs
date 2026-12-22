@@ -849,7 +849,8 @@ impl HostApp {
     ///   as the website merges the app's rows into its profile menu;
     /// - and last the UNI·SIM mark, for what's new.
     ///
-    /// Every part opens on a click, never a hover.
+    /// The menus open on hover, as the website's; the parts inside them
+    /// only on a click.
     fn show_navbar(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
         if self.logo.is_none() {
             if let Some(img) = crate::qr::logo_image(48) {
@@ -876,7 +877,11 @@ impl HostApp {
                     egui::vec2(24.0, 24.0),
                 )));
             }
-            let title = ui.menu_button(look::nav_title(dark, "Universal Screens"), |ui| {
+            // The bar's menus open on hover, as the website's; the parts inside
+            // them on a click (James, 2026-12-22). See look::hover_menu.
+            let title = ui.add(egui::Button::new(look::nav_title(dark, "Universal Screens")).frame(false));
+            let title_open = look::hover_menu(&title, |ui| {
+                ui.set_min_width(230.0);
                 ui.label(egui::RichText::new("Geeky").strong());
                 ui.label(egui::RichText::new("UNI·SIM open-source").weak().small());
                 ui.separator();
@@ -891,7 +896,7 @@ impl HostApp {
                 ui.separator();
                 ui.hyperlink_to("Browse the suite ↗", OPENSOURCE_URL);
             });
-            look::nav_title_chevron(ui, title.response.rect, title.inner.is_some());
+            look::nav_title_chevron(ui, title.rect, title_open);
 
             // Right: the Actions pill, then the UNI·SIM mark at the far end.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -936,23 +941,17 @@ impl HostApp {
                 );
                 ui.add_space(6.0);
 
-                // The pill. egui's menus take only a plain Button as their
-                // trigger, so the pill is drawn here and handed to the same
-                // menu machinery `menu_button` uses (BarState), which keeps
-                // the click-to-open, click-outside-to-close behaviour. Whether
-                // the menu is open is remembered from the last frame, for the
-                // pill's open look.
+                // The pill opens its menu on hover (look::hover_menu). Whether
+                // it is open is remembered from the last frame, for the pill's
+                // open look.
                 let open_id = ui.make_persistent_id("actions_pill_open");
                 let was_open = ui.ctx().data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
-                let pill = look::nav_pill(ui, "Actions", was_open).on_hover_text("Actions & Tune this app");
-                let bar_id = ui.make_persistent_id("actions_pill_bar");
-                let mut bar = egui::menu::BarState::load(ui.ctx(), bar_id);
-                let shown = bar.bar_menu(&pill, |ui| {
+                let pill = look::nav_pill(ui, "Actions", was_open);
+                let shown = look::hover_menu(&pill, |ui| {
                     ui.set_min_width(230.0);
                     self.actions_menu(ctx, ui);
                 });
-                bar.store(ui.ctx(), bar_id);
-                ui.ctx().data_mut(|d| d.insert_temp(open_id, shown.is_some()));
+                ui.ctx().data_mut(|d| d.insert_temp(open_id, shown));
             });
         });
     }
@@ -980,8 +979,8 @@ impl HostApp {
             }
             ui.close_menu();
         }
-        // Parts open on a click, never on hover (James, 2026-12-21): "Use my
-        // own PIN" opens in place, "Paired devices" opens its window, and the
+        // The menu opens on hover; its parts on a click, never on hover
+        // (James, 2026-12-21 and 22): "Use my own PIN" opens in place, "Paired devices" opens its window, and the
         // rest lives in Tune this app.
         if ui.button(if self.own_pin_open { "🔑  Use my own PIN  ▾" } else { "🔑  Use my own PIN  ›" }).clicked() {
             self.own_pin_open = !self.own_pin_open;

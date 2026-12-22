@@ -304,21 +304,16 @@ impl eframe::App for HostApp {
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("Universal Screens").font(look::bold(15.5)).color(look::bar_ink(dark)));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        // egui's menus take only a plain Button as their
-                        // trigger, so the pill is drawn here and handed to the
-                        // same menu machinery (BarState): click to open, click
-                        // outside to close. The open look comes from last frame.
+                        // The pill opens its menu on hover, as the website's
+                        // (look::hover_menu). The open look comes from last frame.
                         let open_id = ui.make_persistent_id("actions_pill_open");
                         let was_open = ui.ctx().data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
-                        let pill = look::nav_pill(ui, "Actions", was_open).on_hover_text("Actions & Tune this app");
-                        let bar_id = ui.make_persistent_id("actions_pill_bar");
-                        let mut bar = egui::menu::BarState::load(ui.ctx(), bar_id);
-                        let shown = bar.bar_menu(&pill, |ui| {
+                        let pill = look::nav_pill(ui, "Actions", was_open);
+                        let shown = look::hover_menu(&pill, |ui| {
                             ui.set_min_width(220.0);
                             self.actions_menu(ctx, ui);
                         });
-                        bar.store(ui.ctx(), bar_id);
-                        ui.ctx().data_mut(|d| d.insert_temp(open_id, shown.is_some()));
+                        ui.ctx().data_mut(|d| d.insert_temp(open_id, shown));
                     });
                 });
             });
@@ -444,8 +439,9 @@ impl HostApp {
 }
 
 impl HostApp {
-    /// The Actions pill's menu: the host's actions, then Tune this app. Parts
-    /// open on a click, never a hover (James, 2026-12-21).
+    /// The Actions pill's menu: the host's actions, then Tune this app. The
+    /// menu opens on hover; its parts on a click, never a hover (James,
+    /// 2026-12-21 and 22).
     fn actions_menu(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
         if self.running {
             if ui.button("Restart hosting").clicked() {

@@ -136,6 +136,66 @@ pub fn navbar_row<R>(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)
     })
 }
 
+/// A bar menu that opens when the pointer rests on its `trigger`, as the
+/// website's bar does, and on a click for touch and the keyboard (James,
+/// 2026-12-22: "actions opens on hover but sub menus need click"). It closes
+/// when the pointer leaves both the trigger and the menu, on Escape, on a
+/// click outside, or when an item calls `ui.close_menu()`. Parts inside the
+/// menu open on a click; that is up to `add`.
+///
+/// Built on egui's own menu (`BarState` / `MenuRoot`), only with our own
+/// opening and closing, so `ui.close_menu()` and the menu's look carry over.
+/// Returns whether the menu is showing.
+pub fn hover_menu<R>(trigger: &Response, add: impl FnOnce(&mut Ui) -> R) -> bool {
+    let ctx = trigger.ctx.clone();
+    let bar_id = trigger.id.with("hover_menu");
+    let mut bar = egui::menu::BarState::load(&ctx, bar_id);
+
+    let open = bar.as_ref().is_some_and(|r| r.id == trigger.id);
+    if !open && (trigger.hovered() || trigger.clicked()) {
+        let frame = egui::Frame::menu(&ctx.style());
+        let mut pos = trigger.rect.left_bottom();
+        pos.x -= frame.total_margin().left;
+        pos.y += ctx.style().spacing.menu_spacing;
+        **bar = Some(egui::menu::MenuRoot::new(pos, trigger.id));
+    }
+    if bar.is_some() {
+        // Keep a right-hand menu on screen: its width is known from the frame before.
+        if let Some(root) = bar.as_ref() {
+            let mut state = root.menu_state.write();
+            let screen = ctx.screen_rect();
+            if state.rect.width() > 0.0 && state.rect.right() > screen.right() - 8.0 {
+                let w = state.rect.width();
+                state.rect.min.x = (screen.right() - 8.0 - w).max(screen.left());
+                state.rect.max.x = state.rect.min.x + w;
+            }
+        }
+        // MenuRootManager::show draws it and closes it on an item's
+        // close_menu() or a click elsewhere.
+        let _ = bar.show(trigger, add);
+    }
+    if let Some(root) = bar.as_ref() {
+        let menu = root.menu_state.read().rect;
+        // The trigger, the menu and the gap between them, with a little give.
+        let zone = trigger.rect.union(menu).expand(10.0);
+        let away = ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| !zone.contains(p));
+        let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        let pressed_outside = ctx.input(|i| {
+            i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| !zone.contains(p))
+        });
+        // Typing in a field inside (Use my own PIN) keeps it open.
+        if escape || pressed_outside || (away && !ctx.wants_keyboard_input()) {
+            **bar = None;
+        }
+    }
+    let showing = bar.is_some();
+    bar.store(&ctx, bar_id);
+    if showing {
+        ctx.request_repaint();
+    }
+    showing
+}
+
 pub fn bar_border(dark: bool) -> Color32 {
     if dark { Color32::from_rgb(0x1e, 0x29, 0x3b) } else { Color32::from_rgb(0xe2, 0xe8, 0xf0) }
 }
