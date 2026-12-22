@@ -5,13 +5,22 @@ A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top. Insert below this paragraph: never anchor an insert on
 the string `## Update`, which first matches the backticked one in this sentence.
 
+## Update — 2026-12-22 (v0.6 released: the Mac jam fix and a session log)
+
+- James reconnected from the iPhone on the fixed build ("Worked"), then said yes to the log and to releasing. Tag `v0.6` on `2bdd1dd`; GitHub release, downloads.unisim.co.uk (installers first, `latest.json` last, each file fetched back and compared), the Screens page checksums and changelog 2026.12.22.18.
+- **Session log:** `crates/host-ui/src/log.rs`, used by all three hosts. `UniversalScreens/host-log.txt` in the local data folder (Mac `~/Library/Application Support`, Windows `%LOCALAPPDATA%`, Linux `~/.local/share`), UTC, 256 KB then one `.old`. Started by `serve_loop`; silent in tests. ⚠️ Never log the PIN, typing or screen content (PRIVACY.md says so). **When a session drops, read this first.**
+- **Checked on the Mac** with a headless host on another port: a hang-up, a reset, and a mirror client that stopped reading for 16 s then dropped; the next client was served at once. Windows and Linux: CI builds and tests only; nobody has seen their log file.
+- ⚠️ **The Mac DMG was built on James's Mac, not by CI.** GitHub had no `macos-26` runner free twice ("not acquired by Runner"), 15 minutes each. Same script, from the tag, with `REQUIRE_SIGNING=1`; notarised and stapled. Don't re-run that failed job: it would replace the DMG with one whose checksum no longer matches the page and `latest.json`.
+- SHA-256: exe `791aba31…`, dmg `0586a51c…`, AppImage `799b9391…` (in full in `latest.json`).
+- James's Mac was left on 0.5 on purpose, so the "newer version is out" card can be seen for the first time.
+
 ## Update — 2026-12-22 (Mac host: a dropped phone no longer jams it)
 
 - James: Remote control from the iPhone worked, dropped, then every Retry said "Something answered at that address, but it isn't Universal Screens". The Mac app was running and port 9000 still listening.
 - **Cause (from a `sample` of the stuck process):** a deadlock when a video session ends. The capture callback was parked in `tx.send` on the full two-frame channel; `serve_video` still held `rx` and waited for that callback in `dispatch_async_and_wait`. `serve_session` never returned, so the accept loop never served anyone again.
 - **Fix:** `host.rs` `end_capture` drops `rx` before stopping the capture and running the barrier. Same one-line fix in the CLI host (`crates/host`). The regression test hangs on the old order and passes on the new one.
 - **Not known:** why the first connection dropped. The app launched from Finder keeps no log of its prints, and the system log has nothing on it. A log file for the hosts would answer it next time.
-- ⚠️ **The released Mac 0.5 has this bug.** It needs a new release to reach anyone else. Windows and Linux don't use this capture code.
+- The released Mac 0.5 has this bug; fixed in 0.6 (above). Windows and Linux don't use this capture code.
 
 ## Update — 2026-12-22 (v0.5 released; the newer-version notice)
 
