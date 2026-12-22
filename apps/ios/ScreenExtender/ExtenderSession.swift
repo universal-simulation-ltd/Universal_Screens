@@ -135,6 +135,15 @@ final class ExtenderSession {
         extender_send_key(handle, hid, false)
     }
 
+    /// A tap of `hid` with `modifiers` held around it, so nothing stays down on
+    /// the computer between keys.
+    func tapKey(_ hid: UInt32, with modifiers: [UInt32]) {
+        guard let handle else { return }
+        for m in modifiers { extender_send_key(handle, m, true) }
+        tapKey(hid)
+        for m in modifiers.reversed() { extender_send_key(handle, m, false) }
+    }
+
     func sendText(_ text: String) {
         guard let handle else { return }
         text.withCString { extender_send_text(handle, $0) }

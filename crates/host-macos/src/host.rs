@@ -16,7 +16,7 @@ use apple_cf::iosurface::IOSurface;
 use apple_cf::raw;
 use core_graphics::display::CGDisplay;
 use core_graphics::event::{
-    CGEvent, CGEventTapLocation, CGEventType, CGMouseButton, ScrollEventUnit,
+    CGEvent, CGEventFlags, CGEventTapLocation, CGEventType, CGMouseButton, ScrollEventUnit,
 };
 use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
 use core_graphics::geometry::CGPoint;
@@ -348,6 +348,7 @@ fn receive_and_inject(
     // Quartz only treats LeftMouseDragged (not MouseMoved) as a drag, so a
     // held-button move otherwise wouldn't select text / drag windows.
     let mut left_down = false;
+    let mut held = Held::default();
     read_inputs(&mut stream, |input| {
         if let Input::PlaceDisplay { side } = input {
             if let Some(device) = &device {
@@ -361,11 +362,16 @@ fn receive_and_inject(
             Input::MouseButton { button: Button::Left, pressed: false }
                 | Input::Touch { phase: TouchPhase::Ended, .. }
         );
-        inject(input, display_bounds(id), rel_scale, &mut cursor, &mut left_down);
+        inject(input, display_bounds(id), rel_scale, &mut cursor, &mut left_down, &mut held);
         if let (true, Some(watch)) = (click_done, &clicks) {
             watch.clicked(cursor);
         }
     });
+    // A phone that drops between a shortcut's press and release must not leave
+    // Cmd down on the Mac.
+    for code in std::mem::take(&mut held.0) {
+        post_key(code, false, &held);
+    }
 }
 
 /// Hand each `Input` the client sends to `on_input` until the connection ends,
@@ -412,6 +418,7 @@ fn inject(
     rel_scale: f64,
     cursor: &mut (f64, f64),
     left_down: &mut bool,
+    held: &mut Held,
 ) {
     let Ok(source) = CGEventSource::new(CGEventSourceStateID::HIDSystemState) else {
         return;
@@ -454,11 +461,8 @@ fn inject(
             }
         }
         Input::Key { code, pressed } => {
-            if let Some(keycode) = hid_to_macos(code) {
-                if let Ok(event) = CGEvent::new_keyboard_event(source, keycode, pressed) {
-                    event.post(CGEventTapLocation::HID);
-                }
-            }
+            held.note(code, pressed);
+            post_key(code, pressed, held);
         }
         Input::Touch { phase, x, y, .. } => {
             *cursor = normalized_to_global(bounds, x, y);
@@ -480,11 +484,13 @@ fn inject(
         Input::Text { text } => {
             if let Ok(event) = CGEvent::new_keyboard_event(source, 0, true) {
                 event.set_string(&text);
+                event.set_flags(held.applied_to(event.get_flags()));
                 event.post(CGEventTapLocation::HID);
             }
             if let Ok(up_source) = CGEventSource::new(CGEventSourceStateID::HIDSystemState) {
                 if let Ok(event) = CGEvent::new_keyboard_event(up_source, 0, false) {
                     event.set_string(&text);
+                    event.set_flags(held.applied_to(event.get_flags()));
                     event.post(CGEventTapLocation::HID);
                 }
             }
@@ -913,9 +919,77 @@ mod session_end_tests {
     }
 }
 
+/// The modifier keys (HID usages) this session's client is holding down.
+///
+/// Quartz fills a new event's modifier flags in from the keyboard's state at that
+/// moment, which lags behind keys posted just before it. A phone sends Cmd, C and
+/// Cmd up back to back, so the C could go out as a plain "c", or the letter after
+/// it as another Cmd shortcut. The session keeps its own account and stamps it on
+/// every key.
+#[derive(Default)]
+struct Held(Vec<u32>);
+
+impl Held {
+    fn flag(code: u32) -> Option<CGEventFlags> {
+        Some(match code {
+            0xE0 | 0xE4 => CGEventFlags::CGEventFlagControl,
+            0xE1 | 0xE5 => CGEventFlags::CGEventFlagShift,
+            0xE2 | 0xE6 => CGEventFlags::CGEventFlagAlternate,
+            0xE3 | 0xE7 => CGEventFlags::CGEventFlagCommand,
+            _ => return None,
+        })
+    }
+
+    fn note(&mut self, code: u32, pressed: bool) {
+        if Self::flag(code).is_some() {
+            self.0.retain(|c| *c != code);
+            if pressed {
+                self.0.push(code);
+            }
+        }
+    }
+
+    /// `flags` with the four modifiers as held here, and the rest (an arrow's Fn
+    /// and keypad flags, Caps Lock) left alone.
+    fn applied_to(&self, mut flags: CGEventFlags) -> CGEventFlags {
+        for code in 0xE0..=0xE3 {
+            flags.remove(Self::flag(code).unwrap());
+        }
+        for code in &self.0 {
+            flags.insert(Self::flag(*code).unwrap());
+        }
+        flags
+    }
+}
+
+fn post_key(code: u32, pressed: bool, held: &Held) {
+    let Some(keycode) = hid_to_macos(code) else { return };
+    let Ok(source) = CGEventSource::new(CGEventSourceStateID::HIDSystemState) else { return };
+    if let Ok(event) = CGEvent::new_keyboard_event(source, keycode, pressed) {
+        event.set_flags(held.applied_to(event.get_flags()));
+        event.post(CGEventTapLocation::HID);
+    }
+}
+
 #[cfg(test)]
 mod key_row_tests {
-    use super::hid_to_macos;
+    use super::{hid_to_macos, CGEventFlags, Held};
+
+    #[test]
+    fn a_held_modifier_is_on_every_key_until_it_is_let_go() {
+        let (cmd, shift) = (CGEventFlags::CGEventFlagCommand, CGEventFlags::CGEventFlagShift);
+        let arrow = CGEventFlags::CGEventFlagNumericPad | CGEventFlags::CGEventFlagSecondaryFn;
+        let mut held = Held::default();
+        held.note(0xE3, true);
+        held.note(0xE1, true);
+        held.note(0x50, true); // an arrow is not a modifier
+        assert_eq!(held.applied_to(arrow), arrow | cmd | shift);
+        held.note(0xE3, false);
+        // Quartz still says Cmd: the session knows better.
+        assert_eq!(held.applied_to(cmd), shift);
+        held.note(0xE1, false);
+        assert_eq!(held.applied_to(cmd | shift), CGEventFlags::empty());
+    }
 
     /// Every key in the phones' Remote control key row, against Carbon's
     /// `kVK_*` codes (HIToolbox/Events.h).

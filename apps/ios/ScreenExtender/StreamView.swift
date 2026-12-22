@@ -46,6 +46,11 @@ struct StreamView: View {
     @State private var showHint = true
     /// Remote control: the phone's keyboard is up, typing on the computer.
     @State private var typing = false
+    /// Cmd, Shift and the rest, tapped and waiting for their key.
+    @State private var modifiers = RemoteModifiers()
+    /// The computer's system, for the key row's names: what it was last time,
+    /// then what it says on connecting.
+    @State private var hostOs = ""
     /// Where typing lands on the computer (0...1 of the picture), from the
     /// host; nil when it doesn't say (an older host, or nothing focused).
     @State private var focusRect: CGRect?
@@ -100,7 +105,7 @@ struct StreamView: View {
                         pictureArea = now
                         if typing { followFocus(force: true) }
                     }
-                    RemoteKeyboard(session: session, active: $typing)
+                    RemoteKeyboard(session: session, modifiers: modifiers, active: $typing)
                         .frame(width: 1, height: 1)
                         .opacity(0.01)
                         .accessibilityHidden(true)
@@ -113,7 +118,11 @@ struct StreamView: View {
                 if chrome { header }
             }
         }
+        .onAppear {
+            if hostOs.isEmpty { hostOs = ConnectionStore.load().first { $0.addr == addr }?.os ?? "" }
+        }
         .onChange(of: typing) { _, on in
+            modifiers.clear()
             if on {
                 zoomBeforeTyping = (scale, offset)
                 followFocus(force: true)
@@ -150,7 +159,10 @@ struct StreamView: View {
                 // keyboard up, as tapping a field on the phone itself does
                 // (James, 2026-12-20). The zoom to the field follows from it.
                 if forwardInput, !typing { typing = true }
-            }, onPointerFollowsTaps: { pointerFollows = true })
+            }, onPointerFollowsTaps: { pointerFollows = true }, onHostInfo: { os, name in
+                hostOs = os
+                ConnectionStore.setIdentity(addr: addr, os: os, hostname: name)
+            })
             .aspectRatio(videoAspect, contentMode: .fit)
             .scaleEffect(effScale)
             .offset(effOffset)
@@ -299,7 +311,7 @@ struct StreamView: View {
                     .allowsHitTesting(false)
                     .transition(.opacity)
             }
-            if typing { RemoteKeyRow(session: session).transition(.opacity) }
+            if typing { RemoteKeyRow(session: session, modifiers: modifiers, os: hostOs).transition(.opacity) }
             HStack(spacing: 8) {
                 findPointerButton
                 mouseButton(leftHeld ? "Left held" : "Left",
@@ -434,6 +446,8 @@ private struct VideoLayerView: UIViewRepresentable {
     var onOpenKeyboard: () -> Void = {}
     /// Called on the main queue when the host says a tap may place its pointer.
     var onPointerFollowsTaps: () -> Void = {}
+    /// Called on the main queue with the computer's system and name.
+    var onHostInfo: (String, String) -> Void = { _, _ in }
 
     func makeUIView(context: Context) -> SampleBufferView {
         let view = SampleBufferView()
@@ -452,6 +466,7 @@ private struct VideoLayerView: UIViewRepresentable {
         sink.onFocus = onFocus
         sink.onOpenKeyboard = onOpenKeyboard
         sink.onPointerFollowsTaps = onPointerFollowsTaps
+        sink.onHostInfo = onHostInfo
         sink.onFrame = { [weak view] data, keyframe, pts in
             view?.decoder?.decode(annexB: data, keyframe: keyframe, ptsValue: pts)
         }

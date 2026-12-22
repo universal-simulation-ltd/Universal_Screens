@@ -1626,6 +1626,11 @@ fun StreamScreen(
     // Counts the host's requests for the keyboard: a tap clicked into a text
     // field on the computer (James, 2026-12-20, as on the iPhone).
     var keyboardAsks by remember { mutableStateOf(0) }
+    // The computer's system, for the key row's names: what it was last time, then
+    // what it says on connecting.
+    var hostOs by remember {
+        mutableStateOf(ConnectionStore.load(context).find { it.addr == addr }?.os.orEmpty())
+    }
     // The host puts its pointer where a tap is (protocol v13): a tap clicks
     // there rather than at wherever the trackpad left the pointer (James,
     // 2026-12-21: every tap on a text field, "before realising I have to use
@@ -1727,6 +1732,7 @@ fun StreamScreen(
 
                                 override fun onHostInfo(os: String, name: String) {
                                     ConnectionStore.setIdentity(context, addr, os, name)
+                                    runOnUi { hostOs = os }
                                 }
 
                                 override fun onOpenKeyboard() {
@@ -1768,6 +1774,7 @@ fun StreamScreen(
                 currentOffset = { offset },
                 onToggleChrome = onToggleChrome,
                 keyboardAsks = keyboardAsks,
+                hostOs = hostOs,
                 pointerFollows = pointerFollows,
                 containerOrigin = { containerOrigin },
             )
@@ -1815,6 +1822,7 @@ private fun RemoteControlLayer(
     currentOffset: () -> Offset,
     onToggleChrome: () -> Unit,
     keyboardAsks: Int,
+    hostOs: String,
     pointerFollows: Boolean,
     containerOrigin: () -> Offset,
 ) {
@@ -1836,6 +1844,9 @@ private fun RemoteControlLayer(
     // leave the button showing the right state.
     var keyCatcher by remember { mutableStateOf<KeyCatcherView?>(null) }
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    // Cmd, Shift and the rest, tapped in the key row and waiting for their key.
+    val modifiers = remember { RemoteModifiers() }
+    LaunchedEffect(typing) { modifiers.clear() }
     // A tap clicked into a text field on the computer: bring the keyboard up,
     // as tapping a field on the phone itself does.
     LaunchedEffect(keyboardAsks) {
@@ -2041,7 +2052,10 @@ private fun RemoteControlLayer(
         // Takes the phone keyboard's input; 1 dp and see-through, never touched.
         AndroidView(
             factory = { ctx -> KeyCatcherView(ctx).also { keyCatcher = it } },
-            update = { it.session = session },
+            update = {
+                it.session = session
+                it.modifiers = modifiers
+            },
             modifier = Modifier.size(1.dp).alpha(0.01f),
         )
 
@@ -2085,7 +2099,7 @@ private fun RemoteControlLayer(
                 Spacer(Modifier.height(8.dp))
             }
             if (typing) {
-                RemoteKeyRow(session)
+                RemoteKeyRow(session, modifiers, hostOs)
                 Spacer(Modifier.height(8.dp))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

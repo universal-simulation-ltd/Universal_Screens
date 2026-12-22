@@ -16,6 +16,34 @@ object HidKeys {
     const val FORWARD_DELETE = 0x4C
     const val ARROW_DOWN = 0x51
     const val ARROW_UP = 0x52
+    const val CONTROL = 0xE0
+    const val SHIFT = 0xE1
+    const val ALT = 0xE2         // Option on a Mac
+    const val COMMAND = 0xE3     // the Windows key on a PC
+
+    /**
+     * The key that types [c] on its own, for a shortcut (Cmd then C), and whether
+     * it needs Shift. Null for anything without one. Matches the iPhone's.
+     */
+    fun keyFor(c: Char): Pair<Int, Boolean>? = when (c) {
+        in 'a'..'z' -> 0x04 + (c - 'a') to false
+        in 'A'..'Z' -> 0x04 + (c - 'A') to true
+        in '1'..'9' -> 0x1E + (c - '1') to false
+        '0' -> 0x27 to false
+        ' ' -> 0x2C to false
+        '-' -> 0x2D to false
+        '=' -> 0x2E to false
+        '+' -> 0x2E to true
+        '[' -> 0x2F to false
+        ']' -> 0x30 to false
+        ';' -> 0x33 to false
+        '\'' -> 0x34 to false
+        ',' -> 0x36 to false
+        '.' -> 0x37 to false
+        '/' -> 0x38 to false
+        '?' -> 0x38 to true
+        else -> null
+    }
 }
 
 /** Touch phases, matching the protocol's `TouchPhase`. */

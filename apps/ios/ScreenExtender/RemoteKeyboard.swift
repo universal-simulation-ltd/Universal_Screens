@@ -12,11 +12,13 @@ import UIKit
 /// typed on top of what was already sent.
 struct RemoteKeyboard: UIViewRepresentable {
     let session: ExtenderSession
+    let modifiers: RemoteModifiers
     @Binding var active: Bool
 
     func makeUIView(context: Context) -> KeyCatcherView {
         let v = KeyCatcherView()
         v.session = session
+        v.modifiers = modifiers
         v.onResign = { DispatchQueue.main.async { active = false } }
         return v
     }
@@ -33,6 +35,7 @@ struct RemoteKeyboard: UIViewRepresentable {
 
 final class KeyCatcherView: UIView, UIKeyInput {
     weak var session: ExtenderSession?
+    var modifiers = RemoteModifiers()
     var onResign: (() -> Void)?
 
     override var canBecomeFirstResponder: Bool { true }
@@ -47,15 +50,15 @@ final class KeyCatcherView: UIView, UIKeyInput {
 
     func insertText(_ text: String) {
         if text == "\n" {
-            session?.tapKey(HidKeys.enter)
+            modifiers.tap(HidKeys.enter, on: session)
         } else if text == "\t" {
-            session?.tapKey(HidKeys.tab)
+            modifiers.tap(HidKeys.tab, on: session)
         } else {
-            session?.sendText(text)
+            modifiers.type(text, on: session)
         }
     }
 
-    func deleteBackward() { session?.tapKey(HidKeys.backspace) }
+    func deleteBackward() { modifiers.tap(HidKeys.backspace, on: session) }
 
     // UITextInputTraits: every key reaches the computer as typed.
     var autocorrectionType: UITextAutocorrectionType = .no
@@ -69,40 +72,89 @@ final class KeyCatcherView: UIView, UIKeyInput {
     var returnKeyType: UIReturnKeyType = .default
 }
 
+/// The modifiers tapped in the key row, waiting for the key they go with: tap
+/// Cmd, then C. They are sent only around that key, then let go (James,
+/// 2026-12-22), so nothing can be left held down on the computer.
+@Observable final class RemoteModifiers {
+    private(set) var armed: [UInt32] = []
+
+    func toggle(_ hid: UInt32) {
+        if armed.contains(hid) { armed.removeAll { $0 == hid } } else { armed.append(hid) }
+    }
+
+    func clear() { if !armed.isEmpty { armed = [] } }
+
+    /// Taps `hid` with what is armed. `keep` while a held key repeats, so
+    /// Shift and a held arrow goes on selecting.
+    func tap(_ hid: UInt32, on session: ExtenderSession?, keep: Bool = false) {
+        session?.tapKey(hid, with: armed)
+        if !keep { clear() }
+    }
+
+    /// Typed text: a shortcut if something is armed and the character has a key,
+    /// otherwise text as usual.
+    func type(_ text: String, on session: ExtenderSession?) {
+        if !armed.isEmpty, let key = HidKeys.key(for: text) {
+            let shift = key.shift && !armed.contains(HidKeys.shift)
+            session?.tapKey(key.hid, with: shift ? armed + [HidKeys.shift] : armed)
+        } else {
+            session?.sendText(text)
+        }
+        clear()
+    }
+}
+
 /// The keys a phone keyboard doesn't have, in a row above Left / Right while
 /// typing in Remote control (James, 2026-12-22: "access to keyboard functions
 /// to do common things like tab, arrow directions"). The first ones fit across
 /// the phone; the rest scroll in, with the last one cut off and faded to show
-/// it. Holding an arrow or Delete repeats it, as on a real keyboard.
+/// it. Holding an arrow or Delete repeats it, as on a real keyboard. A modifier
+/// lights up and waits for the next key; tapping it again lets it go.
 struct RemoteKeyRow: View {
     let session: ExtenderSession
+    let modifiers: RemoteModifiers
+    /// The computer's system ("macos", "windows", "linux"), which names the
+    /// modifiers and orders them by use.
+    let os: String
 
-    private struct Key: Identifiable {
+    fileprivate struct Key: Identifiable {
         let id: UInt32
         var label: String?
         var symbol: String?
         let name: String
         var repeats = false
+        var modifier = false
     }
 
-    private let keys: [Key] = [
-        Key(id: HidKeys.escape, label: "Esc", name: "Escape"),
-        Key(id: HidKeys.tab, label: "Tab", name: "Tab"),
-        Key(id: HidKeys.arrowLeft, symbol: "arrow.left", name: "Left arrow", repeats: true),
-        Key(id: HidKeys.arrowDown, symbol: "arrow.down", name: "Down arrow", repeats: true),
-        Key(id: HidKeys.arrowUp, symbol: "arrow.up", name: "Up arrow", repeats: true),
-        Key(id: HidKeys.arrowRight, symbol: "arrow.right", name: "Right arrow", repeats: true),
-        Key(id: HidKeys.forwardDelete, label: "Del", name: "Forward delete", repeats: true),
-        Key(id: HidKeys.home, label: "Home", name: "Home"),
-        Key(id: HidKeys.end, label: "End", name: "End"),
-        Key(id: HidKeys.pageUp, label: "Pg Up", name: "Page up", repeats: true),
-        Key(id: HidKeys.pageDown, label: "Pg Dn", name: "Page down", repeats: true),
-    ]
+    private var keys: [Key] {
+        let shift = Key(id: HidKeys.shift, label: "Shift", name: "Shift", modifier: true)
+        let control = Key(id: HidKeys.control, label: "Ctrl", name: "Control", modifier: true)
+        let mods = os == "macos"
+            ? [Key(id: HidKeys.command, label: "Cmd", name: "Command", modifier: true), shift,
+               Key(id: HidKeys.alt, label: "Option", name: "Option", modifier: true), control]
+            : [control, shift, Key(id: HidKeys.alt, label: "Alt", name: "Alt", modifier: true),
+               Key(id: HidKeys.command, label: os == "linux" ? "Super" : "Win",
+                   name: os == "linux" ? "Super" : "Windows key", modifier: true)]
+        return [
+            Key(id: HidKeys.escape, label: "Esc", name: "Escape"),
+            Key(id: HidKeys.tab, label: "Tab", name: "Tab"),
+            Key(id: HidKeys.arrowLeft, symbol: "arrow.left", name: "Left arrow", repeats: true),
+            Key(id: HidKeys.arrowDown, symbol: "arrow.down", name: "Down arrow", repeats: true),
+            Key(id: HidKeys.arrowUp, symbol: "arrow.up", name: "Up arrow", repeats: true),
+            Key(id: HidKeys.arrowRight, symbol: "arrow.right", name: "Right arrow", repeats: true),
+        ] + mods + [
+            Key(id: HidKeys.forwardDelete, label: "Del", name: "Forward delete", repeats: true),
+            Key(id: HidKeys.home, label: "Home", name: "Home"),
+            Key(id: HidKeys.end, label: "End", name: "End"),
+            Key(id: HidKeys.pageUp, label: "Pg Up", name: "Page up", repeats: true),
+            Key(id: HidKeys.pageDown, label: "Pg Dn", name: "Page down", repeats: true),
+        ]
+    }
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                ForEach(keys) { key in button(key) }
+                ForEach(keys) { RemoteKeyButton(key: $0, session: session, modifiers: modifiers) }
             }
             .padding(.trailing, 28) // the last key scrolls clear of the fade
         }
@@ -115,11 +167,21 @@ struct RemoteKeyRow: View {
             }
         }
     }
+}
 
-    private func button(_ key: Key) -> some View {
+private struct RemoteKeyButton: View {
+    let key: RemoteKeyRow.Key
+    let session: ExtenderSession
+    let modifiers: RemoteModifiers
+    @State private var repeating: Task<Void, Never>?
+    @State private var repeated = false
+
+    var body: some View {
+        let on = key.modifier && modifiers.armed.contains(key.id)
         Button {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            session.tapKey(key.id)
+            if repeated { return } // the hold already pressed it
+            haptic()
+            if key.modifier { modifiers.toggle(key.id) } else { modifiers.tap(key.id, on: session) }
         } label: {
             Group {
                 if let symbol = key.symbol { Image(systemName: symbol) } else { Text(key.label ?? "") }
@@ -128,11 +190,50 @@ struct RemoteKeyRow: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 10)
             .frame(minWidth: 50, minHeight: 44)
-            .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
+            .background(on ? Color.brandFill : Color.black.opacity(0.6),
+                        in: RoundedRectangle(cornerRadius: 10))
             .contentShape(RoundedRectangle(cornerRadius: 10))
         }
-        .buttonStyle(.plain)
-        .buttonRepeatBehavior(key.repeats ? .enabled : .disabled)
+        .buttonStyle(PressReporting(changed: pressChanged))
+        .onDisappear { repeating?.cancel() }
         .accessibilityLabel(key.name)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func haptic() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+
+    /// The finger went down, or came up or moved on to scroll the row. Repeats
+    /// here rather than with `buttonRepeatBehavior`, which doesn't say when the
+    /// hold ends, and that is when an armed modifier is let go.
+    private func pressChanged(_ down: Bool) {
+        repeating?.cancel()
+        repeating = nil
+        if down {
+            repeated = false
+            guard key.repeats else { return }
+            repeating = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(400))
+                while !Task.isCancelled {
+                    repeated = true
+                    haptic()
+                    modifiers.tap(key.id, on: session, keep: true)
+                    try? await Task.sleep(for: .milliseconds(80))
+                }
+            }
+        } else if repeated {
+            modifiers.clear()
+            // Once this release's own tap has been and gone. Not left to the next
+            // press: a quick tap can come and go without being reported here.
+            DispatchQueue.main.async { repeated = false }
+        }
+    }
+}
+
+private struct PressReporting: ButtonStyle {
+    let changed: (Bool) -> Void
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .onChange(of: configuration.isPressed) { _, down in changed(down) }
     }
 }

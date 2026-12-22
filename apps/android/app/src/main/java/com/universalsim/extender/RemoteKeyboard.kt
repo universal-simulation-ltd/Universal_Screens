@@ -23,6 +23,7 @@ import android.view.inputmethod.InputMethodManager
  */
 class KeyCatcherView(context: Context) : View(context) {
     var session: ExtenderSession? = null
+    var modifiers = RemoteModifiers()
 
     init {
         isFocusable = true
@@ -52,19 +53,35 @@ class KeyCatcherView(context: Context) : View(context) {
 
     private fun imm() = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
 
-    private fun backspace(n: Int = 1) = repeat(n) { session?.tapKey(HID_BACKSPACE) }
+    private fun backspace(n: Int = 1) = repeat(n) { modifiers.tap(session, HID_BACKSPACE) }
 
     private fun type(text: String) {
         // Line by line, so a pasted or multi-line commit presses Enter between lines.
         text.split('\n').forEachIndexed { i, part ->
-            if (i > 0) session?.tapKey(HID_ENTER)
-            if (part.isNotEmpty()) session?.sendText(part)
+            if (i > 0) modifiers.tap(session, HID_ENTER)
+            if (part.isNotEmpty()) {
+                modifiers.clear() // nothing it could be a shortcut with
+                session?.sendText(part)
+            }
         }
     }
 
     private inner class Connection : BaseInputConnection(this@KeyCatcherView, false) {
         /** What the keyboard is composing now, already typed on the computer. */
         private var composing = ""
+
+        /**
+         * A letter after a tapped modifier is a shortcut, not part of a word: it
+         * is sent as a key and the keyboard starts afresh, or its next change to
+         * the word would type the letter as well.
+         */
+        private fun shortcut(next: String): Boolean {
+            val added = if (next.startsWith(composing)) next.substring(composing.length) else return false
+            if (added.length != 1 || !modifiers.shortcut(session, added[0])) return false
+            composing = ""
+            post { imm().restartInput(this@KeyCatcherView) }
+            return true
+        }
 
         private fun moveTo(next: String) {
             val keep = composing.commonPrefixWith(next).length
@@ -74,11 +91,13 @@ class KeyCatcherView(context: Context) : View(context) {
         }
 
         override fun setComposingText(text: CharSequence, newCursorPosition: Int): Boolean {
+            if (shortcut(text.toString())) return true
             moveTo(text.toString())
             return true
         }
 
         override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean {
+            if (shortcut(text.toString())) return true
             moveTo(text.toString())
             composing = ""
             return true
@@ -105,18 +124,20 @@ class KeyCatcherView(context: Context) : View(context) {
             if (event.action != KeyEvent.ACTION_DOWN) return true
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DEL -> backspace()
-                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> session?.tapKey(HID_ENTER)
-                KeyEvent.KEYCODE_TAB -> session?.tapKey(HID_TAB)
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> modifiers.tap(session, HID_ENTER)
+                KeyEvent.KEYCODE_TAB -> modifiers.tap(session, HID_TAB)
                 else -> {
                     val c = event.unicodeChar
-                    if (c != 0) type(String(Character.toChars(c)))
+                    if (c != 0 && !(c < 0x80 && modifiers.shortcut(session, c.toChar()))) {
+                        type(String(Character.toChars(c)))
+                    }
                 }
             }
             return true
         }
 
         override fun performEditorAction(editorAction: Int): Boolean {
-            session?.tapKey(HID_ENTER)
+            modifiers.tap(session, HID_ENTER)
             return true
         }
     }

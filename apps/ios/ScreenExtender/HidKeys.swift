@@ -19,4 +19,33 @@ enum HidKeys {
     static let arrowLeft: UInt32 = 0x50
     static let arrowDown: UInt32 = 0x51
     static let arrowUp: UInt32 = 0x52
+    static let control: UInt32 = 0xE0
+    static let shift: UInt32 = 0xE1
+    static let alt: UInt32 = 0xE2 // Option on a Mac
+    static let command: UInt32 = 0xE3 // the Windows key on a PC
+
+    /// The key that types `text` on its own, for a shortcut (Cmd then C), and
+    /// whether it needs Shift. Nil for anything without one, such as an emoji.
+    static func key(for text: String) -> (hid: UInt32, shift: Bool)? {
+        guard text.unicodeScalars.count == 1, let c = text.unicodeScalars.first else { return nil }
+        switch c {
+        case "a"..."z": return (0x04 + c.value - 97, false)
+        case "A"..."Z": return (0x04 + c.value - 65, true)
+        case "1"..."9": return (0x1E + c.value - 49, false)
+        case "0": return (0x27, false)
+        case " ": return (0x2C, false)
+        case "-": return (0x2D, false)
+        case "=": return (0x2E, false)
+        case "+": return (0x2E, true)
+        case "[": return (0x2F, false)
+        case "]": return (0x30, false)
+        case ";": return (0x33, false)
+        case "'": return (0x34, false)
+        case ",": return (0x36, false)
+        case ".": return (0x37, false)
+        case "/": return (0x38, false)
+        case "?": return (0x38, true)
+        default: return nil
+        }
+    }
 }

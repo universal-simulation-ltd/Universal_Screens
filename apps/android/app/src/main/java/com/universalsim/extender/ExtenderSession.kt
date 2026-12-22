@@ -119,6 +119,13 @@ class ExtenderSession private constructor(private var handle: Long) : InputTarge
         ExtenderNative.nativeSendKey(handle, hid, false)
     }
 
+    /** A tap of [hid] with [modifiers] held around it, so nothing stays down between keys. */
+    fun tapKey(hid: Int, modifiers: List<Int>) {
+        modifiers.forEach { sendKey(it, true) }
+        tapKey(hid)
+        modifiers.reversed().forEach { sendKey(it, false) }
+    }
+
     fun sendKey(hid: Int, pressed: Boolean) = ifLive { ExtenderNative.nativeSendKey(handle, hid, pressed) }
     override fun sendMouseMoveRelative(dx: Float, dy: Float) = ifLive { ExtenderNative.nativeSendMouseMoveRelative(handle, dx, dy) }
     /** The pointer to [x], [y], each 0..1 across the streamed picture. */
