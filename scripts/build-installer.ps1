@@ -45,6 +45,9 @@ try {
             throw "Couldn't read version from [workspace.package] in Cargo.toml"
         }
         $Version = $Matches[1]
+        # Versions are two-part suite-wide ("0.5"); Cargo insists on three
+        # ("0.5.0"), so a .0 third part is dropped for everything people see.
+        $Version = $Version -replace '^(\d+\.\d+)\.0$', '$1'
     }
     Write-Host "Universal Screens $Version" -ForegroundColor Green
 

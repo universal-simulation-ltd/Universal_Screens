@@ -48,6 +48,9 @@ done
 
 if [[ -z "$VERSION" ]]; then
   VERSION="$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+  # Versions are two-part suite-wide ("0.5"); Cargo insists on three ("0.5.0"),
+  # so a .0 third part is dropped for everything people see.
+  if [[ "$VERSION" =~ ^([0-9]+\.[0-9]+)\.0$ ]]; then VERSION="${BASH_REMATCH[1]}"; fi
 fi
 [[ -n "$VERSION" ]] || { echo "could not determine the version" >&2; exit 1; }
 

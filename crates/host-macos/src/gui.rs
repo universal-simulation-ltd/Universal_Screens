@@ -35,6 +35,8 @@ use extender_host_ui::{
 };
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+/// This platform's installer, picked out of the update feed.
+const EXT: &str = ".dmg";
 
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -87,6 +89,8 @@ struct HostApp {
     own_pin_open: bool,
     /// The Tune this app window, and its two folds.
     tune_open: bool,
+    /// "A newer version is out" (host-ui update.rs).
+    update: extender_host_ui::UpdateNotice,
     tune_security_open: bool,
     tune_about_open: bool,
     /// A Nearby row's "Show here" opened Tune: scroll Another computer on screen.
@@ -189,6 +193,7 @@ impl HostApp {
             hero_logo: None,
             own_pin_open: false,
             tune_open: false,
+            update: extender_host_ui::UpdateNotice::default(),
             tune_security_open: false,
             tune_about_open: false,
             reveal_viewer: false,
@@ -455,6 +460,10 @@ impl HostApp {
     /// The look lives in host-ui's `look`, shared with the Windows and Linux hosts.
     fn show_connect(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
         let dark = ui.visuals().dark_mode;
+
+        // "A newer version is out", above everything (desktop-apps rule 1.17).
+        ui.add_space(12.0);
+        self.update.ui(ui, APP_VERSION, EXT);
 
         // Hero: the app icon (click: this Mac's name), the name, what to do.
         ui.vertical_centered(|ui| {
@@ -910,7 +919,7 @@ impl HostApp {
                     |ui| {
                         ui.set_min_width(230.0);
                         ui.label(
-                            egui::RichText::new(format!("Universal Screens v{APP_VERSION}")).strong(),
+                            egui::RichText::new(format!("Universal Screens v{}", extender_host_ui::short_version(APP_VERSION))).strong(),
                         );
                         ui.separator();
                         for line in CHANGELOG {

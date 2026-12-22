@@ -129,6 +129,16 @@ usage data at all.** (Until 2026-10-12 the browser client had an opt-in **Show
 how many people use Screens** box under Advanced, which sent a random ID
 replaced daily; it is gone, along with the code that sent it.)
 
+**The desktop hosts check for a newer version** (since 0.5, 2026-12-22). Each
+time the window opens it fetches one file,
+`https://downloads.unisim.co.uk/universal-screens/latest.json`, and compares
+the version in it with its own. The request carries nothing about you, your
+screen or your devices. Cloudflare, which serves our download site, sees the
+address it came from, as with any web page; we don't use it to count or
+identify anyone. Nothing is
+downloaded or installed unless you click Download. See
+[`crates/host-ui/src/update.rs`](crates/host-ui/src/update.rs).
+
 ---
 
 ## What there isn't

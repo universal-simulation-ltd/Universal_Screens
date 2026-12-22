@@ -66,6 +66,9 @@ if [[ -z "$VERSION" ]]; then
   # which happily matches the whole line and yields an empty string.
   VERSION="$(sed -n '/^\[workspace\.package\]/,/^\[/ s/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' Cargo.toml | head -1)"
   [[ -n "$VERSION" ]] || { echo "Couldn't read version from [workspace.package] in Cargo.toml" >&2; exit 1; }
+  # Versions are two-part suite-wide ("0.5"); Cargo insists on three ("0.5.0"),
+  # so a .0 third part is dropped for everything people see.
+  if [[ "$VERSION" =~ ^([0-9]+\.[0-9]+)\.0$ ]]; then VERSION="${BASH_REMATCH[1]}"; fi
 fi
 echo "==> Universal Screens $VERSION (min macOS $MIN_OS)"
 

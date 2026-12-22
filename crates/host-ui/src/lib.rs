@@ -56,6 +56,9 @@ pub use remote::{RemoteAccessPanel, REMOTE_CLIENT_URL};
 pub mod sessions;
 pub use sessions::{SessionGuard, Sessions};
 
+pub mod update;
+pub use update::{short_version, UpdateNotice};
+
 pub mod viewer;
 pub use viewer::{ViewerPanel, ViewerPrefs};
 
@@ -119,15 +122,17 @@ pub const SIBLING_APPS: &[(&str, &str, &str)] = &[
 /// real thing. It previously listed *features* ("Universal navbar with Actions &
 /// Profile menus"), which is not what a "what's new" menu is for.
 pub const CHANGELOG: &[&str] = &[
+    "• Tells you when a newer version is out, with a one-click download",
+    "• Remote control: tap where you want to click; the phone keyboard opens on a text box",
+    "• Easy connect: your own devices reconnect without the PIN",
+    "• The top bar matches the website: one Actions menu, and Tune this app for settings",
+    "• Opening it twice brings the window forward instead of starting a second copy",
     "• Remote access offers a fresh code after each session, and sessions last past 10 minutes",
     "• Remote access on Linux too",
     "• Pairing with SPAKE2: a recorded session can't be used to crack the PIN",
     "• Wrong PINs slow down: repeated guesses make the host wait, up to 5 minutes",
     "• Choose your own PIN, so saved devices reconnect after a restart",
-    "• Windows installer: per-user, no admin prompt",
     "• Encrypted connections over the LAN (Noise protocol)",
-    "• Nearby hosts appear automatically: tap, enter PIN, connect",
-    "• Click the connect QR to blow it up across the window",
 ];
 
 pub fn pe(s: &str) -> String {
@@ -424,13 +429,15 @@ pub fn about_panel(ui: &mut egui::Ui, version: &str) {
          is encrypted end to end with your PIN as the key, so neither your network \
          nor the relay behind a remote code can read what is on it.",
     );
-    ui.small("Full detail, including what is NOT locked down, is under the 🔒 button.");
+    ui.small("Full detail, including what is NOT locked down, is under Security in Tune this app.");
     // ⚠️ Say what DOES leave. The host sends no usage data (no user count since
     // 2026-10-12); only an optional sign-in. It syncs no list — see account.rs.
     // Keep in step with PRIVACY.md.
     ui.small(
         "Your screen is never uploaded to UNI·SIM, and this host sends us no usage data. \
-         Signing in is optional and only tells us who you are.",
+         When it opens it asks downloads.unisim.co.uk whether a newer version is out; \
+         nothing about you goes with the question. Signing in is optional and only \
+         tells us who you are.",
     );
     ui.add_space(8.0);
 
@@ -443,7 +450,7 @@ pub fn about_panel(ui: &mut egui::Ui, version: &str) {
     ui.add_space(8.0);
 
     about_heading(ui, "Version");
-    ui.label(egui::RichText::new(format!("v{version}")).strong());
+    ui.label(egui::RichText::new(format!("v{}", short_version(version))).strong());
     ui.hyperlink_to("What's new ↗", CHANGELOG_URL);
     ui.add_space(8.0);
 

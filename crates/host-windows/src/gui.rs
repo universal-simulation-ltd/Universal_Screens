@@ -41,6 +41,8 @@ use extender_host_ui::{
 
 /// This app's version, surfaced in the changelog popup.
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+/// This platform's installer, picked out of the update feed.
+const EXT: &str = ".exe";
 
 
 /// Launch the host window. Detaches the inherited console so a double-click (or
@@ -125,6 +127,8 @@ struct HostApp {
     /// The Tune this app window: theme, language, connecting, security and
     /// the rarer things, as the web apps' (James, 2026-12-21).
     tune_open: bool,
+    /// "A newer version is out" (host-ui update.rs).
+    update: extender_host_ui::UpdateNotice,
     /// Tune ▸ Security's and ▸ About this app's folds.
     tune_security_open: bool,
     tune_about_open: bool,
@@ -232,6 +236,7 @@ impl HostApp {
             own_pin_editor: OwnPinEditor::default(),
             own_pin_open: false,
             tune_open: false,
+            update: extender_host_ui::UpdateNotice::default(),
             tune_security_open: false,
             tune_about_open: false,
             paired_panel: extender_host_ui::PairedDevicesPanel::default(),
@@ -474,6 +479,10 @@ impl HostApp {
     /// up as its own card while inbound connections look blocked.
     fn show_connect(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
         let dark = ui.visuals().dark_mode;
+
+        // "A newer version is out", above everything (desktop-apps rule 1.17).
+        ui.add_space(12.0);
+        self.update.ui(ui, APP_VERSION, EXT);
 
         // Hero: the app icon (click: this PC's name), the name, what to do.
         ui.vertical_centered(|ui| {
@@ -934,7 +943,7 @@ impl HostApp {
                     |ui| {
                         ui.set_min_width(230.0);
                         ui.label(
-                            egui::RichText::new(format!("Universal Screens v{APP_VERSION}")).strong(),
+                            egui::RichText::new(format!("Universal Screens v{}", extender_host_ui::short_version(APP_VERSION))).strong(),
                         );
                         ui.separator();
                         for line in CHANGELOG {

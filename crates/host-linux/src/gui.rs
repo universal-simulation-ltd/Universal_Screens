@@ -46,6 +46,8 @@ use crate::{capture, firewall, wifi, HostEvent};
 const BASE_PORT: u16 = 9000;
 const OPENSOURCE_URL: &str = "https://opensource.unisim.co.uk/screens";
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+/// This platform's installer, picked out of the update feed.
+const EXT: &str = ".AppImage";
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut viewport = egui::ViewportBuilder::default()
@@ -114,6 +116,8 @@ struct HostApp {
     /// Tune this app (James, 2026-12-21, as the Windows host): whether its
     /// window is open, and its two folds.
     tune_open: bool,
+    /// "A newer version is out" (host-ui update.rs).
+    update: extender_host_ui::UpdateNotice,
     tune_about_open: bool,
     /// Whether "Use my own PIN" is open in the Actions menu. Parts open on a
     /// click, never a hover.
@@ -152,6 +156,7 @@ impl HostApp {
             hero_logo: None,
             bar_logo: None,
             tune_open: false,
+            update: extender_host_ui::UpdateNotice::default(),
             tune_about_open: false,
             own_pin_open: false,
         }
@@ -339,6 +344,10 @@ impl HostApp {
     /// iPhone app"). The look lives in host-ui's `look`.
     fn home(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let dark = ui.visuals().dark_mode;
+
+        // "A newer version is out", above everything (desktop-apps rule 1.17).
+        ui.add_space(12.0);
+        self.update.ui(ui, APP_VERSION, EXT);
 
         // Hero: the app icon, the name, what to do.
         ui.vertical_centered(|ui| {
