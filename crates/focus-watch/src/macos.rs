@@ -46,6 +46,7 @@ extern "C" {
     ) -> i32;
     fn AXUIElementSetMessagingTimeout(el: AXUIElementRef, seconds: f32) -> i32;
     fn AXValueGetValue(value: AXValueRef, kind: u32, out: *mut c_void) -> bool;
+    fn AXUIElementGetPid(el: AXUIElementRef, pid: *mut i32) -> i32;
     fn AXIsProcessTrusted() -> bool;
 }
 
@@ -133,7 +134,27 @@ fn focused() -> Focused {
     // An app that is busy (or hung) would otherwise hold this thread for six
     // seconds, the system default.
     unsafe { AXUIElementSetMessagingTimeout(system.0, 0.25) };
-    let Some(element) = attr(system.0, "AXFocusedUIElement") else {
+    let Some(app) = attr(system.0, "AXFocusedApplication") else {
+        return Focused::default();
+    };
+    focused_in(app.0)
+}
+
+/// What has the focus in `app`, unless `app` is this one.
+///
+/// ⚠️ Never ask about our own window. For another app the question goes over to
+/// its main thread; for this one macOS answers it right here, on the calling
+/// thread, inside the window's accessibility code (AccessKit), which only the
+/// main thread may touch. When both were in it at once it panicked and took the
+/// host down mid-session (2026-12-22). So the app is looked up first and the
+/// element asked of THAT app: asking the system-wide element instead could still
+/// land on us if our window came to the front in between.
+fn focused_in(app: AXUIElementRef) -> Focused {
+    let mut pid = 0;
+    if unsafe { AXUIElementGetPid(app, &mut pid) } != 0 || pid == std::process::id() as i32 {
+        return Focused::default();
+    }
+    let Some(element) = attr(app, "AXFocusedUIElement") else {
         return Focused::default();
     };
     let field = if is_text_input(element.0) { frame(element.0) } else { None };
@@ -180,6 +201,20 @@ mod tests {
     fn a_hairline_caret_gets_some_width() {
         let r = CGRect { origin: CGPoint { x: 10.0, y: 20.0 }, size: CGSize { width: 0.0, height: 16.0 } };
         assert_eq!(caret(r), (10.0, 20.0, 2.0, 16.0));
+    }
+
+    /// Asking about this very process must stop at the pid check: it would run
+    /// AccessKit off the main thread, which aborted the host.
+    #[test]
+    fn our_own_app_is_never_asked() {
+        extern "C" {
+            fn AXUIElementCreateApplication(pid: i32) -> AXUIElementRef;
+        }
+        let me = Owned(unsafe { AXUIElementCreateApplication(std::process::id() as i32) });
+        let mut pid = 0;
+        assert_eq!(unsafe { AXUIElementGetPid(me.0, &mut pid) }, 0);
+        assert_eq!(pid, std::process::id() as i32);
+        assert_eq!(focused_in(me.0), Focused::default());
     }
 
     /// Runs the real query, so it can't fail on a machine without the
