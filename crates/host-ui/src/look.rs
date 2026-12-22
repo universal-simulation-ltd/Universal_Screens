@@ -178,7 +178,21 @@ pub fn hover_menu<R>(trigger: &Response, add: impl FnOnce(&mut Ui) -> R) -> bool
         let menu = root.menu_state.read().rect;
         // The trigger, the menu and the gap between them, with a little give.
         let zone = trigger.rect.union(menu).expand(10.0);
-        let away = ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| !zone.contains(p));
+        // Leaving closes it after the SDK's useHoverMenu delay (220 ms), so a
+        // pointer that slips off on its way into the menu does not lose it.
+        let outside = ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| !zone.contains(p));
+        let now = ctx.input(|i| i.time);
+        let left_id = bar_id.with("left_at");
+        let away = if outside {
+            let since = ctx.data_mut(|d| *d.get_temp_mut_or_insert_with(left_id, || now));
+            if now - since < 0.22 {
+                ctx.request_repaint_after(std::time::Duration::from_millis(60));
+            }
+            now - since >= 0.22
+        } else {
+            ctx.data_mut(|d| d.remove::<f64>(left_id));
+            false
+        };
         let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
         let pressed_outside = ctx.input(|i| {
             i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| !zone.contains(p))
