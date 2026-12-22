@@ -208,6 +208,17 @@ mod tests {
         assert_eq!(parse("not json", "0.4.9", ".exe"), None);
     }
 
+    /// The live feed, read the way the host reads it. Network, so ignored:
+    /// `cargo test -p extender-host-ui -- --ignored the_live_feed`.
+    #[test]
+    #[ignore]
+    fn the_live_feed_offers_an_older_build_its_installer() {
+        let body = ureq::get(FEED).timeout(Duration::from_secs(20)).call().unwrap().into_string().unwrap();
+        let u = parse(&body, "0.0.1", ".exe").expect("the feed names a version newer than 0.0.1");
+        assert!(u.url.starts_with("https://downloads.unisim.co.uk/universal-screens/UniversalScreens-Setup-"), "{}", u.url);
+        assert!(u.url.ends_with(".exe"));
+    }
+
     #[test]
     fn a_platform_missing_from_the_feed_gets_the_folder() {
         let u = parse(FEED_0_5, "0.4.9", ".deb").unwrap();
