@@ -5,6 +5,15 @@ A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top. Insert below this paragraph: never anchor an insert on
 the string `## Update`, which first matches the backticked one in this sentence.
 
+## Update — 2026-12-22 (Remote control key row; a Mac host crash fixed, NOT released)
+
+- **⚠️ Crash in the released 0.5 and 0.6 for Mac, fixed on main (`1e89a6f`), needs a 0.7 release.** The host aborted at 17:46 mid-session (crash report `extender-host-macos-2026-12-22-174611.ips`). `focus-watch` asks what has the keyboard focus from its own thread; when Universal Screens itself was in front, macOS answered in-process and ran AccessKit's `focus` off the main thread, where a RefCell was already borrowed. `focused_in` now looks up the focused app first and never asks our own. Checked: the new lookup returns the same element as the old for TextEdit, from a window app. A plain CLI probe gets -25204 for every system-wide query, so don't judge it from one.
+- **Key row (James: "keyboard functions to do common things like tab, arrow directions"):** above Left / Right while the phone keyboard is up. Esc, Tab, arrows; scroll for Del, Home, End, Pg Up, Pg Dn. Arrows, Del and page keys repeat when held. iPhone `RemoteKeyRow` in `RemoteKeyboard.swift`, Android `RemoteKeyRow.kt`; the picture area gives up the row's height. No protocol or host change. Seen in the simulator; installed on iPhone JPM (Debug). Android compiles only. Pressing the keys against a computer: not tried.
+- **Not in it:** Cmd / Ctrl / Alt / Shift. Shortcuts such as copy need held modifiers, and typed letters go as text, so they'd need sending as keys.
+- **Nearby + Saved (`d5ff40f`) checked:** it was already on iPhone JPM since the 21 December build. In the simulator the Mac shows once, in Saved, with the Nearby chip, at the right address and at an old one. Pairing is by key, so a new address doesn't bring the PIN back (by code reading).
+- **Seen on the way:** `host_name()` is `hostname`, which on this Mac is just "Mac". Two Macs called that would match each other's saved row by name.
+- Mac: 0.6 plus the crash fix installed (backup in `~/unisim-backups/`), so the "newer version" card can now be seen only when 0.7 is out.
+
 ## Update — 2026-12-22 (v0.6 released: the Mac jam fix and a session log)
 
 - James reconnected from the iPhone on the fixed build ("Worked"), then said yes to the log and to releasing. Tag `v0.6` on `2bdd1dd`; GitHub release, downloads.unisim.co.uk (installers first, `latest.json` last, each file fetched back and compared), the Screens page checksums and changelog 2026.12.22.18.

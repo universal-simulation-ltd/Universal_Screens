@@ -914,6 +914,32 @@ mod session_end_tests {
 }
 
 #[cfg(test)]
+mod key_row_tests {
+    use super::hid_to_macos;
+
+    /// Every key in the phones' Remote control key row, against Carbon's
+    /// `kVK_*` codes (HIToolbox/Events.h).
+    #[test]
+    fn the_phones_key_row_reaches_the_right_mac_keys() {
+        for (hid, mac) in [
+            (0x29, 0x35), // Esc
+            (0x2B, 0x30), // Tab
+            (0x50, 0x7B), // left
+            (0x51, 0x7D), // down
+            (0x52, 0x7E), // up
+            (0x4F, 0x7C), // right
+            (0x4C, 0x75), // forward delete
+            (0x4A, 0x73), // Home
+            (0x4D, 0x77), // End
+            (0x4B, 0x74), // Page Up
+            (0x4E, 0x79), // Page Down
+        ] {
+            assert_eq!(hid_to_macos(hid), Some(mac), "HID {hid:#x}");
+        }
+    }
+}
+
+#[cfg(test)]
 mod end_capture_tests {
     use super::*;
     use apple_cf::dispatch_queue::dispatch_async;

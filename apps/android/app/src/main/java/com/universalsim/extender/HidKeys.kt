@@ -12,6 +12,10 @@ object HidKeys {
     const val F5 = 0x3E          // start slideshow (PowerPoint)
     const val PERIOD = 0x37      // blank (Keynote / Google Slides)
     const val B = 0x05           // blank (PowerPoint)
+    const val TAB = 0x2B
+    const val FORWARD_DELETE = 0x4C
+    const val ARROW_DOWN = 0x51
+    const val ARROW_UP = 0x52
 }
 
 /** Touch phases, matching the protocol's `TouchPhase`. */

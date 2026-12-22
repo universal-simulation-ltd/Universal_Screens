@@ -68,3 +68,71 @@ final class KeyCatcherView: UIView, UIKeyInput {
     var keyboardType: UIKeyboardType = .default
     var returnKeyType: UIReturnKeyType = .default
 }
+
+/// The keys a phone keyboard doesn't have, in a row above Left / Right while
+/// typing in Remote control (James, 2026-12-22: "access to keyboard functions
+/// to do common things like tab, arrow directions"). The first ones fit across
+/// the phone; the rest scroll in, with the last one cut off and faded to show
+/// it. Holding an arrow or Delete repeats it, as on a real keyboard.
+struct RemoteKeyRow: View {
+    let session: ExtenderSession
+
+    private struct Key: Identifiable {
+        let id: UInt32
+        var label: String?
+        var symbol: String?
+        let name: String
+        var repeats = false
+    }
+
+    private let keys: [Key] = [
+        Key(id: HidKeys.escape, label: "Esc", name: "Escape"),
+        Key(id: HidKeys.tab, label: "Tab", name: "Tab"),
+        Key(id: HidKeys.arrowLeft, symbol: "arrow.left", name: "Left arrow", repeats: true),
+        Key(id: HidKeys.arrowDown, symbol: "arrow.down", name: "Down arrow", repeats: true),
+        Key(id: HidKeys.arrowUp, symbol: "arrow.up", name: "Up arrow", repeats: true),
+        Key(id: HidKeys.arrowRight, symbol: "arrow.right", name: "Right arrow", repeats: true),
+        Key(id: HidKeys.forwardDelete, label: "Del", name: "Forward delete", repeats: true),
+        Key(id: HidKeys.home, label: "Home", name: "Home"),
+        Key(id: HidKeys.end, label: "End", name: "End"),
+        Key(id: HidKeys.pageUp, label: "Pg Up", name: "Page up", repeats: true),
+        Key(id: HidKeys.pageDown, label: "Pg Dn", name: "Page down", repeats: true),
+    ]
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(keys) { key in button(key) }
+            }
+            .padding(.trailing, 28) // the last key scrolls clear of the fade
+        }
+        .frame(height: 44)
+        .mask {
+            HStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 28)
+            }
+        }
+    }
+
+    private func button(_ key: Key) -> some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            session.tapKey(key.id)
+        } label: {
+            Group {
+                if let symbol = key.symbol { Image(systemName: symbol) } else { Text(key.label ?? "") }
+            }
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 10)
+            .frame(minWidth: 50, minHeight: 44)
+            .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .buttonRepeatBehavior(key.repeats ? .enabled : .disabled)
+        .accessibilityLabel(key.name)
+    }
+}

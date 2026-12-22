@@ -59,7 +59,8 @@ struct StreamView: View {
 
     /// Remote control keeps this much above the bottom safe area for its
     /// buttons: 56 pt high, 8 pt above and below (see `buttonBar`).
-    private let barSpace: CGFloat = 72
+    /// The key row adds its own 44 pt and the 8 pt above it while typing.
+    private var barSpace: CGFloat { typing ? 124 : 72 }
 
     /// How long a tap on Left waits for a second tap, which would hold it instead.
     private let doubleTapWindow: TimeInterval = 0.3
@@ -298,6 +299,7 @@ struct StreamView: View {
                     .allowsHitTesting(false)
                     .transition(.opacity)
             }
+            if typing { RemoteKeyRow(session: session).transition(.opacity) }
             HStack(spacing: 8) {
                 findPointerButton
                 mouseButton(leftHeld ? "Left held" : "Left",

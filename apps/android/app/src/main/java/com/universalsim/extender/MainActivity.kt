@@ -1690,7 +1690,11 @@ fun StreamScreen(
                 .fillMaxSize()
                 .then(
                     if (forwardInput) {
-                        Modifier.navigationBarsPadding().imePadding().padding(bottom = REMOTE_BAR_SPACE)
+                        Modifier.navigationBarsPadding().imePadding().padding(
+                            // The key row sits above the buttons while typing.
+                            bottom = REMOTE_BAR_SPACE +
+                                if (WindowInsets.ime.getBottom(LocalDensity.current) > 0) REMOTE_KEYS_SPACE else 0.dp,
+                        )
                     } else Modifier,
                 )
                 .clipToBounds()
@@ -1773,6 +1777,9 @@ fun StreamScreen(
 
 /** The bottom of the screen Remote control keeps for its buttons (see StreamScreen). */
 private val REMOTE_BAR_SPACE = 72.dp
+
+/** And for the key row over them while typing: 44 dp keys and 8 dp below (RemoteKeyRow). */
+private val REMOTE_KEYS_SPACE = 52.dp
 
 /** Which way a two-finger Remote control gesture went — decided early, then kept. */
 private enum class TwoFinger { UNDECIDED, VIEW, SCROLL }
@@ -2075,6 +2082,10 @@ private fun RemoteControlLayer(
                         .background(Color.Black.copy(alpha = 0.45f))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
+                Spacer(Modifier.height(8.dp))
+            }
+            if (typing) {
+                RemoteKeyRow(session)
                 Spacer(Modifier.height(8.dp))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

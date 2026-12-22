@@ -14,4 +14,9 @@ enum HidKeys {
     static let enter: UInt32 = 0x28 // Return, from the phone's keyboard
     static let backspace: UInt32 = 0x2A // Delete, from the phone's keyboard
     static let tab: UInt32 = 0x2B
+    static let forwardDelete: UInt32 = 0x4C
+    static let arrowRight: UInt32 = 0x4F
+    static let arrowLeft: UInt32 = 0x50
+    static let arrowDown: UInt32 = 0x51
+    static let arrowUp: UInt32 = 0x52
 }
