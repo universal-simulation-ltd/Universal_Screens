@@ -5,6 +5,16 @@ A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top. Insert below this paragraph: never anchor an insert on
 the string `## Update`, which first matches the backticked one in this sentence.
 
+## Update — 2026-12-22 (bar menus open on hover; the parts inside on a click)
+
+- James: "I thought we changed it so actions opens on hover but sub menus need click". The 2026-12-21 change made every bar menu click-only, which was a misreading. The rule is only that the parts *inside* a menu need a click.
+- `host-ui/src/look.rs` `hover_menu(&trigger, |ui| ...) -> bool`: it is built on egui's `BarState` / `MenuRoot`, so `ui.close_menu()` inside still works. It opens on hover or click; a click after a hover keeps it open. It closes 220 ms after the pointer leaves the trigger plus the menu (the SDK `useHoverMenu` delay), on Escape, on a click outside, or on `close_menu`. A focused text field (Use my own PIN) keeps it open. It also keeps a right-hand menu on screen.
+- Used for the title switcher (now a frameless `Button`) and the Actions pill on Windows (`02b17e0`), Linux (`02b17e0`) and Mac (`d01986d`); the close delay is `dac06d1`. The pill's tooltip was dropped, because it would sit over the menu.
+- ⚠️ **The Mac change was written on Windows and has not been built on a Mac.** It is the same few lines as Windows, but the next Mac session should build it, sign it and install it. CI passes for Windows and Linux.
+- Windows: installed on SPECTRE (0.4.9 local build). Nobody has looked at it yet, because the PC was locked.
+- The suite now has a desktop-apps playbook, `Docs_UNI_SIM/desktop-apps.md`. Screens follows its §1; its §2 lists the questions James has not answered (title-bar colour, native menu bar, close vs keep running, single instance, where builds are published, Mac signing, window size memory, updates).
+- Changelog 2026.12.21.8 corrected in place: the bar's menus open when you point at them; the parts inside open on a click.
+
 ## Update — 2026-12-21 (top bar: clear space under the orange strip, items centred)
 
 - James: "a bit of padding between top bar and lightbar, middle valign the items eg logo". The Actions pill touched the 5pt orange brand strip, and the icon and title sat higher than the pill.
