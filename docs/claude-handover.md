@@ -5,6 +5,16 @@ A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top. Insert below this paragraph: never anchor an insert on
 the string `## Update`, which first matches the backticked one in this sentence.
 
+## Update — 2026-12-22 (Remote control shortcuts: Cmd, Ctrl, Shift, Alt; NOT released)
+
+- **Key row modifiers (`4a0a5bc`)**, James: "yes". After the arrows: Cmd Shift Option Ctrl for a Mac, Ctrl Shift Alt Win (Super on Linux) otherwise, named from `HostInfo` (the iPhone now saves it from Remote control too, as Android did). Tap one, it lights, the next key goes with it; tap again to cancel. Several can be lit. Sent as ordinary `Input::Key` 0xE0 to 0xE3 around each key, so no protocol change and nothing is held between keys. A letter with a modifier goes as a key (`HidKeys.key(for:)` / `keyFor`); a character without a key drops the modifier and is typed.
+- **Mac host:** `Held` in `host.rs` keeps the session's modifiers and stamps them on every key and typed text, because Quartz fills them in from a state that lags behind keys posted back to back. Released if the phone drops. The public 0.7 lacks this, so a shortcut there may misfire. Windows and Linux needed nothing.
+- **Repeat is our own timer now**, not `buttonRepeatBehavior`, which doesn't say when a hold ends. A tap right after a hold was swallowed at first; fixed.
+- **Checked:** real taps, holds and scrolls by XCUITest in the simulator against a recording stand-in for the host: Cmd+C then a plain d, cancel, Cmd+Shift+Z, Shift + held arrow, taps after a hold. Unit tests for `Held`. Android compiles only.
+- ⚠️ **Not checked: a shortcut landing in a real Mac app.** The Mac was locked, and keys posted then go to the password box. Check `CGSSessionScreenIsLocked` before any test that injects keys.
+- Letters go by key position (US/UK layout): on an AZERTY Mac or Linux, Cmd+A would press Q. `crates/host` (the development host) has its own key injection without `Held`.
+- Installed: iPhone JPM (Debug), and James's Mac as 0.7 plus this (backup of the 0.6 build in `~/unisim-backups/`).
+
 ## Update — 2026-12-22 (v0.7 released: the Mac crash fix)
 
 - James: "go ahead". Tag `v0.7` on `efcb04c`; GitHub release, downloads.unisim.co.uk (each file fetched back and compared, `latest.json` last), the Screens page checksums and changelog 2026.12.22.21. Windows and Linux are 0.6 with a new number.
