@@ -50,6 +50,9 @@ const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut viewport = egui::ViewportBuilder::default()
         .with_inner_size([440.0, 760.0])
+        // A floor under the size eframe restores: a window saved while minimised
+        // or hidden came back as a 64-point box in the corner (seen 2026-12-22).
+        .with_min_inner_size([380.0, 520.0])
         .with_title("Universal Screens");
     if let Some(rgba) = crate::qr::app_icon_rgba(64) {
         viewport = viewport.with_icon(egui::IconData { rgba, width: 64, height: 64 });
@@ -272,6 +275,8 @@ impl eframe::App for HostApp {
         let _ = extender_host_ui::show_easy_connect_notice(ctx, &mut self.paired_panel, |_, _| false);
 
         look::apply_style(ctx);
+        // A window saved while minimised comes back tiny: put it back.
+        look::rescue_window_size(ctx, egui::vec2(440.0, 760.0), egui::vec2(380.0, 520.0));
         let dark = ctx.style().visuals.dark_mode;
 
         // Tune this app, from the Actions menu.

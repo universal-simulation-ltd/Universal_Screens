@@ -11,6 +11,7 @@ mod background;
 mod discovery;
 mod firewall;
 mod gui;
+mod instance;
 mod notify;
 mod qr;
 mod snapshot;

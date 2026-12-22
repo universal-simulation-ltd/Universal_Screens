@@ -1174,6 +1174,8 @@ impl eframe::App for HostApp {
         let dark = ctx.style().visuals.dark_mode;
         // egui's own widgets in the phone's terms (text, fields, menus).
         look::apply_style(ctx);
+        // A window saved while minimised comes back tiny: put it back.
+        look::rescue_window_size(ctx, egui::vec2(440.0, 720.0), egui::vec2(380.0, 520.0));
         let border = look::bar_border(dark);
         egui::TopBottomPanel::top("navbar")
             .exact_height(look::NAVBAR_HEIGHT)
@@ -1209,6 +1211,9 @@ impl eframe::App for HostApp {
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut viewport = egui::ViewportBuilder::default()
         .with_inner_size([440.0, 720.0])
+        // A floor under the size eframe restores: a window saved while minimised
+        // or hidden came back as a 64-point box in the corner (seen 2026-12-22).
+        .with_min_inner_size([380.0, 520.0])
         .with_title("Universal Screens");
     // ⚠️ On macOS a viewport icon is not a window icon: eframe 0.29 hands it to
     // `NSApplication.setApplicationIconImage`, which REPLACES the Dock and

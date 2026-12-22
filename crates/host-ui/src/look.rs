@@ -210,6 +210,32 @@ pub fn hover_menu<R>(trigger: &Response, add: impl FnOnce(&mut Ui) -> R) -> bool
     showing
 }
 
+/// Put a too-small window back to its normal size, centred. Call it every
+/// frame; it acts once, on the first frame.
+///
+/// eframe reopens the window at the size it was saved with (desktop-apps
+/// playbook rule 1.16), but a window saved while minimised or hidden comes
+/// back as a 64-point box in the corner (seen on Windows 2026-12-22), and
+/// `with_min_inner_size` does not stop it, because the window is created at
+/// that size before the minimum is ever checked.
+pub fn rescue_window_size(ctx: &egui::Context, normal: Vec2, min: Vec2) {
+    let id = egui::Id::new("rescue_window_size_done");
+    if ctx.data(|d| d.get_temp::<bool>(id)).unwrap_or(false) {
+        return;
+    }
+    // Not known yet on some first frames: try again next frame.
+    let Some(inner) = ctx.input(|i| i.viewport().inner_rect) else { return };
+    ctx.data_mut(|d| d.insert_temp(id, true));
+    if inner.width() >= min.x && inner.height() >= min.y {
+        return;
+    }
+    ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(normal));
+    if let Some(monitor) = ctx.input(|i| i.viewport().monitor_size) {
+        let pos = ((monitor - normal) / 2.0).max(Vec2::ZERO);
+        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos.to_pos2()));
+    }
+}
+
 pub fn bar_border(dark: bool) -> Color32 {
     if dark { Color32::from_rgb(0x1e, 0x29, 0x3b) } else { Color32::from_rgb(0xe2, 0xe8, 0xf0) }
 }

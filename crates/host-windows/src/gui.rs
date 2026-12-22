@@ -49,8 +49,17 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     unsafe {
         let _ = windows::Win32::System::Console::FreeConsole();
     }
+    // One copy at a time: a second launch brings this window forward and
+    // exits (desktop-apps playbook rule 1.13). A start at sign-in does so
+    // quietly, without popping the window up.
+    if !crate::instance::claim(extender_host_ui::started_in_background()) {
+        return Ok(());
+    }
     let mut viewport = egui::ViewportBuilder::default()
         .with_inner_size([440.0, 720.0])
+        // A floor under the size eframe restores: a window saved while minimised
+        // or hidden came back as a 64-point box in the corner (seen 2026-12-22).
+        .with_min_inner_size([380.0, 520.0])
         // Keep a real title so the taskbar button / hover shows the name; the
         // caption *text* is then painted the same colour as the caption fill (in
         // set_title_bar) so it's invisible in the header, and the small caption
@@ -1050,6 +1059,8 @@ impl eframe::App for HostApp {
 
         // egui's own widgets in the phone's terms (text, fields, menus).
         look::apply_style(ctx);
+        // A window saved while minimised comes back tiny: put it back.
+        look::rescue_window_size(ctx, egui::vec2(440.0, 720.0), egui::vec2(380.0, 520.0));
         // Colour the title bar to match the app's bar (not the OS), when the theme changes.
         let dark = ctx.style().visuals.dark_mode;
         if let Some(hwnd) = window_hwnd(frame) {
