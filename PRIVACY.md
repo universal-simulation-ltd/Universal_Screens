@@ -139,6 +139,15 @@ identify anyone. Nothing is
 downloaded or installed unless you click Download. See
 [`crates/host-ui/src/update.rs`](crates/host-ui/src/update.rs).
 
+**The desktop hosts keep a small log on the computer** (since 0.6, 2026-12-22),
+so a dropped connection can be explained. It holds when each session started
+and ended, the other device's network address and kind (such as iPhone), and
+why it ended. It never holds your PIN, what you type or what is on your screen.
+It is two text files of about 256 KB at most, `host-log.txt` and
+`host-log.old.txt`, in the `UniversalScreens` folder of your local app data.
+It is never sent to us, and you can delete it. See
+[`crates/host-ui/src/log.rs`](crates/host-ui/src/log.rs).
+
 ---
 
 ## What there isn't

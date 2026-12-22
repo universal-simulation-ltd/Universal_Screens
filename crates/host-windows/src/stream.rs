@@ -62,7 +62,7 @@ pub(crate) fn run(
     follows: bool,
 ) {
     if let Err(e) = run_inner(stream, stop, extend, focus.as_deref(), place, follows) {
-        eprintln!("screen stream ended: {e}");
+        extender_host_ui::log::warn(format_args!("screen stream ended: {e}"));
     }
 }
 
@@ -166,6 +166,7 @@ fn run_inner(
         };
         // A resolution change would need a fresh StreamStart — end the stream.
         if cw & !1 != src_w || ch & !1 != src_h {
+            extender_host_ui::log::line("screen stream ended: the screen changed size");
             break;
         }
         let frame_bgra = scratch.fit(&bgra, cw, (src_w, src_h), (width, height));

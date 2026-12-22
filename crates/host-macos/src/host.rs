@@ -241,12 +241,12 @@ fn serve_video(
         let dead_stop = dead.clone();
         StreamCallbacks::new()
             .on_error(move |e| {
-                eprintln!("SCStream error: {e}");
+                extender_host_ui::log::warn(format_args!("SCStream error: {e}"));
                 dead_err.store(true, Ordering::Relaxed);
             })
             .on_stop(move |e| {
                 if let Some(msg) = e {
-                    eprintln!("SCStream stopped: {msg}");
+                    extender_host_ui::log::warn(format_args!("SCStream stopped: {msg}"));
                 }
                 dead_stop.store(true, Ordering::Relaxed);
             })
@@ -378,9 +378,17 @@ fn receive_and_inject(
 /// Reads and decodes apart: a whole frame that isn't an `Input` this host knows
 /// (a newer client's) is skipped, so only the connection ending ends the loop.
 fn read_inputs(stream: &mut impl Read, mut on_input: impl FnMut(Input)) {
-    while let Ok(body) = protocol::read_frame(stream) {
-        if let Ok(input) = protocol::decode_frame::<Input>(&body) {
-            on_input(input);
+    loop {
+        match protocol::read_frame(stream) {
+            Ok(body) => {
+                if let Ok(input) = protocol::decode_frame::<Input>(&body) {
+                    on_input(input);
+                }
+            }
+            Err(e) => {
+                extender_host_ui::log::input_ended(&e);
+                return;
+            }
         }
     }
 }
@@ -654,15 +662,17 @@ fn stream_to_client(
         if let (true, Some(watch)) = (started, focus) {
             let now = Message::focus_on(watch.latest(), display_bounds(target_id));
             if sent_focus.as_ref() != Some(&now) {
-                if protocol::write_framed(&mut out, &now).is_err() || out.flush().is_err() {
+                if let Err(e) = send(&mut out, &now) {
+                    extender_host_ui::log::video_ended(&e);
                     return Ok(());
                 }
                 sent_focus = Some(now);
             }
-            if watch.take_keyboard_request()
-                && (protocol::write_framed(&mut out, &Message::OpenKeyboard).is_err() || out.flush().is_err())
-            {
-                return Ok(());
+            if watch.take_keyboard_request() {
+                if let Err(e) = send(&mut out, &Message::OpenKeyboard) {
+                    extender_host_ui::log::video_ended(&e);
+                    return Ok(());
+                }
             }
         }
         // Poll rather than block forever: if the capture stops (display removed /
@@ -695,10 +705,12 @@ fn stream_to_client(
                 h264_parameter_sets(&frame).ok_or("could not extract SPS/PPS from encoder")?;
             let start =
                 Message::StreamStart { width, height, codec: WireCodec::H264, parameter_sets };
-            if protocol::write_framed(&mut out, &start).is_err() {
-                return Ok(());
+            let mut opened = protocol::write_framed(&mut out, &start);
+            if follows {
+                opened = opened.and_then(|()| protocol::write_framed(&mut out, &Message::PointerFollowsTaps));
             }
-            if follows && protocol::write_framed(&mut out, &Message::PointerFollowsTaps).is_err() {
+            if let Err(e) = opened {
+                extender_host_ui::log::video_ended(&e);
                 return Ok(());
             }
             started = true;
@@ -707,7 +719,8 @@ fn stream_to_client(
 
         let (pts_value, pts_timescale) = frame.presentation_time;
         let msg = Message::Frame { pts_value, pts_timescale, keyframe, data: frame.data };
-        if protocol::write_framed(&mut out, &msg).is_err() || out.flush().is_err() {
+        if let Err(e) = send(&mut out, &msg) {
+            extender_host_ui::log::video_ended(&e);
             return Ok(());
         }
 
@@ -716,6 +729,12 @@ fn stream_to_client(
             println!("streamed {count} frames");
         }
     }
+}
+
+/// Write one message and push it out at once.
+fn send(out: &mut BufWriter<Conn>, msg: &Message) -> std::io::Result<()> {
+    protocol::write_framed(out, msg)?;
+    out.flush()
 }
 
 fn capture_and_encode(

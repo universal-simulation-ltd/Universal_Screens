@@ -150,6 +150,21 @@ pub(crate) fn serve_loop(
     expected_pin: u32,
     on_event: &(dyn Fn(HostEvent) + Sync),
 ) {
+    // Every event also goes in the log file (host-ui's log.rs).
+    extender_host_ui::log::start(env!("CARGO_PKG_VERSION"));
+    let on_event = &|event: HostEvent| {
+        match &event {
+            HostEvent::Waiting => {}
+            HostEvent::Connected { peer, platform } => {
+                extender_host_ui::log::line(format_args!("{peer} connected ({platform:?})"));
+            }
+            HostEvent::Disconnected(peer) => {
+                extender_host_ui::log::line(format_args!("{peer} disconnected, ready for the next one"));
+            }
+            HostEvent::Error(msg) => extender_host_ui::log::line(msg),
+        }
+        on_event(event);
+    };
     let _ = listener.set_nonblocking(true);
     on_event(HostEvent::Waiting);
     // One wrong-PIN count for this whole loop: per host, not per address,
@@ -256,7 +271,7 @@ fn read_hello(
     let hello: ClientHello = match protocol::read_framed(stream) {
         Ok(h) => h,
         Err(e) => {
-            eprintln!("client {peer} sent no valid hello: {e}");
+            extender_host_ui::log::warn(format_args!("client {peer} sent no valid hello: {e}"));
             return None;
         }
     };
@@ -270,7 +285,7 @@ fn read_hello(
     // A v2 peer settled this in the handshake: it proved the code (SPAKE2),
     // or it is a paired device, which does not send the current PIN at all.
     if expected_pin != 0 && !stream.auth().settles_pin() && hello.pin != expected_pin {
-        eprintln!("client {peer} rejected: wrong pairing PIN");
+        extender_host_ui::log::warn(format_args!("client {peer} rejected: wrong pairing PIN"));
         // A plaintext peer never runs Noise, so this is where ITS guesses show
         // up. Count them too, or this would be the free way round the lockout.
         guard.record_failure(Instant::now());
@@ -404,7 +419,7 @@ fn serve_mirror(
     };
 
     let mut input = stream;
-    while let Ok(event) = protocol::read_framed::<_, Input>(&mut input) {
+    while let Some(event) = extender_host_ui::log::next_input(&mut input) {
         let click_done = matches!(event, Input::MouseButton { button: Button::Left, pressed: false });
         if let Input::MouseMove { x, y } = event {
             if let Some(screen) = place.lock().ok().and_then(|s| *s) {
@@ -462,7 +477,7 @@ fn serve_clicker(stream: Conn, writer: Conn) -> Result<(), Box<dyn std::error::E
     let snap_thread = thread::spawn(move || snapshot_loop(writer, &snap_rx, &snap_injector));
 
     let mut input = stream;
-    while let Ok(event) = protocol::read_framed::<_, Input>(&mut input) {
+    while let Some(event) = extender_host_ui::log::next_input(&mut input) {
         // Control requests are answered by the snapshot thread, not injected.
         match event {
             Input::ScanDeck => {

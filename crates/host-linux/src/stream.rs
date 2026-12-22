@@ -138,7 +138,7 @@ pub(crate) fn run(
     let area = virtual_screen.as_ref().map(VirtualScreen::region);
 
     if let Err(e) = run_inner(stream, stop, area, focus.as_deref(), place, follows) {
-        eprintln!("screen stream ended: {e}");
+        extender_host_ui::log::warn(format_args!("screen stream ended: {e}"));
     }
 }
 
@@ -227,6 +227,7 @@ fn run_inner(
         // frames. For a second screen the region is fixed, so this fires only
         // when the desktop shrank underneath it and the region got clipped.
         if cw & !1 != src_w || ch & !1 != src_h {
+            extender_host_ui::log::line("screen stream ended: the screen changed size");
             break;
         }
         let frame_bgra = scratch.fit(&bgra, cw, (src_w, src_h), (width, height));

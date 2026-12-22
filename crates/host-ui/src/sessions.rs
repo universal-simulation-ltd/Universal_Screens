@@ -112,6 +112,7 @@ impl Sessions {
         let Ok(mut list) = self.inner.lock() else { return false };
         let Some(active) = list.iter_mut().find(|a| a.id == id) else { return false };
         active.ending = true;
+        crate::log::line("Disconnect was pressed on this computer");
         if let Some(conn) = &active.closer {
             let _ = conn.shutdown(Shutdown::Both);
         }

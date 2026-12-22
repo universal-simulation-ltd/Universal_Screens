@@ -39,6 +39,8 @@ mod secret_store;
 pub mod background;
 pub use background::{started_in_background, BackgroundPrefs, BACKGROUND_ARG, BACKGROUND_KEY};
 
+pub mod log;
+
 pub mod knowledge;
 // The shared look: the phone's page and the suite's controls (2026-12-19).
 pub mod look;
@@ -122,6 +124,8 @@ pub const SIBLING_APPS: &[(&str, &str, &str)] = &[
 /// real thing. It previously listed *features* ("Universal navbar with Actions &
 /// Profile menus"), which is not what a "what's new" menu is for.
 pub const CHANGELOG: &[&str] = &[
+    "• Mac: reconnect after a phone drops, without restarting the app",
+    "• A small log on this computer says why a connection ended",
     "• Tells you when a newer version is out, with a one-click download",
     "• Remote control: tap where you want to click; the phone keyboard opens on a text box",
     "• Easy connect: your own devices reconnect without the PIN",
@@ -436,7 +440,8 @@ pub fn about_panel(ui: &mut egui::Ui, version: &str) {
     ui.small(
         "Your screen is never uploaded to UNI·SIM, and this host sends us no usage data. \
          When it opens it asks downloads.unisim.co.uk whether a newer version is out; \
-         nothing about you goes with the question. Signing in is optional and only \
+         nothing about you goes with the question. A small log of connections stays on \
+         this computer. Signing in is optional and only \
          tells us who you are.",
     );
     ui.add_space(8.0);
