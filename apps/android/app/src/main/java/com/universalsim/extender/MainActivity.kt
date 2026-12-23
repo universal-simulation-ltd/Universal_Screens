@@ -42,6 +42,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.draw.alpha
@@ -1634,6 +1639,7 @@ private fun PreviewTile(bitmap: ImageBitmap?, dim: Boolean, label: String) {
  * trackpad laid over the picture, with Left/Right buttons along the bottom — see
  * [RemoteControlLayer].
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StreamScreen(
     session: ExtenderSession,
@@ -1654,18 +1660,62 @@ fun StreamScreen(
     // Zoom/pan. Mirror's own gesture drives it; in Remote control the layer does.
     var scale by remember { mutableStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
+    val moves = rememberCoroutineScope()
     // Remote control: the zoom and pan last chosen by hand, and the area they were
     // chosen in. As the keyboard takes space and gives it back, the picture is
     // placed from this, so it goes back to exactly where it was.
     var chosen by remember { mutableStateOf(RemotePlacement()) }
-    val typing = forwardInput && WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val density = LocalDensity.current
+    // The status bar and the bar under it.
+    val headroom = WindowInsets.statusBars.getTop(density) + with(density) { 56.dp.toPx() }
+    val ime = WindowInsets.ime
+    val typing = forwardInput && ime.getBottom(density) > 0
+    // What is on screen: [chosen], or moved from it to show the field being typed
+    // into, and the way between the two.
+    var move by remember { mutableStateOf(RemoteMove(RemotePlacement(), RemotePlacement())) }
+    val zoom = if (forwardInput) move.scale else scale
     // Worked out as the picture is placed, not in an effect: an effect lands a
     // frame late, and the picture hopped each time the keyboard opened.
     val shift: () -> Offset = {
         val aspect = videoAspect
         if (forwardInput && aspect != null && chosen.area != IntSize.Zero) {
-            chosen.offsetIn(containerSize, aspect, typing)
+            move.offsetIn(containerSize, aspect, typing)
         } else offset
+    }
+    // Keep the field in sight over the keyboard, as the iPhone does (James,
+    // 2026-12-23). Starts with the keyboard and aims for where it will stop, so
+    // the picture makes one move, and goes back to [chosen] as it closes.
+    val (field, setField) = remember { mutableStateOf<Rect?>(null) }
+    // The keyboard came up on an unzoomed picture: zoom to the field, once.
+    var zoomToField by remember { mutableStateOf(false) }
+    val navBottom = WindowInsets.navigationBars.getBottom(density)
+    val imeGoal = if (forwardInput) WindowInsets.imeAnimationTarget.getBottom(density) else 0
+    LaunchedEffect(imeGoal > 0) { zoomToField = imeGoal > 0 && move.scale <= 1.01f }
+    LaunchedEffect(imeGoal, field, videoAspect, zoomToField) {
+        val aspect = videoAspect
+        if (!forwardInput || aspect == null || chosen.area == IntSize.Zero) return@LaunchedEffect
+        val now = RemotePlacement(containerSize, move.scale, shift(), headroom)
+        val to = if (imeGoal <= 0) {
+            chosen
+        } else {
+            val f = field ?: return@LaunchedEffect
+            val imeNow = ime.getBottom(density)
+            val keys = if (imeNow > 0) 0 else with(density) { REMOTE_KEYS_SPACE.roundToPx() }
+            val area = IntSize(
+                containerSize.width,
+                maxOf(1, containerSize.height + maxOf(imeNow, navBottom) - maxOf(imeGoal, navBottom) - keys),
+            )
+            // From where the picture is heading, not where it has got to.
+            val here = RemotePlacement(area, move.to.scale, move.to.offsetIn(area, aspect, true), headroom)
+            with(density) {
+                here.showing(f, aspect, zoomToField, 24.dp.toPx(), 22.dp.toPx())
+            }.also { if (it == here) return@LaunchedEffect }
+        }
+        if (to == move.to) return@LaunchedEffect
+        val next = RemoteMove(now, to)
+        move = next
+        // Not in this effect: a change of field mid-move would stop it half way.
+        moves.launch { next.progress.animateTo(1f, tween(250)) }
     }
     // Counts the host's requests for the keyboard: a tap clicked into a text
     // field on the computer (James, 2026-12-20, as on the iPhone).
@@ -1688,8 +1738,9 @@ fun StreamScreen(
         (if (videoAspect != null) Modifier.aspectRatio(videoAspect!!) else Modifier.fillMaxSize())
             .onSizeChanged { viewSize = it }
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val z = if (forwardInput) move.scale else scale
+                scaleX = z
+                scaleY = z
                 val o = shift()
                 translationX = o.x
                 translationY = o.y
@@ -1750,7 +1801,10 @@ fun StreamScreen(
                 .clipToBounds()
                 .onSizeChanged {
                     containerSize = it
-                    if (chosen.area == IntSize.Zero) chosen = chosen.copy(area = it)
+                    if (chosen.area == IntSize.Zero) {
+                        chosen = chosen.copy(area = it, headroom = headroom)
+                        move = RemoteMove(chosen, chosen)
+                    }
                 }
                 .onGloballyPositioned { containerOrigin = it.positionInRoot() },
             contentAlignment = Alignment.Center,
@@ -1781,6 +1835,10 @@ fun StreamScreen(
                                 override fun onHostInfo(os: String, name: String) {
                                     ConnectionStore.setIdentity(context, addr, os, name)
                                     runOnUi { hostOs = os }
+                                }
+
+                                override fun onFocus(field: Rect?) {
+                                    runOnUi { setField(field) }
                                 }
 
                                 override fun onOpenKeyboard() {
@@ -1817,10 +1875,12 @@ fun StreamScreen(
                 videoSize = videoSize,
                 viewSize = viewSize,
                 containerSize = containerSize,
-                scale = scale,
+                scale = zoom,
+                headroom = headroom,
                 onTransform = { s, o ->
-                    scale = s
-                    chosen = RemotePlacement(containerSize, s, o)
+                    chosen = RemotePlacement(containerSize, s, o, headroom)
+                    move = RemoteMove(chosen, chosen)
+                    zoomToField = false
                 },
                 currentOffset = shift,
                 onToggleChrome = onToggleChrome,
@@ -1841,57 +1901,6 @@ private val REMOTE_BAR_SPACE = 72.dp
  * them with no gap (James, 2026-12-23), so the 8 dp above the bar is not added twice.
  */
 private val REMOTE_KEYS_SPACE = 44.dp
-
-/**
- * Where Remote control's picture sits: fitted into [area], scaled about the
- * area's centre, then moved by [offset]. Matches the iPhone's `RemotePlacement`.
- */
-private data class RemotePlacement(
-    val area: IntSize = IntSize.Zero,
-    val scale: Float = 1f,
-    val offset: Offset = Offset.Zero,
-) {
-    /**
-     * The offset in another area: the same part of a zoomed picture stays at the
-     * bottom edge, so it slides up and down with the bar. One that fits stays
-     * where it is until the keys reach it, then stands on them.
-     */
-    fun offsetIn(now: IntSize, aspect: Float, typing: Boolean): Offset {
-        val was = fitted(aspect, area)
-        val fit = fitted(aspect, now)
-        if (was.height <= 0f) return Offset.Zero
-        val k = fit.height / was.height
-        val over = (fit.height * scale - now.height) / 2f
-        if (typing && over <= 0f) {
-            val top = (area.height - was.height * scale) / 2f + offset.y
-            return Offset(clamp(offset * k, scale, fit, now, true).x, (top + over).coerceIn(over, -over))
-        }
-        val y = now.height / 2f - (area.height / 2f - offset.y) * k
-        return clamp(Offset(offset.x * k, y), scale, fit, now, typing)
-    }
-
-    companion object {
-        /** The picture's size at 1×. */
-        fun fitted(aspect: Float, area: IntSize): Size = when {
-            area.height <= 0 || aspect <= 0f -> Size(area.width.toFloat(), area.height.toFloat())
-            area.width.toFloat() / area.height > aspect -> Size(area.height * aspect, area.height.toFloat())
-            else -> Size(area.width.toFloat(), area.width / aspect)
-        }
-
-        /**
-         * Never pan past the picture's own edge. Along an axis it doesn't fill it
-         * is centred, except that while typing it stands on the keys.
-         */
-        fun clamp(o: Offset, scale: Float, fitted: Size, area: IntSize, typing: Boolean): Offset {
-            val overX = (fitted.width * scale - area.width) / 2f
-            val overY = (fitted.height * scale - area.height) / 2f
-            return Offset(
-                if (overX > 0f) o.x.coerceIn(-overX, overX) else 0f,
-                if (overY > 0f) o.y.coerceIn(-overY, overY) else if (typing) -overY else 0f,
-            )
-        }
-    }
-}
 
 /** Which way a two-finger Remote control gesture went — decided early, then kept. */
 private enum class TwoFinger { UNDECIDED, VIEW, SCROLL }
@@ -1923,6 +1932,7 @@ private fun RemoteControlLayer(
     viewSize: IntSize,
     containerSize: IntSize,
     scale: Float,
+    headroom: Float,
     onTransform: (Float, Offset) -> Unit,
     currentOffset: () -> Offset,
     onToggleChrome: () -> Unit,
@@ -1953,6 +1963,7 @@ private fun RemoteControlLayer(
     val modifiers = remember { RemoteModifiers() }
     LaunchedEffect(typing) { modifiers.clear() }
     val keysUp by rememberUpdatedState(typing)
+    val topBar by rememberUpdatedState(headroom)
     // A tap clicked into a text field on the computer: bring the keyboard up,
     // as tapping a field on the phone itself does.
     LaunchedEffect(keyboardAsks) {
@@ -2004,7 +2015,7 @@ private fun RemoteControlLayer(
         val s1 = (s0 * by).coerceIn(1f, 5f)
         val f = focus - Offset(container.width / 2f, container.height / 2f)
         val o = f - (f - o0) * (s1 / s0) + pan
-        return s1 to RemotePlacement.clamp(o, s1, Size(picture.width.toFloat(), picture.height.toFloat()), container, keysUp)
+        return s1 to RemotePlacement.clamp(o, s1, Size(picture.width.toFloat(), picture.height.toFloat()), container, keysUp, topBar)
     }
 
     // Where a touch at [at] (in this layer) falls on the streamed picture, 0..1
@@ -2201,7 +2212,7 @@ private fun RemoteControlLayer(
                                 1f,
                                 RemotePlacement.clamp(
                                     Offset.Zero, 1f,
-                                    Size(picture.width.toFloat(), picture.height.toFloat()), container, typing,
+                                    Size(picture.width.toFloat(), picture.height.toFloat()), container, typing, headroom,
                                 ),
                             )
                         },
@@ -2220,7 +2231,7 @@ private fun RemoteControlLayer(
                 }
                 Spacer(Modifier.height(8.dp))
             }
-            if (showHint && !leftHeld) {
+            if (showHint && !leftHeld && !typing) {
                 Text(
                     if (pointerFollows) "Tap to click there · drag to move the pointer · two fingers to zoom or scroll"
                     else "Drag to move · tap to click · two fingers to zoom or scroll",

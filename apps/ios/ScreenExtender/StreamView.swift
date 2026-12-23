@@ -242,15 +242,21 @@ struct StreamView: View {
             if f.width * fitted.width > 0 { s = min(s, area.width * 0.9 / (f.width * fitted.width)) }
             s = min(max(s, 1.5), 4)
         }
-        // Clear of the edges, and of the status bar and the top bar.
-        let top: CGFloat = chrome ? 116 : 72
-        let clear = CGRect(x: 24, y: top, width: max(1, area.width - 48), height: max(1, area.height - top - 24))
-        if s == scale, clear.contains(at) { return }
-        // Come in a little further than the edge, so the next few letters or
-        // the next line don't move it again.
-        let well = clear.insetBy(dx: min(48, clear.width / 3), dy: min(24, clear.height / 3))
-        if at.x < clear.minX || at.x > clear.maxX || s != scale { at.x = min(max(at.x, well.minX), well.maxX) }
-        if at.y < clear.minY || at.y > clear.maxY || s != scale { at.y = min(max(at.y, well.minY), well.maxY) }
+        // All of the field, if it fits, clear of the edges and the top bar. When
+        // it isn't, it comes in a little further than that, so the next few
+        // letters or the next line don't move it again.
+        func into(_ v: CGFloat, length: CGFloat, from: CGFloat, to: CGFloat, more: CGFloat) -> CGFloat {
+            let half = min(length * s, to - from) / 2
+            let lo = from + half, hi = max(from + half, to - half)
+            if s == scale, v >= lo - 0.5, v <= hi + 0.5 { return v }
+            let inset = min(more, (hi - lo) / 3)
+            return min(max(v, lo + inset), hi - inset)
+        }
+        let was = at
+        let top = RemotePlacement.topBar
+        at.x = into(at.x, length: f.width * fitted.width, from: 24, to: max(24, area.width - 24), more: 48)
+        at.y = into(at.y, length: f.height * fitted.height, from: top, to: max(top, area.height - 24), more: 24)
+        if s == scale, at == was { return }
         let o = RemotePlacement.clamp(CGSize(width: at.x - area.width / 2 - mid.width * s,
                                              height: at.y - area.height / 2 - mid.height * s),
                                       scale: s, fitted: fitted, area: area, typing: true)
@@ -308,7 +314,7 @@ struct StreamView: View {
         VStack(spacing: 8) {
             Spacer()
             if scale > 1.01 { zoomChip }
-            if showHint && !leftHeld {
+            if showHint && !leftHeld && !typing {
                 Text(pointerFollows
                      ? "Tap to click there · drag to move the pointer · two fingers to zoom or scroll"
                      : "Drag to move · tap to click · two fingers to zoom or scroll")
@@ -486,13 +492,17 @@ struct RemotePlacement {
             : CGSize(width: area.width, height: area.width / aspect)
     }
 
-    /// Never pan past the picture's own edge. Along an axis it doesn't fill it
+    /// The status bar and the bar under it: a zoomed picture may come down clear
+    /// of them, so what is at the top of the computer's screen can be seen.
+    static let topBar: CGFloat = 116
+
+    /// Never pan past the picture's own edge, but for `topBar`. Along an axis it doesn't fill it
     /// is centred, except that while typing it stands on the keys.
     static func clamp(_ o: CGSize, scale: CGFloat, fitted: CGSize, area: CGSize, typing: Bool) -> CGSize {
         let overX = (fitted.width * scale - area.width) / 2
         let overY = (fitted.height * scale - area.height) / 2
         return CGSize(width: overX > 0 ? min(max(o.width, -overX), overX) : 0,
-                      height: overY > 0 ? min(max(o.height, -overY), overY) : (typing ? -overY : 0))
+                      height: overY > 0 ? min(max(o.height, -overY), overY + topBar) : (typing ? -overY : 0))
     }
 
     /// The offset in another area that keeps the same part of the picture at

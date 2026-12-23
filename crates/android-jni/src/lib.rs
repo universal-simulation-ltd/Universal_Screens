@@ -211,7 +211,10 @@ pub extern "system" fn Java_com_universalsim_extender_ExtenderNative_nativeFree(
 
 /// Advance to the next event, storing it on the handle; returns its kind
 /// (0 = Start, 1 = Frame, 2 = Snapshot, 3 = HostInfo, 4 = WindowList,
-/// 6 = OpenKeyboard, 7 = PointerFollowsTaps) or -1 once the stream ends. Call from one thread. For HostInfo the bytes are UTF-8
+/// 5 = Focus, 6 = OpenKeyboard, 7 = PointerFollowsTaps) or -1 once the stream
+/// ends. The Kotlin pump treats a kind it doesn't know as the end of the stream,
+/// so the two change together. Call from one thread. For Focus the bytes are
+/// four little-endian u16s, x y w h, all zero = not known; for HostInfo UTF-8
 /// "os\nname"; for WindowList they are one "id\ttitle" line per window.
 #[no_mangle]
 pub extern "system" fn Java_com_universalsim_extender_ExtenderNative_nativeNextEvent(
@@ -222,16 +225,7 @@ pub extern "system" fn Java_com_universalsim_extender_ExtenderNative_nativeNextE
     let Some(s) = (unsafe { session(handle) }) else {
         return -1;
     };
-    // Where typing lands (StreamEvent::Focus) is skipped here: the Android
-    // client doesn't zoom to it yet, and its Kotlin pump treats a kind it
-    // doesn't know as the end of the stream.
-    let event = loop {
-        match s.session.next_event() {
-            Some(StreamEvent::Focus { .. }) => continue,
-            other => break other,
-        }
-    };
-    match event {
+    match s.session.next_event() {
         Some(StreamEvent::Start { width, height, codec, parameter_sets }) => {
             s.kind = 0;
             s.width = width as i32;
@@ -278,6 +272,12 @@ pub extern "system" fn Java_com_universalsim_extender_ExtenderNative_nativeNextE
             s.data = lines.join("\n").into_bytes();
             4
         }
+        Some(StreamEvent::Focus { x, y, w, h }) => {
+            // Where typing lands, for the phone to keep in sight over its keyboard.
+            s.kind = 5;
+            s.data = [x, y, w, h].iter().flat_map(|v| v.to_le_bytes()).collect();
+            5
+        }
         Some(StreamEvent::OpenKeyboard) => {
             // A click put the cursor in a text field: bring up the keyboard.
             s.kind = 6;
@@ -290,8 +290,7 @@ pub extern "system" fn Java_com_universalsim_extender_ExtenderNative_nativeNextE
             s.data = Vec::new();
             7
         }
-        // Skipped by the loop above.
-        Some(StreamEvent::Focus { .. }) | None => {
+        None => {
             s.kind = -1;
             -1
         }

@@ -5,13 +5,19 @@ A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top. Insert below this paragraph: never anchor an insert on
 the string `## Update`, which first matches the backticked one in this sentence.
 
+## Update — 2026-12-23 (Android follows the field being typed in; both phones show all of it)
+
+- James: "yes". The JNI bridge now passes `StreamEvent::Focus` as kind 5 (it was dropped), Kotlin gets it as `FrameSink.onFocus`. ⚠️ The Kotlin pump ends the stream on a kind it doesn't know, so the `.so` and the app must be built together.
+- `RemotePlacement.kt` (moved out of `MainActivity.kt`): `showing()` is the iPhone's `showField`, and `RemoteMove` is the way from one placement to the next. Both ends follow the area, and it aims for where the keyboard will stop (`imeAnimationTarget`), so the slide and the move to the field are one motion.
+- **Changed on both phones:** all of the field is shown when it fits, not only its middle; a zoomed picture may come down clear of the top bar, by a pinch or pan too, because a browser's address bar ended up behind it; the gesture hint hides while typing.
+- **Checked:** new `RemotePlacementTest`; the A065 and the iPhone simulator against a stand-in host with fields at the bottom, top left and right, zoomed and not; the A065's motion frame by frame. Installed on the A065 and iPhone JPM (Debug). Neither tried against a real computer since this change.
+
 ## Update — 2026-12-23 (Android Remote control run on the A065; two faults fixed)
 
 - First run of the key row, shortcuts and picture-on-the-keys on a real Android phone (Debug build, against a stand-in host over `adb reverse`, Gboard). Tab, plain letters, Cmd+C, cancel, Cmd+Shift+Z, held arrow and a tap after it, tap-to-click, pinch zoom and the zoom reset all sent the right thing.
 - **The keyboard covered half of Left / Right.** With no soft input mode set, Android moved the window down by the status bar as well as `imePadding`. `RemoteControlLayer` now sets `ADJUST_RESIZE` while it is open and puts the old mode back; other screens are unchanged.
 - **The picture hopped for one frame as the keyboard opened**, because its offset was set in a `LaunchedEffect`. It is now worked out in `graphicsLayer` from `chosen`.
 - ⚠️ **`jniLibs` had gone stale** (20 December, before protocol v13), so tap-to-click would not have worked. Rebuilt with `cargo ndk` for all three ABIs. Rebuild it whenever `crates/` moves.
-- Android still doesn't zoom to or follow the field being typed in, as the iPhone does.
 - Test tip: `sendevent` is refused on this phone; a small dex run with `app_process` can inject two fingers through `InputManagerGlobal`.
 - Not tried: Android against a real computer.
 

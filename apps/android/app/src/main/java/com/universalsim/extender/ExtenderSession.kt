@@ -1,5 +1,6 @@
 package com.universalsim.extender
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -27,6 +28,9 @@ class ExtenderSession private constructor(private var handle: Long) : InputTarge
         fun onHostInfo(os: String, name: String) {}
         /** The host's open windows as (id, title) pairs (for the focus picker). */
         fun onWindowList(windows: List<Pair<Long, String>>) {}
+        /** Where typing lands on the computer (0..1 of the picture), or null when
+         *  it isn't known (hosts from protocol v11 on). */
+        fun onFocus(field: Rect?) {}
         /** A click put the cursor in a text field on the computer: bring up the
          *  keyboard (hosts from protocol v12 on). */
         fun onOpenKeyboard() {}
@@ -45,6 +49,16 @@ class ExtenderSession private constructor(private var handle: Long) : InputTarge
         private set
 
     companion object {
+        /** Four little-endian u16s, x y w h in 1/65535ths of the picture; no size
+         *  (or anything malformed) = not known. */
+        fun parseFocus(data: ByteArray?): Rect? {
+            if (data == null || data.size != 8) return null
+            val v = List(4) { i ->
+                ((data[i * 2].toInt() and 0xFF) or ((data[i * 2 + 1].toInt() and 0xFF) shl 8)) / 65535f
+            }
+            return if (v[2] > 0f && v[3] > 0f) Rect(v[0], v[1], v[0] + v[2], v[1] + v[3]) else null
+        }
+
         const val MODE_VIRTUAL = 0
         const val MODE_MIRROR = 1
         const val MODE_CONTROL_ONLY = 2 // input only, no video (clicker)
@@ -107,6 +121,7 @@ class ExtenderSession private constructor(private var handle: Long) : InputTarge
                         }
                         sink.onWindowList(windows)
                     }
+                    5 -> sink.onFocus(parseFocus(ExtenderNative.nativeEventData(handle)))
                     6 -> sink.onOpenKeyboard()
                     7 -> sink.onPointerFollowsTaps()
                     else -> {
