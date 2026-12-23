@@ -5,6 +5,13 @@ A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top. Insert below this paragraph: never anchor an insert on
 the string `## Update`, which first matches the backticked one in this sentence.
 
+## Update — 2026-12-23 (v0.8 released: Remote control shortcuts)
+
+- James: "Yes". Tag `v0.8` on `9048408`; GitHub release, downloads.unisim.co.uk (each file fetched back and compared, `latest.json` last), the Screens page checksums and changelog 2026.12.23.3. For the Mac this is `Held` (`4a0a5bc`); Windows and Linux are 0.7 with a new number.
+- ⚠️ **The Mac DMG was built and notarised on James's Mac again** (no `macos-26` runner for 4 minutes, job cancelled). Don't re-run it: the checksum would stop matching.
+- James's Mac runs a local build numbered 0.7, so the update card should offer 0.8 on the next launch. Nobody has seen the card yet.
+- The phone apps with the key row, shortcuts and the picture on the keys are on iPhone JPM as Debug only; Android has not been run.
+
 ## Update — 2026-12-23 (Remote control: the picture stands on the keys; NOT in a store build)
 
 - James tried the key row and shortcuts build: "Keys work great but it makes the screen jump far too much, it should meet the top of the keys bar." His recording: opening the keyboard took the zoom from 3.1× to 4× and centred the field, leaving a black gap over the keys.
