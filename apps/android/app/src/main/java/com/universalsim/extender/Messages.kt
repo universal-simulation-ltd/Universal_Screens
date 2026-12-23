@@ -86,17 +86,17 @@ object Messages {
             "L'ordinateur utilise une autre version de Universal Screens. Mettez les deux applications à jour, puis réessayez.",
         )
         "es" -> listOf(
-            "Compruebe que Universal Screens está abierto en el ordenador, que el PIN coincide y que ambos dispositivos están en la misma red Wi-Fi.",
-            "No se encuentra esa dirección. Compruébela, o escanee el código QR del ordenador.",
-            "No ha respondido nada en esa dirección. Compruebe que Universal Screens está abierto en el ordenador, que el ordenador no está en reposo y que ambos dispositivos están en la misma red Wi-Fi.",
-            "Algo ha respondido en esa dirección, pero no es Universal Screens, o un cortafuegos está bloqueando la conexión. Compruebe la dirección y el puerto, o escanee el código QR del ordenador.",
-            "El ordenador ha cerrado la conexión mientras se establecía. Vuelva a intentarlo.",
-            "Ese PIN no coincide con el que muestra el ordenador. Compruébelo y vuelva a intentarlo.",
-            "Demasiados PIN incorrectos. El ordenador está en pausa; vuelva a intentarlo dentro de %d s.",
-            "Este ordenador necesita su PIN. Escanee su código QR o introduzca el PIN que muestra.",
-            "Ha respondido otro ordenador en esa dirección. Escanee el código QR del ordenador que quiere usar o introduzca su PIN.",
-            "El ordenador tiene una versión antigua de Universal Screens. Actualícela y vuelva a intentarlo.",
-            "El ordenador tiene otra versión de Universal Screens. Actualice las dos aplicaciones y vuelva a intentarlo.",
+            "Comprueba que Universal Screens está abierto en el ordenador, que el PIN coincide y que ambos dispositivos están en la misma red Wi-Fi.",
+            "No se encuentra esa dirección. Compruébala, o escanea el código QR del ordenador.",
+            "No ha respondido nada en esa dirección. Comprueba que Universal Screens está abierto en el ordenador, que el ordenador no está en reposo y que ambos dispositivos están en la misma red Wi-Fi.",
+            "Algo ha respondido en esa dirección, pero no es Universal Screens, o un cortafuegos está bloqueando la conexión. Comprueba la dirección y el puerto, o escanea el código QR del ordenador.",
+            "El ordenador ha cerrado la conexión mientras se establecía. Vuelve a intentarlo.",
+            "Ese PIN no coincide con el que muestra el ordenador. Compruébalo y vuelve a intentarlo.",
+            "Demasiados PIN incorrectos. El ordenador está en pausa; vuelve a intentarlo dentro de %d s.",
+            "Este ordenador necesita su PIN. Escanea su código QR o introduce el PIN que muestra.",
+            "Ha respondido otro ordenador en esa dirección. Escanea el código QR del ordenador que quieres usar o introduce su PIN.",
+            "El ordenador tiene una versión antigua de Universal Screens. Actualízala y vuelve a intentarlo.",
+            "El ordenador tiene otra versión de Universal Screens. Actualiza las dos aplicaciones y vuelve a intentarlo.",
         )
         "it" -> listOf(
             "Controlla che Universal Screens sia aperto sul computer, che il PIN corrisponda e che entrambi i dispositivi siano sulla stessa rete Wi-Fi.",
@@ -112,17 +112,17 @@ object Messages {
             "Il computer usa una versione diversa di Universal Screens. Aggiorna entrambe le app e riprova.",
         )
         "de" -> listOf(
-            "Prüfen Sie, ob Universal Screens auf dem Computer geöffnet ist, ob die PIN stimmt und ob beide Geräte im selben WLAN sind.",
-            "Diese Adresse wurde nicht gefunden. Prüfen Sie sie, oder scannen Sie stattdessen den QR-Code des Computers.",
-            "Unter dieser Adresse hat nichts geantwortet. Prüfen Sie, ob Universal Screens auf dem Computer geöffnet ist, ob der Computer wach ist und ob beide Geräte im selben WLAN sind.",
-            "Unter dieser Adresse hat etwas geantwortet, aber nicht Universal Screens, oder eine Firewall blockiert die Verbindung. Prüfen Sie Adresse und Port, oder scannen Sie den QR-Code des Computers.",
-            "Der Computer hat die Verbindung beim Aufbau getrennt. Versuchen Sie es erneut.",
-            "Diese PIN stimmt nicht mit der auf dem Computer angezeigten überein. Prüfen Sie sie und versuchen Sie es erneut.",
-            "Zu viele falsche PINs. Der Computer pausiert; versuchen Sie es in %d s erneut.",
-            "Dieser Computer braucht seine PIN. Scannen Sie seinen QR-Code, oder geben Sie die angezeigte PIN ein.",
-            "Unter dieser Adresse hat ein anderer Computer geantwortet. Scannen Sie den QR-Code des gewünschten Computers, oder geben Sie seine PIN ein.",
-            "Auf dem Computer läuft eine ältere Version von Universal Screens. Aktualisieren Sie sie und versuchen Sie es erneut.",
-            "Auf dem Computer läuft eine andere Version von Universal Screens. Aktualisieren Sie beide Apps und versuchen Sie es erneut.",
+            "Prüfe, ob Universal Screens auf dem Computer geöffnet ist, ob die PIN stimmt und ob beide Geräte im selben WLAN sind.",
+            "Diese Adresse wurde nicht gefunden. Prüfe sie, oder scanne stattdessen den QR-Code des Computers.",
+            "Unter dieser Adresse hat nichts geantwortet. Prüfe, ob Universal Screens auf dem Computer geöffnet ist, ob der Computer wach ist und ob beide Geräte im selben WLAN sind.",
+            "Unter dieser Adresse hat etwas geantwortet, aber nicht Universal Screens, oder eine Firewall blockiert die Verbindung. Prüfe Adresse und Port, oder scanne den QR-Code des Computers.",
+            "Der Computer hat die Verbindung beim Aufbau getrennt. Versuche es erneut.",
+            "Diese PIN stimmt nicht mit der auf dem Computer angezeigten überein. Prüfe sie und versuche es erneut.",
+            "Zu viele falsche PINs. Der Computer pausiert; versuche es in %d s erneut.",
+            "Dieser Computer braucht seine PIN. Scanne seinen QR-Code, oder gib die angezeigte PIN ein.",
+            "Unter dieser Adresse hat ein anderer Computer geantwortet. Scanne den QR-Code des gewünschten Computers, oder gib seine PIN ein.",
+            "Auf dem Computer läuft eine ältere Version von Universal Screens. Aktualisiere sie und versuche es erneut.",
+            "Auf dem Computer läuft eine andere Version von Universal Screens. Aktualisiere beide Apps und versuche es erneut.",
         )
         "pt-BR" -> listOf(
             "Verifique se o Universal Screens está aberto no computador, se o PIN está certo e se os dois aparelhos estão na mesma rede Wi-Fi.",
@@ -197,7 +197,7 @@ object Messages {
 
     fun forget(lang: String): Forget = when (lang) {
         "fr" -> Forget("Oublier cet ordinateur", "Oublier cet ordinateur ?", "Ce téléphone demandera son code PIN à la prochaine connexion.", "Oublier", "Annuler")
-        "es" -> Forget("Olvidar este ordenador", "¿Olvidar este ordenador?", "Este teléfono le pedirá su PIN la próxima vez que se conecte.", "Olvidar", "Cancelar")
+        "es" -> Forget("Olvidar este ordenador", "¿Olvidar este ordenador?", "Este teléfono te pedirá su PIN la próxima vez que te conectes.", "Olvidar", "Cancelar")
         "it" -> Forget("Dimentica questo computer", "Dimenticare questo computer?", "Questo telefono chiederà il suo PIN alla prossima connessione.", "Dimentica", "Annulla")
         "de" -> Forget("Diesen Computer vergessen", "Diesen Computer vergessen?", "Dieses Handy fragt beim nächsten Verbinden nach seiner PIN.", "Vergessen", "Abbrechen")
         "pt-BR" -> Forget("Esquecer este computador", "Esquecer este computador?", "Este celular vai pedir o PIN dele na próxima vez que você se conectar.", "Esquecer", "Cancelar")
