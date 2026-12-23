@@ -5,6 +5,16 @@ A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top. Insert below this paragraph: never anchor an insert on
 the string `## Update`, which first matches the backticked one in this sentence.
 
+## Update — 2026-12-23 (Android Remote control run on the A065; two faults fixed)
+
+- First run of the key row, shortcuts and picture-on-the-keys on a real Android phone (Debug build, against a stand-in host over `adb reverse`, Gboard). Tab, plain letters, Cmd+C, cancel, Cmd+Shift+Z, held arrow and a tap after it, tap-to-click, pinch zoom and the zoom reset all sent the right thing.
+- **The keyboard covered half of Left / Right.** With no soft input mode set, Android moved the window down by the status bar as well as `imePadding`. `RemoteControlLayer` now sets `ADJUST_RESIZE` while it is open and puts the old mode back; other screens are unchanged.
+- **The picture hopped for one frame as the keyboard opened**, because its offset was set in a `LaunchedEffect`. It is now worked out in `graphicsLayer` from `chosen`.
+- ⚠️ **`jniLibs` had gone stale** (20 December, before protocol v13), so tap-to-click would not have worked. Rebuilt with `cargo ndk` for all three ABIs. Rebuild it whenever `crates/` moves.
+- Android still doesn't zoom to or follow the field being typed in, as the iPhone does.
+- Test tip: `sendevent` is refused on this phone; a small dex run with `app_process` can inject two fingers through `InputManagerGlobal`.
+- Not tried: Android against a real computer.
+
 ## Update — 2026-12-23 (v0.8 released: Remote control shortcuts)
 
 - James: "Yes". Tag `v0.8` on `9048408`; GitHub release, downloads.unisim.co.uk (each file fetched back and compared, `latest.json` last), the Screens page checksums and changelog 2026.12.23.3. For the Mac this is `Held` (`4a0a5bc`); Windows and Linux are 0.7 with a new number.

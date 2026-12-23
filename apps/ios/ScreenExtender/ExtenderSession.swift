@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import UIKit
 
 /// Swift wrapper over the C FFI in `extender_ffi.h` (the `extender-mobile-ffi`
@@ -9,6 +10,7 @@ import UIKit
 /// identity, window list) on a background thread and delivers them on the main
 /// queue. The Start/Frame video events are ignored here (a future viewer mode
 /// would feed them to VideoToolbox).
+@Observable
 final class ExtenderSession {
     /// Mirrors `EXTENDER_CAPTURE_*` in `extender_ffi.h`.
     enum CaptureMode: UInt32 {
@@ -17,9 +19,13 @@ final class ExtenderSession {
         case controlOnly = 2
     }
 
-    private var handle: OpaquePointer?
-    private var pumpThread: Thread?
-    private var pumping = false
+    @ObservationIgnored private var handle: OpaquePointer?
+    @ObservationIgnored private var pumpThread: Thread?
+    @ObservationIgnored private var pumping = false
+
+    /// The stream is over: the computer went away, or this side closed it. Set on
+    /// the main queue by the pump, so a mode must start one for this to be known.
+    private(set) var ended = false
 
     private init(handle: OpaquePointer) { self.handle = handle }
 
@@ -119,7 +125,10 @@ final class ExtenderSession {
                 }
                 extender_event_free(event)
             }
-            DispatchQueue.main.async { sink.onEnded() }
+            DispatchQueue.main.async {
+                self?.ended = true
+                sink.onEnded()
+            }
         }
         thread.name = "extender-pump"
         pumpThread = thread

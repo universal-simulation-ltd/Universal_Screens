@@ -115,6 +115,8 @@ struct ContentView: View {
     /// Non-nil when "casting to a browser": the rendezvous code we're paired on.
     /// Takes over the whole UI (CastFlow), independent of the host session.
     @State private var castCode: String?
+    /// The cast has a receiver to drive, as opposed to waiting for one.
+    @State private var castPaired = false
     /// Set when the app goes to the background, so coming back can pick the
     /// picture up again (see `resumeStream`).
     @State private var wasInBackground = false
@@ -131,6 +133,23 @@ struct ContentView: View {
                     resumeStream()
                 }
             }
+            .onChange(of: keepsScreenOn, initial: true) { _, on in
+                UIApplication.shared.isIdleTimerDisabled = on
+            }
+    }
+
+    /// Hold off auto-lock while this device is driving or showing another screen:
+    /// a clicker can go many minutes between taps. Only then, so the phone sleeps
+    /// as usual on the home screen, while waiting for a cast's receiver, and once
+    /// the computer has gone.
+    ///
+    /// ⚠️ Decided here, once, rather than by each mode's view as it appears and
+    /// disappears: `resumeStream` swaps one view for another, and the old one
+    /// leaving would undo what the new one had just asked for.
+    private var keepsScreenOn: Bool {
+        guard scenePhase == .active else { return false }
+        if castCode != nil { return castPaired }
+        return session.map { !$0.ended } ?? false
     }
 
     /// The Universal Apps bar above the pre-session screens (connect, mode
@@ -155,7 +174,7 @@ struct ContentView: View {
 
     @ViewBuilder private var content: some View {
         if let castCode {
-            CastFlow(code: castCode, onExit: { self.castCode = nil })
+            CastFlow(code: castCode, onPaired: { castPaired = $0 }, onExit: { self.castCode = nil })
         } else if let session {
             // The mode's UI is built straight away (so a stream starts decoding on
             // its first keyframe), with the "Connected" confirmation laid over the
@@ -212,7 +231,9 @@ struct ContentView: View {
         case .clicker:
             ClickerView(session: live, addr: currentAddr, onDisconnect: disconnect, onSwitchMode: repick)
         case .trackpad:
+            // Nothing to show from the computer here; the pump is what notices it go.
             TrackpadView(session: live, onDisconnect: disconnect, onSwitchMode: repick)
+                .onAppear { live.startPump(ExtenderSession.Sink()) }
         case .viewer:
             StreamView(session: live, addr: currentAddr, mode: .viewer, forwardInput: false, onDisconnect: disconnect, onSwitchMode: repick)
         case .control:

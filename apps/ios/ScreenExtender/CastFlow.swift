@@ -9,6 +9,8 @@ import UIKit
 /// it sits on "Connecting…". Mirrors the Android `CastFlow`.
 struct CastFlow: View {
     let code: String
+    /// Told whether a receiver is there to drive, at the start and on each change.
+    var onPaired: (Bool) -> Void = { _ in }
     let onExit: () -> Void
 
     @StateObject private var controller = CastController()
@@ -34,6 +36,7 @@ struct CastFlow: View {
             content
         }
         .onAppear { controller.start(code: code) }
+        .onChange(of: controller.paired, initial: true) { _, paired in onPaired(paired) }
         .onDisappear { controller.stop() }
     }
 

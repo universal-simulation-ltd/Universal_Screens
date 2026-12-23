@@ -1,5 +1,8 @@
 package com.universalsim.extender
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlin.concurrent.thread
 
 /**
@@ -36,6 +39,11 @@ class ExtenderSession private constructor(private var handle: Long) : InputTarge
     @Volatile private var pumping = false
     private var pump: Thread? = null
 
+    /** The computer went away. Compose state, set by the pump, so a mode must
+     *  start one for this to be known. */
+    var ended by mutableStateOf(false)
+        private set
+
     companion object {
         const val MODE_VIRTUAL = 0
         const val MODE_MIRROR = 1
@@ -59,7 +67,7 @@ class ExtenderSession private constructor(private var handle: Long) : InputTarge
     /** A connect's result: [session] when it worked, else [failure] says why. */
     class Outcome(val session: ExtenderSession?, val failure: ConnectFailure?)
 
-    /** Pump downstream events to [sink] on a background thread (video modes only). */
+    /** Pump downstream events to [sink] on a background thread. */
     fun startPump(sink: FrameSink) {
         if (pumping || handle == 0L) return
         pumping = true
@@ -103,6 +111,7 @@ class ExtenderSession private constructor(private var handle: Long) : InputTarge
                     7 -> sink.onPointerFollowsTaps()
                     else -> {
                         pumping = false
+                        ended = true
                         sink.onEnded()
                     }
                 }

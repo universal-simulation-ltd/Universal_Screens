@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.app.Activity
+import android.view.WindowManager
 import android.os.Bundle
 import android.provider.Settings
 import android.graphics.SurfaceTexture
@@ -424,6 +426,7 @@ fun AppRoot(deepLink: String? = null, onDeepLinkHandled: () -> Unit = {}) {
                 // "Cast to a browser" takes over the whole UI while active.
                 castCode != null -> CastFlow(code = castCode!!, onExit = { castCode = null })
                 live != null -> {
+                    KeepScreenOn(!live.ended)
                     // In the streaming modes, tapping the video hides the top bar so the
                     // picture can fill the screen; tap again to bring it back.
                     val streaming =
@@ -489,7 +492,18 @@ fun AppRoot(deepLink: String? = null, onDeepLinkHandled: () -> Unit = {}) {
                                 topBar(false)
                                 when (mode) {
                                     Mode.CLICKER -> ClickerScreen(live, currentAddr)
-                                    Mode.TRACKPAD -> TrackpadScreen(live)
+                                    Mode.TRACKPAD -> {
+                                        // Nothing to show from the computer here; the
+                                        // pump is what notices it go.
+                                        LaunchedEffect(live) {
+                                            live.startPump(object : ExtenderSession.FrameSink {
+                                                override fun onStart(width: Int, height: Int, codec: Int, csd: ByteArray) {}
+                                                override fun onFrame(data: ByteArray, keyframe: Boolean, ptsValue: Long) {}
+                                                override fun onEnded() {}
+                                            })
+                                        }
+                                        TrackpadScreen(live)
+                                    }
                                     else -> {}
                                 }
                             }
@@ -547,6 +561,20 @@ fun AppRoot(deepLink: String? = null, onDeepLinkHandled: () -> Unit = {}) {
                 }
             }
         }
+    }
+}
+
+/**
+ * Hold off the screen timeout while [on]: this phone is driving or showing another
+ * screen, and a clicker can go many minutes between taps. It ends when this leaves
+ * the screen, and Android ignores it while the app is in the background.
+ */
+@Composable
+private fun KeepScreenOn(on: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, on) {
+        view.keepScreenOn = on
+        onDispose { view.keepScreenOn = false }
     }
 }
 
@@ -1631,11 +1659,13 @@ fun StreamScreen(
     // placed from this, so it goes back to exactly where it was.
     var chosen by remember { mutableStateOf(RemotePlacement()) }
     val typing = forwardInput && WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    LaunchedEffect(containerSize, videoAspect, typing) {
+    // Worked out as the picture is placed, not in an effect: an effect lands a
+    // frame late, and the picture hopped each time the keyboard opened.
+    val shift: () -> Offset = {
         val aspect = videoAspect
-        if (!forwardInput || aspect == null || containerSize == IntSize.Zero) return@LaunchedEffect
-        if (chosen.area == IntSize.Zero) chosen = chosen.copy(area = containerSize)
-        offset = chosen.offsetIn(containerSize, aspect, typing)
+        if (forwardInput && aspect != null && chosen.area != IntSize.Zero) {
+            chosen.offsetIn(containerSize, aspect, typing)
+        } else offset
     }
     // Counts the host's requests for the keyboard: a tap clicked into a text
     // field on the computer (James, 2026-12-20, as on the iPhone).
@@ -1660,8 +1690,9 @@ fun StreamScreen(
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-                translationX = offset.x
-                translationY = offset.y
+                val o = shift()
+                translationX = o.x
+                translationY = o.y
                 clip = true
             }
     if (!forwardInput) {
@@ -1717,7 +1748,10 @@ fun StreamScreen(
                     } else Modifier,
                 )
                 .clipToBounds()
-                .onSizeChanged { containerSize = it }
+                .onSizeChanged {
+                    containerSize = it
+                    if (chosen.area == IntSize.Zero) chosen = chosen.copy(area = it)
+                }
                 .onGloballyPositioned { containerOrigin = it.positionInRoot() },
             contentAlignment = Alignment.Center,
         ) {
@@ -1786,10 +1820,9 @@ fun StreamScreen(
                 scale = scale,
                 onTransform = { s, o ->
                     scale = s
-                    offset = o
                     chosen = RemotePlacement(containerSize, s, o)
                 },
-                currentOffset = { offset },
+                currentOffset = shift,
                 onToggleChrome = onToggleChrome,
                 keyboardAsks = keyboardAsks,
                 hostOs = hostOs,
@@ -1990,6 +2023,16 @@ private fun RemoteControlLayer(
     LaunchedEffect(Unit) {
         delay(6_000)
         showHint = false
+    }
+    // The layout makes its own room for the keyboard (imePadding). Left to itself
+    // Android also moves the whole window, down by the status bar's height, and
+    // the keyboard then covered half of Left / Right (Phone 2, 2026-12-23).
+    DisposableEffect(view) {
+        val window = (view.context as? Activity)?.window
+        val before = window?.attributes?.softInputMode
+        @Suppress("DEPRECATION")
+        window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        onDispose { if (before != null) window.setSoftInputMode(before) }
     }
     // Safety net: never leave the left button stuck down on the host.
     DisposableEffect(Unit) {
@@ -2437,6 +2480,9 @@ fun CastFlow(code: String, onExit: () -> Unit) {
     var paired by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Connecting…") }
     var castMode by remember { mutableStateOf<Mode?>(null) } // TRACKPAD | CLICKER; null = picking
+    // The room has closed: the controls stay up, but there is nothing to drive.
+    var closed by remember { mutableStateOf(false) }
+    KeepScreenOn(paired && !closed)
 
     // Open the room once; tear it down when we leave.
     DisposableEffect(code) {
@@ -2444,7 +2490,7 @@ fun CastFlow(code: String, onExit: () -> Unit) {
             override fun onStatus(text: String) { status = text }
             override fun onPaired(peerRole: String?) { paired = true; status = "Connected" }
             override fun onPeerLeft() { paired = false; status = "Receiver left — waiting…" }
-            override fun onClosed(reason: String) { status = reason }
+            override fun onClosed(reason: String) { closed = true; status = reason }
         })
         session = s
         onDispose { s.close() }
