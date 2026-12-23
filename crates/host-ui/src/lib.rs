@@ -124,6 +124,7 @@ pub const SIBLING_APPS: &[(&str, &str, &str)] = &[
 /// real thing. It previously listed *features* ("Universal navbar with Actions &
 /// Profile menus"), which is not what a "what's new" menu is for.
 pub const CHANGELOG: &[&str] = &[
+    "• Mac: Cmd, Shift, Option and Ctrl shortcuts from a phone in Remote control",
     "• Mac: no longer closes by itself during Remote control when its own window is in front",
     "• Mac: reconnect after a phone drops, without restarting the app",
     "• A small log on this computer says why a connection ended",
