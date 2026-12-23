@@ -573,13 +573,16 @@ fun AppRoot(deepLink: String? = null, onDeepLinkHandled: () -> Unit = {}) {
  * Hold off the screen timeout while [on]: this phone is driving or showing another
  * screen, and a clicker can go many minutes between taps. It ends when this leaves
  * the screen, and Android ignores it while the app is in the background.
+ *
+ * ⚠️ The window's own flag, not `View.keepScreenOn`: once the app had been to the
+ * background and back, clearing that one left the screen on (seen on Android 15).
  */
 @Composable
 private fun KeepScreenOn(on: Boolean) {
-    val view = LocalView.current
-    DisposableEffect(view, on) {
-        view.keepScreenOn = on
-        onDispose { view.keepScreenOn = false }
+    val window = (LocalContext.current as? Activity)?.window ?: return
+    DisposableEffect(window, on) {
+        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 }
 
@@ -2492,7 +2495,7 @@ fun CastFlow(code: String, onExit: () -> Unit) {
     var status by remember { mutableStateOf("Connecting…") }
     var castMode by remember { mutableStateOf<Mode?>(null) } // TRACKPAD | CLICKER; null = picking
     // The room has closed: the controls stay up, but there is nothing to drive.
-    var closed by remember { mutableStateOf(false) }
+    var closed by remember(code) { mutableStateOf(false) }
     KeepScreenOn(paired && !closed)
 
     // Open the room once; tear it down when we leave.
