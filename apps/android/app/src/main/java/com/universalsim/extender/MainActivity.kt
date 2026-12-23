@@ -37,6 +37,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.draw.alpha
@@ -1623,6 +1626,17 @@ fun StreamScreen(
     // Zoom/pan. Mirror's own gesture drives it; in Remote control the layer does.
     var scale by remember { mutableStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
+    // Remote control: the zoom and pan last chosen by hand, and the area they were
+    // chosen in. As the keyboard takes space and gives it back, the picture is
+    // placed from this, so it goes back to exactly where it was.
+    var chosen by remember { mutableStateOf(RemotePlacement()) }
+    val typing = forwardInput && WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    LaunchedEffect(containerSize, videoAspect, typing) {
+        val aspect = videoAspect
+        if (!forwardInput || aspect == null || containerSize == IntSize.Zero) return@LaunchedEffect
+        if (chosen.area == IntSize.Zero) chosen = chosen.copy(area = containerSize)
+        offset = chosen.offsetIn(containerSize, aspect, typing)
+    }
     // Counts the host's requests for the keyboard: a tap clicked into a text
     // field on the computer (James, 2026-12-20, as on the iPhone).
     var keyboardAsks by remember { mutableStateOf(0) }
@@ -1698,7 +1712,7 @@ fun StreamScreen(
                         Modifier.navigationBarsPadding().imePadding().padding(
                             // The key row sits above the buttons while typing.
                             bottom = REMOTE_BAR_SPACE +
-                                if (WindowInsets.ime.getBottom(LocalDensity.current) > 0) REMOTE_KEYS_SPACE else 0.dp,
+                                if (typing) REMOTE_KEYS_SPACE else 0.dp,
                         )
                     } else Modifier,
                 )
@@ -1770,7 +1784,11 @@ fun StreamScreen(
                 viewSize = viewSize,
                 containerSize = containerSize,
                 scale = scale,
-                onTransform = { s, o -> scale = s; offset = o },
+                onTransform = { s, o ->
+                    scale = s
+                    offset = o
+                    chosen = RemotePlacement(containerSize, s, o)
+                },
                 currentOffset = { offset },
                 onToggleChrome = onToggleChrome,
                 keyboardAsks = keyboardAsks,
@@ -1785,8 +1803,62 @@ fun StreamScreen(
 /** The bottom of the screen Remote control keeps for its buttons (see StreamScreen). */
 private val REMOTE_BAR_SPACE = 72.dp
 
-/** And for the key row over them while typing: 44 dp keys and 8 dp below (RemoteKeyRow). */
-private val REMOTE_KEYS_SPACE = 52.dp
+/**
+ * And for the key row over them while typing: its 44 dp keys. The picture meets
+ * them with no gap (James, 2026-12-23), so the 8 dp above the bar is not added twice.
+ */
+private val REMOTE_KEYS_SPACE = 44.dp
+
+/**
+ * Where Remote control's picture sits: fitted into [area], scaled about the
+ * area's centre, then moved by [offset]. Matches the iPhone's `RemotePlacement`.
+ */
+private data class RemotePlacement(
+    val area: IntSize = IntSize.Zero,
+    val scale: Float = 1f,
+    val offset: Offset = Offset.Zero,
+) {
+    /**
+     * The offset in another area: the same part of a zoomed picture stays at the
+     * bottom edge, so it slides up and down with the bar. One that fits stays
+     * where it is until the keys reach it, then stands on them.
+     */
+    fun offsetIn(now: IntSize, aspect: Float, typing: Boolean): Offset {
+        val was = fitted(aspect, area)
+        val fit = fitted(aspect, now)
+        if (was.height <= 0f) return Offset.Zero
+        val k = fit.height / was.height
+        val over = (fit.height * scale - now.height) / 2f
+        if (typing && over <= 0f) {
+            val top = (area.height - was.height * scale) / 2f + offset.y
+            return Offset(clamp(offset * k, scale, fit, now, true).x, (top + over).coerceIn(over, -over))
+        }
+        val y = now.height / 2f - (area.height / 2f - offset.y) * k
+        return clamp(Offset(offset.x * k, y), scale, fit, now, typing)
+    }
+
+    companion object {
+        /** The picture's size at 1×. */
+        fun fitted(aspect: Float, area: IntSize): Size = when {
+            area.height <= 0 || aspect <= 0f -> Size(area.width.toFloat(), area.height.toFloat())
+            area.width.toFloat() / area.height > aspect -> Size(area.height * aspect, area.height.toFloat())
+            else -> Size(area.width.toFloat(), area.width / aspect)
+        }
+
+        /**
+         * Never pan past the picture's own edge. Along an axis it doesn't fill it
+         * is centred, except that while typing it stands on the keys.
+         */
+        fun clamp(o: Offset, scale: Float, fitted: Size, area: IntSize, typing: Boolean): Offset {
+            val overX = (fitted.width * scale - area.width) / 2f
+            val overY = (fitted.height * scale - area.height) / 2f
+            return Offset(
+                if (overX > 0f) o.x.coerceIn(-overX, overX) else 0f,
+                if (overY > 0f) o.y.coerceIn(-overY, overY) else if (typing) -overY else 0f,
+            )
+        }
+    }
+}
 
 /** Which way a two-finger Remote control gesture went — decided early, then kept. */
 private enum class TwoFinger { UNDECIDED, VIEW, SCROLL }
@@ -1847,6 +1919,7 @@ private fun RemoteControlLayer(
     // Cmd, Shift and the rest, tapped in the key row and waiting for their key.
     val modifiers = remember { RemoteModifiers() }
     LaunchedEffect(typing) { modifiers.clear() }
+    val keysUp by rememberUpdatedState(typing)
     // A tap clicked into a text field on the computer: bring the keyboard up,
     // as tapping a field on the phone itself does.
     LaunchedEffect(keyboardAsks) {
@@ -1898,9 +1971,7 @@ private fun RemoteControlLayer(
         val s1 = (s0 * by).coerceIn(1f, 5f)
         val f = focus - Offset(container.width / 2f, container.height / 2f)
         val o = f - (f - o0) * (s1 / s0) + pan
-        val maxX = maxOf(0f, (picture.width * s1 - container.width) / 2f)
-        val maxY = maxOf(0f, (picture.height * s1 - container.height) / 2f)
-        return s1 to Offset(o.x.coerceIn(-maxX, maxX), o.y.coerceIn(-maxY, maxY))
+        return s1 to RemotePlacement.clamp(o, s1, Size(picture.width.toFloat(), picture.height.toFloat()), container, keysUp)
     }
 
     // Where a touch at [at] (in this layer) falls on the streamed picture, 0..1
@@ -2072,17 +2143,38 @@ private fun RemoteControlLayer(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (scale > 1.01f) {
-                Text(
-                    "${"%.1f".format(scale)}× · Reset zoom",
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
+                // At the far left, out of the picture's way; a tap goes back to
+                // 1× (James, 2026-12-23).
+                Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.Black.copy(alpha = 0.6f))
-                        .clickable { onTransform(1f, Offset.Zero) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                )
+                        .align(Alignment.Start)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClickLabel = "Reset zoom",
+                        ) {
+                            onTransform(
+                                1f,
+                                RemotePlacement.clamp(
+                                    Offset.Zero, 1f,
+                                    Size(picture.width.toFloat(), picture.height.toFloat()), container, typing,
+                                ),
+                            )
+                        },
+                    contentAlignment = Alignment.BottomStart,
+                ) {
+                    Text(
+                        "${"%.1f".format(scale).removeSuffix(".0").removeSuffix(",0")}×",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.Black.copy(alpha = 0.6f))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
             }
             if (showHint && !leftHeld) {

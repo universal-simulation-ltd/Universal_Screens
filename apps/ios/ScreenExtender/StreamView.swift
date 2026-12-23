@@ -59,13 +59,18 @@ struct StreamView: View {
     /// Remote control: the host places its pointer on an absolute move (v13),
     /// so a quick tap clicks where the finger is, not where the pointer was.
     @State private var pointerFollows = false
-    /// The zoom before the keyboard came up, put back when it goes away.
-    @State private var zoomBeforeTyping: (scale: CGFloat, offset: CGSize)?
+    /// The zoom and pan last chosen by hand, and the picture area they were
+    /// chosen in. The keyboard only borrows the space: the picture is placed
+    /// from this as the area shrinks, and goes back to it as the area grows.
+    @State private var chosen = RemotePlacement()
+    /// The keyboard came up on an unzoomed picture: zoom to the field, once.
+    @State private var zoomToField = false
 
     /// Remote control keeps this much above the bottom safe area for its
     /// buttons: 56 pt high, 8 pt above and below (see `buttonBar`).
-    /// The key row adds its own 44 pt and the 8 pt above it while typing.
-    private var barSpace: CGFloat { typing ? 124 : 72 }
+    /// While typing the key row's own 44 pt go on top, and the picture meets
+    /// them with no gap (James, 2026-12-23).
+    private var barSpace: CGFloat { typing ? 116 : 72 }
 
     /// How long a tap on Left waits for a second tap, which would hold it instead.
     private let doubleTapWindow: TimeInterval = 0.3
@@ -89,9 +94,8 @@ struct StreamView: View {
                             picture(in: area)
                             RemoteSurface(session: session, videoSize: videoSize, videoAspect: videoAspect,
                                           scale: scale, offset: offset, leftHeld: leftHeld,
-                                          pointerFollows: pointerFollows) { s, o in
-                                scale = s
-                                offset = o
+                                          pointerFollows: pointerFollows, typing: typing) { s, o in
+                                choose(scale: s, offset: o)
                             }
                         }
                         .frame(width: area.width, height: area.height)
@@ -99,11 +103,12 @@ struct StreamView: View {
                         Spacer(minLength: 0)
                     }
                     .ignoresSafeArea(.container, edges: .top)
-                    // The area shrinks when the keyboard comes up: that's when
-                    // there's room to zoom into, so follow the field then.
+                    // The area shrinks as the keyboard comes up and grows as it
+                    // goes: the picture's bottom edge rides on the bar.
                     .onChange(of: area, initial: true) { _, now in
                         pictureArea = now
-                        if typing { followFocus(force: true) }
+                        if chosen.area == .zero { chosen.area = now }
+                        placePicture()
                     }
                     RemoteKeyboard(session: session, modifiers: modifiers, active: $typing)
                         .frame(width: 1, height: 1)
@@ -123,18 +128,13 @@ struct StreamView: View {
         }
         .onChange(of: typing) { _, on in
             modifiers.clear()
-            if on {
-                zoomBeforeTyping = (scale, offset)
-                followFocus(force: true)
-            } else if let before = zoomBeforeTyping {
-                zoomBeforeTyping = nil
-                withAnimation(.easeInOut(duration: 0.25)) { scale = before.scale; offset = before.offset }
-            }
+            zoomToField = on && scale <= 1.01
+            placePicture()
         }
         .onChange(of: focusRect) { _, _ in
             // Typing moves the caret a little each key: only move the picture
             // when it has gone out of sight (a new field, a new line).
-            if typing { followFocus(force: false) }
+            if typing { showField() }
         }
         .onDisappear {
             // Safety net: never leave the left button stuck down on the host.
@@ -200,42 +200,61 @@ struct StreamView: View {
 
     private func clampScale(_ s: CGFloat) -> CGFloat { min(max(s, 1), 5) }
 
-    /// With the keyboard up, zoom and pan Remote control's picture so the
-    /// field being typed into sits in the space above the keyboard, at about
-    /// the size it is on the computer (James, 2026-12-20: "focus on the input
-    /// field it will type into so that it doesn't go behind the osk"). Never
-    /// zooms out from where it was. `force: false` moves only when the field
-    /// is out of sight, so the picture stays put while a line is typed.
-    private func followFocus(force: Bool) {
+    /// A zoom or pan made by hand in Remote control: the one to come back to.
+    private func choose(scale s: CGFloat, offset o: CGSize) {
+        scale = s
+        offset = o
+        chosen = RemotePlacement(area: pictureArea, scale: s, offset: o)
+        zoomToField = false
+    }
+
+    /// Lay the picture out for the area there is now: the chosen zoom, with
+    /// whatever was at the bottom edge still there, so it slides up and down
+    /// with the bar and nothing else moves (James, 2026-12-23: opening the
+    /// keyboard "makes the screen jump far too much, it should meet the top of
+    /// the keys bar").
+    private func placePicture() {
+        guard forwardInput, let aspect = videoAspect, pictureArea.width > 1, pictureArea.height > 1 else { return }
+        let o = chosen.offset(in: pictureArea, aspect: aspect, typing: typing)
+        withAnimation(.easeInOut(duration: 0.25)) { scale = chosen.scale; offset = o }
+        if typing { showField() }
+    }
+
+    /// While typing, keep the field in sight (James, 2026-12-20: "focus on the
+    /// input field it will type into so that it doesn't go behind the osk"):
+    /// moves only when it is out of sight, and only as far as it takes. The
+    /// zoom is left alone, except that an unzoomed picture is brought up to a
+    /// readable size once, when the keyboard opens.
+    private func showField() {
         guard forwardInput, let f = focusRect, let aspect = videoAspect,
               pictureArea.width > 1, pictureArea.height > 1 else { return }
         let area = pictureArea
-        // The picture fitted into the area, before any zoom.
-        let fitted = area.width / area.height > aspect
-            ? CGSize(width: area.height * aspect, height: area.height)
-            : CGSize(width: area.width, height: area.width / aspect)
-        let centre = CGPoint(x: area.width / 2, y: area.height / 2)
-        // Where a point of the picture (0...1) lands on the phone now.
-        func onPhone(_ p: CGPoint, scale s: CGFloat, offset o: CGSize) -> CGPoint {
-            CGPoint(x: centre.x + s * (p.x - 0.5) * fitted.width + o.width,
-                    y: centre.y + s * (p.y - 0.5) * fitted.height + o.height)
+        let fitted = RemotePlacement.fitted(aspect: aspect, in: area)
+        // The field's middle, from the picture's middle, before any zoom.
+        let mid = CGSize(width: (f.midX - 0.5) * fitted.width, height: (f.midY - 0.5) * fitted.height)
+        var at = CGPoint(x: area.width / 2 + mid.width * scale + offset.width,
+                         y: area.height / 2 + mid.height * scale + offset.height)
+        var s = scale
+        if zoomToField, scale <= 1.01 {
+            // A line of text about 22 pt tall on the phone, the field's width
+            // still fitting across, between 1.5× and 4×.
+            s = 22 / max(f.height * fitted.height, 1)
+            if f.width * fitted.width > 0 { s = min(s, area.width * 0.9 / (f.width * fitted.width)) }
+            s = min(max(s, 1.5), 4)
         }
-        let mid = CGPoint(x: f.midX, y: f.midY)
-        if !force {
-            let p = onPhone(mid, scale: scale, offset: offset)
-            let inset: CGFloat = 24
-            if p.x > inset, p.x < area.width - inset, p.y > inset, p.y < area.height - inset { return }
-        }
-        // A line of text about 22 pt tall on the phone, the field's width
-        // still fitting across, between 1.5× and 4×; never less than now.
-        let lineHeight = max(f.height * fitted.height, 1)
-        var s = 22 / lineHeight
-        if f.width * fitted.width > 0 { s = min(s, area.width * 0.9 / (f.width * fitted.width)) }
-        s = min(max(s, 1.5, scale), 4)
-        // The field's middle across the centre, a third of the way down.
-        let target = CGPoint(x: area.width / 2, y: area.height / 3)
-        let at = onPhone(mid, scale: s, offset: .zero)
-        let o = clampOffset(CGSize(width: target.x - at.x, height: target.y - at.y), scale: s, container: area)
+        // Clear of the edges, and of the status bar and the top bar.
+        let top: CGFloat = chrome ? 116 : 72
+        let clear = CGRect(x: 24, y: top, width: max(1, area.width - 48), height: max(1, area.height - top - 24))
+        if s == scale, clear.contains(at) { return }
+        // Come in a little further than the edge, so the next few letters or
+        // the next line don't move it again.
+        let well = clear.insetBy(dx: min(48, clear.width / 3), dy: min(24, clear.height / 3))
+        if at.x < clear.minX || at.x > clear.maxX || s != scale { at.x = min(max(at.x, well.minX), well.maxX) }
+        if at.y < clear.minY || at.y > clear.maxY || s != scale { at.y = min(max(at.y, well.minY), well.maxY) }
+        let o = RemotePlacement.clamp(CGSize(width: at.x - area.width / 2 - mid.width * s,
+                                             height: at.y - area.height / 2 - mid.height * s),
+                                      scale: s, fitted: fitted, area: area, typing: true)
+        guard s != scale || o != offset else { return }
         withAnimation(.easeInOut(duration: 0.25)) { scale = s; offset = o }
     }
 
@@ -288,18 +307,7 @@ struct StreamView: View {
     private var buttonBar: some View {
         VStack(spacing: 8) {
             Spacer()
-            if scale > 1.01 {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { scale = 1; offset = .zero }
-                } label: {
-                    Text(String(format: "%.1f× · Reset zoom", scale))
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(Color.black.opacity(0.6), in: Capsule())
-                }
-                .buttonStyle(.plain)
-            }
+            if scale > 1.01 { zoomChip }
             if showHint && !leftHeld {
                 Text(pointerFollows
                      ? "Tap to click there · drag to move the pointer · two fingers to zoom or scroll"
@@ -328,6 +336,35 @@ struct StreamView: View {
                 withAnimation(.easeInOut(duration: 0.4)) { showHint = false }
             }
         }
+    }
+
+    /// How far the picture is zoomed, at the far left out of the picture's way;
+    /// a tap goes back to 1× (James, 2026-12-23).
+    private var zoomChip: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                choose(scale: 1, offset: RemotePlacement.clamp(
+                    .zero, scale: 1, fitted: RemotePlacement.fitted(aspect: videoAspect, in: pictureArea),
+                    area: pictureArea, typing: typing))
+            }
+        } label: {
+            Text(zoomLabel)
+                .font(.footnote.weight(.semibold).monospacedDigit())
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(Color.black.opacity(0.6), in: Capsule())
+                .frame(minWidth: 44, minHeight: 44, alignment: .bottomLeading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(zoomLabel), reset zoom")
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// "5×", "3.1×".
+    private var zoomLabel: String {
+        let tenths = (scale * 10).rounded() / 10
+        return tenths == tenths.rounded() ? String(format: "%.0f×", tenths) : String(format: "%.1f×", tenths)
     }
 
     /// Finds the pointer (James, 2026-12-19: "a button left of left click to
@@ -434,6 +471,43 @@ struct StreamView: View {
     }
 }
 
+/// Where Remote control's picture sits: aspect-fit into `area`, scaled about the
+/// area's centre, then moved by `offset`.
+struct RemotePlacement {
+    var area: CGSize = .zero
+    var scale: CGFloat = 1
+    var offset: CGSize = .zero
+
+    /// The picture's size at 1×.
+    static func fitted(aspect: CGFloat?, in area: CGSize) -> CGSize {
+        guard let aspect, aspect > 0, area.height > 0 else { return area }
+        return area.width / area.height > aspect
+            ? CGSize(width: area.height * aspect, height: area.height)
+            : CGSize(width: area.width, height: area.width / aspect)
+    }
+
+    /// Never pan past the picture's own edge. Along an axis it doesn't fill it
+    /// is centred, except that while typing it stands on the keys.
+    static func clamp(_ o: CGSize, scale: CGFloat, fitted: CGSize, area: CGSize, typing: Bool) -> CGSize {
+        let overX = (fitted.width * scale - area.width) / 2
+        let overY = (fitted.height * scale - area.height) / 2
+        return CGSize(width: overX > 0 ? min(max(o.width, -overX), overX) : 0,
+                      height: overY > 0 ? min(max(o.height, -overY), overY) : (typing ? -overY : 0))
+    }
+
+    /// The offset in another area that keeps the same part of the picture at
+    /// the bottom edge.
+    func offset(in now: CGSize, aspect: CGFloat, typing: Bool) -> CGSize {
+        let was = Self.fitted(aspect: aspect, in: area)
+        let fit = Self.fitted(aspect: aspect, in: now)
+        guard was.width > 0, was.height > 0 else { return .zero }
+        let k = fit.height / was.height
+        let o = CGSize(width: offset.width * k,
+                       height: now.height / 2 - (area.height / 2 - offset.height) * k)
+        return Self.clamp(o, scale: scale, fitted: fit, area: now, typing: typing)
+    }
+}
+
 /// Bridges the `AVSampleBufferDisplayLayer`-backed UIView into SwiftUI, starts the
 /// event pump feeding the decoder, and reports the host's stream size on Start.
 private struct VideoLayerView: UIViewRepresentable {
@@ -502,6 +576,7 @@ private struct RemoteSurface: UIViewRepresentable {
     let offset: CGSize
     let leftHeld: Bool
     let pointerFollows: Bool
+    let typing: Bool
     let onTransform: (CGFloat, CGSize) -> Void
 
     func makeUIView(context: Context) -> RemoteSurfaceView {
@@ -518,6 +593,7 @@ private struct RemoteSurface: UIViewRepresentable {
         view.videoAspect = videoAspect
         view.leftHeld = leftHeld
         view.pointerFollows = pointerFollows
+        view.typing = typing
         view.onTransform = onTransform
         // Mid-gesture the view's own zoom is the truth (SwiftUI's copy lags a
         // frame behind); otherwise take SwiftUI's, e.g. after "Reset zoom".
@@ -551,6 +627,8 @@ final class RemoteSurfaceView: UIView {
     var videoAspect: CGFloat?
     var leftHeld = false
     var pointerFollows = false
+    /// The keyboard is up: the picture stands on the keys (`RemotePlacement`).
+    var typing = false
     var onTransform: ((CGFloat, CGSize) -> Void)?
     var scale: CGFloat = 1
     var offset: CGSize = .zero
@@ -708,11 +786,7 @@ final class RemoteSurfaceView: UIView {
     /// The picture's on-screen size at 1× — aspect-fit into this view, which covers
     /// the same area as the picture's container.
     private func fittedSize() -> CGSize {
-        guard let aspect = videoAspect, aspect > 0, bounds.height > 0 else { return bounds.size }
-        if bounds.width / bounds.height > aspect {
-            return CGSize(width: bounds.height * aspect, height: bounds.height)
-        }
-        return CGSize(width: bounds.width, height: bounds.width / aspect)
+        RemotePlacement.fitted(aspect: videoAspect, in: bounds.size)
     }
 
     private func movePointer(dx: CGFloat, dy: CGFloat) {
@@ -739,11 +813,7 @@ final class RemoteSurfaceView: UIView {
         let ratio = s1 / s0
         var o = CGSize(width: f.width - (f.width - offset.width) * ratio + pan.width,
                        height: f.height - (f.height - offset.height) * ratio + pan.height)
-        let fit = fittedSize()
-        let maxX = max(0, (fit.width * s1 - bounds.width) / 2)
-        let maxY = max(0, (fit.height * s1 - bounds.height) / 2)
-        o.width = min(max(o.width, -maxX), maxX)
-        o.height = min(max(o.height, -maxY), maxY)
+        o = RemotePlacement.clamp(o, scale: s1, fitted: fittedSize(), area: bounds.size, typing: typing)
         scale = s1
         offset = o
         onTransform?(s1, o)

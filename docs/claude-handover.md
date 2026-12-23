@@ -5,6 +5,14 @@ A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top. Insert below this paragraph: never anchor an insert on
 the string `## Update`, which first matches the backticked one in this sentence.
 
+## Update — 2026-12-23 (Remote control: the picture stands on the keys; NOT in a store build)
+
+- James tried the key row and shortcuts build: "Keys work great but it makes the screen jump far too much, it should meet the top of the keys bar." His recording: opening the keyboard took the zoom from 3.1× to 4× and centred the field, leaving a black gap over the keys.
+- **New rule, `RemotePlacement` on both phones:** the zoom and pan chosen by hand are kept with the area they were chosen in, and the picture is placed from that as the area shrinks and grows, so what was at the bottom edge stays there, sliding with the bar, and it returns exactly. It can't be panned past its own edge. One too short to fill the space stands on the keys while typing.
+- **iPhone, following the field:** `showField` replaces `followFocus`. Moves only when the field is out of sight, and only as far as needed; never changes a zoom already chosen. From 1× it still zooms to the field once (James, 2026-12-20). Android has never followed the field.
+- **Zoom chip:** far left, just "5×"; a tap resets.
+- **Checked:** iPhone simulator with a stand-in host streaming a test picture, on-screen keyboard up, still shots and the animation frame by frame. Installed on iPhone JPM (Debug). Android compiles only.
+
 ## Update — 2026-12-22 (Remote control shortcuts: Cmd, Ctrl, Shift, Alt; NOT released)
 
 - **Key row modifiers (`4a0a5bc`)**, James: "yes". After the arrows: Cmd Shift Option Ctrl for a Mac, Ctrl Shift Alt Win (Super on Linux) otherwise, named from `HostInfo` (the iPhone now saves it from Remote control too, as Android did). Tap one, it lights, the next key goes with it; tap again to cancel. Several can be lit. Sent as ordinary `Input::Key` 0xE0 to 0xE3 around each key, so no protocol change and nothing is held between keys. A letter with a modifier goes as a key (`HidKeys.key(for:)` / `keyFor`); a character without a key drops the modifier and is typed.
