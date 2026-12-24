@@ -5,6 +5,16 @@ A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top. Insert below this paragraph: never anchor an insert on
 the string `## Update`, which first matches the backticked one in this sentence.
 
+## Update — 2026-12-24 (Phone apps prepared for the App Store and Google Play; nothing submitted)
+
+- **James asked for both stores to be prepared, no final submit.** Everything is in `Docs_UNI_SIM/store-listings/universal-screens.md` (records, review notes, encryption answer, how to re-make the pictures).
+- **New ID on both phones: `uk.co.unisim.screens`, 1.0 (10000).** The Kotlin namespace stays `com.universalsim.extender`: the JNI symbols are built from it. The old test apps are separate apps, for James to delete.
+- **iPhone:** iPhone only; no switcher or changelog links in the bar (4.3); in Remote control nothing covers Disconnect and the buttons are solid over the picture; status bar hidden there.
+- **Android:** targets 36, AGP 8.9.1, Gradle 8.11.1, release signing from the environment (`universal-pdf-upload.jks`), `allowBackup` off (saved PINs went to Google's backup). Keyboard, zoom and field-following re-run on the A065 at target 36: unchanged.
+- **Packages:** `dist/store-1.0/` (gitignored). The `.ipa` and `.aab` are not uploaded: neither store has the app record, which only James can create.
+- **Next:** James creates both records and does the first Play upload with Universal PDF's signing key; then upload to internal TestFlight, push both listings, check Play's key. He answers Apple's encryption question. France off until ANSSI.
+- **When public:** the store-links table in store-listings/README ("When an app goes public on a store").
+
 ## Update — 2026-12-23 (Android follows the field being typed in; both phones show all of it)
 
 - James: "yes". The JNI bridge now passes `StreamEvent::Focus` as kind 5 (it was dropped), Kotlin gets it as `FrameSink.onFocus`. ⚠️ The Kotlin pump ends the stream on a kind it doesn't know, so the `.so` and the app must be built together.
