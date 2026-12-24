@@ -5,6 +5,11 @@ A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top. Insert below this paragraph: never anchor an insert on
 the string `## Update`, which first matches the backticked one in this sentence.
 
+## Update — 2026-12-24 (No suite switcher in the apps)
+
+- James: take the suite switcher out of the installed apps, Screens named. The name in the top bar is a plain title on Mac, Windows and Android (the iPhone's already was). `SIBLING_APPS`, `nav_title_chevron` and the shared `OPENSOURCE_*` constants are gone; the website keeps its links.
+- The Android 1.0 bundle in `dist/store-1.0/` and pictures 05 and 06 were remade from it. Not released: the installed Mac and Windows apps keep the menu until their next version.
+
 ## Update — 2026-12-24 (Phone apps prepared for the App Store and Google Play; nothing submitted)
 
 - **James asked for both stores to be prepared, no final submit.** Everything is in `Docs_UNI_SIM/store-listings/universal-screens.md` (records, review notes, encryption answer, how to re-make the pictures).
