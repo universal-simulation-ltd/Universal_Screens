@@ -567,8 +567,8 @@ pub fn suite_title_chevron(ui: &Ui, rect: Rect, open: bool) {
 // apps show it on a wide screen (James, 2026-12-21: "Can the top bar use the
 // SDK so it's same style and form as website?"). The SDK is React and these
 // windows are egui, so the bar is redrawn from its numbers, not shared:
-// the app's icon and its full name with a chevron on the left (the suite
-// switcher), and on the right one slanted pill, "Actions ⌄" with the Tune
+// the app's icon and its full name on the left (a plain title: no suite
+// switcher in the installed apps), and on the right one slanted pill, "Actions ⌄" with the Tune
 // glyph, opening one menu, then the UNI·SIM mark for what's new.
 
 /// The bar's ink (SDK `BAR.text`).
@@ -577,17 +577,9 @@ pub fn bar_ink(dark: bool) -> Color32 {
 }
 
 /// The product name as the website's bar sets it when there is room
-/// (`productNameStyle`: 15px semibold in the bar's ink), with room after it for
-/// [`nav_title_chevron`].
+/// (`productNameStyle`: 15px semibold in the bar's ink).
 pub fn nav_title(dark: bool, name: &str) -> egui::WidgetText {
-    egui::RichText::new(format!("{name}      ")).font(bold(15.5)).color(bar_ink(dark)).into()
-}
-
-/// The muted chevron after [`nav_title`]. Pass the rect it was drawn in.
-pub fn nav_title_chevron(ui: &Ui, rect: Rect, open: bool) {
-    let dark = ui.visuals().dark_mode;
-    let c = Pos2::new(rect.right() - 12.0, rect.center().y + 1.0);
-    chevron(ui.painter(), c, 3.5, if open { -1.0 } else { 1.0 }, bar_muted(dark));
+    egui::RichText::new(name).font(bold(15.5)).color(bar_ink(dark)).into()
 }
 
 /// The website's merged profile control (UserProfile.tsx `pillTriggerStyle`):

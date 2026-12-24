@@ -91,29 +91,7 @@ pub const BRAND: egui::Color32 = egui::Color32::from_rgb(0xe0, 0x55, 0x04);
 
 pub const RECENT_MAX: usize = 8;
 
-pub const OPENSOURCE_ROOT: &str = "https://opensource.unisim.co.uk";
-
 pub const CHANGELOG_URL: &str = "https://changelog.unisim.co.uk";
-
-pub const OPENSOURCE_URL: &str = "https://opensource.unisim.co.uk/screens";
-
-/// The other apps in this one's own catalogue group ("Geeky") on
-/// opensource.unisim.co.uk, as (name, path, blurb) so the menu reads like the web
-/// suite switcher — name plus its one-line description — rather than bare links.
-///
-/// ⚠️ These replaced two hardcoded "(soon)" placeholders, one of which advertised
-/// "Universal QR (soon)" while Universal QR had been live for months. Every path
-/// here was checked for a 200 before it went in: an app menu that offers things
-/// you cannot get is the same fault the download page was just cleaned of.
-pub const SIBLING_APPS: &[(&str, &str, &str)] = &[
-    ("Universal DIY", "diy", "Cut lists for simple butt-joint boxes"),
-    (
-        "Universal USB Detector",
-        "usb",
-        "Identify any USB device: version, speed & power",
-    ),
-    ("Universal Beam", "beam", "Send text straight between your devices"),
-];
 
 /// Recent user-visible changes, newest first — the `screens` entries from the
 /// suite changelog at changelog.unisim.co.uk, trimmed to a line each.

@@ -36,7 +36,7 @@ use extender_host_ui::{
     about_panel, connect_url, device_icon, first_free_port, gen_pin,
     paint_brand_strip, platform_display, platform_tag, startup_pin, style_navbar,
     DeviceKind, OwnPinChange, OwnPinEditor, BASE_PORT, CHANGELOG, CHANGELOG_URL,
-    OPENSOURCE_ROOT, OPENSOURCE_URL, OWN_PIN_KEY, RECENT_MAX, SIBLING_APPS, VIEWER_KEY,
+    OWN_PIN_KEY, RECENT_MAX, VIEWER_KEY,
 };
 
 /// This app's version, surfaced in the changelog popup.
@@ -860,15 +860,15 @@ impl HostApp {
     /// "Can the top bar use the SDK so it's same style and form as website?").
     /// The SDK is React, so this redraws it rather than sharing it:
     ///
-    /// - left, the app's icon and its full name with a chevron, opening the
-    ///   suite switcher;
+    /// - left, the app's icon and its full name, a plain title (the website's
+    ///   suite switcher is left out of the installed apps);
     /// - right, one slanted pill, "Actions ⌄" with the Tune glyph, opening one
     ///   menu: the host's actions on top, then the account and Tune this app,
     ///   as the website merges the app's rows into its profile menu;
     /// - and last the UNI·SIM mark, for what's new.
     ///
-    /// The menus open on hover, as the website's; the parts inside them
-    /// only on a click.
+    /// The Actions menu opens on hover, as the website's; the parts inside it
+    /// only on a click (James, 2026-12-22).
     fn show_navbar(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
         if self.logo.is_none() {
             if let Some(img) = crate::qr::logo_image(48) {
@@ -888,33 +888,15 @@ impl HostApp {
         style_navbar(ui, dark);
 
         look::navbar_row(ui, |ui| {
-            // Left: the app's icon and "Universal Screens ⌄", the suite switcher.
+            // Left: the app's icon and its name, a plain title: no suite switcher
+            // in the installed apps (James, 2026-12-24).
             if let Some(id) = app_logo {
                 ui.add(egui::Image::from_texture(egui::load::SizedTexture::new(
                     id,
                     egui::vec2(24.0, 24.0),
                 )));
             }
-            // The bar's menus open on hover, as the website's; the parts inside
-            // them on a click (James, 2026-12-22). See look::hover_menu.
-            let title = ui.add(egui::Button::new(look::nav_title(dark, "Universal Screens")).frame(false));
-            let title_open = look::hover_menu(&title, |ui| {
-                ui.set_min_width(230.0);
-                ui.label(egui::RichText::new("Geeky").strong());
-                ui.label(egui::RichText::new("UNI·SIM open-source").weak().small());
-                ui.separator();
-                let _ = ui.selectable_label(true, "Universal Screens (this app)");
-                for (name, path, blurb) in SIBLING_APPS {
-                    ui.hyperlink_to(
-                        egui::RichText::new(*name).strong(),
-                        format!("{OPENSOURCE_ROOT}/{path}"),
-                    );
-                    ui.label(egui::RichText::new(*blurb).weak().small());
-                }
-                ui.separator();
-                ui.hyperlink_to("Browse the suite ↗", OPENSOURCE_URL);
-            });
-            look::nav_title_chevron(ui, title.rect, title_open);
+            ui.label(look::nav_title(dark, "Universal Screens"));
 
             // Right: the Actions pill, then the UNI·SIM mark at the far end.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

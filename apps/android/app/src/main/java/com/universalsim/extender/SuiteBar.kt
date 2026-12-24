@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,7 +56,7 @@ import androidx.compose.ui.unit.sp
  * simpler bar — a one-line "Universal Screens", a "Universal Apps ↗" pill and a
  * GitHub button — because that page is the open-source landing page and has no
  * app around it. The bar the phone sits next to on the home screen is the app
- * one: a two-line lockup, the product word in orange, a switcher chevron, and
+ * one: a two-line lockup, the product word in orange, and
  * the suite globe at the right-hand end. Checked against Universal PDF on the
  * device, not from memory.
  *
@@ -98,9 +97,6 @@ private val StripOrange = Color(0xFFE05504)
 /** CSS `ease-in-out`, exactly. Compose's FastOutSlowIn is a different curve. */
 private val EaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 
-/** Where the switcher chevron goes. The SDK's `portalHref` default. */
-private const val PORTAL_URL = "https://opensource.unisim.co.uk"
-
 /**
  * The globe at the right-hand end is the CHANGELOG, not a link to the company.
  * Confirmed by tapping it in Universal PDF on the device: it opens the
@@ -132,7 +128,7 @@ fun SuiteBar(modifier: Modifier = Modifier) {
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Identity(dark = dark, onClick = { open(PORTAL_URL) })
+            Identity(dark = dark)
             Spacer(Modifier.weight(1f))
             GlobeButton(onClick = { open(CHANGELOG_URL) })
         }
@@ -191,7 +187,8 @@ private fun PulseStrip() {
 }
 
 /**
- * The mark, the two-line lockup and the switcher chevron.
+ * The mark and the two-line lockup: a plain title. No suite switcher in the
+ * installed apps (James, 2026-12-24).
  *
  * The lockup is `shortProductName`'s doing: "Universal Screens" → "UNIVERSAL"
  * above "Screens", the shared word small and the product word large and in the
@@ -208,13 +205,10 @@ private fun PulseStrip() {
  * with `aria-label`.
  */
 @Composable
-private fun Identity(dark: Boolean, onClick: () -> Unit) {
+private fun Identity(dark: Boolean) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .padding(end = 2.dp)
-            .clearAndSetSemantics { contentDescription = "Universal Screens — all the Universal Apps" },
+            .clearAndSetSemantics { contentDescription = "Universal Screens" },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -248,12 +242,6 @@ private fun Identity(dark: Boolean, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Icon(
-            painter = painterResource(R.drawable.ic_chevron_down),
-            contentDescription = null,
-            tint = if (dark) MutedDark else MutedLight,
-            modifier = Modifier.size(20.dp),
-        )
     }
 }
 

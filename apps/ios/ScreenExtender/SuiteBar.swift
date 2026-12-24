@@ -22,7 +22,7 @@ import SwiftUI
 /// ⚠️ **No links on the iPhone** (James, 2026-12-24): no switcher chevron and no
 /// changelog globe, because Apple has turned suite apps down as looking like
 /// one template (App Store 4.3, Docs_UNI_SIM/store-listings/README.md §7).
-/// Android's `SuiteBar.kt` keeps both.
+/// Android's `SuiteBar.kt` keeps the globe.
 ///
 /// What is deliberately absent too: the profile pill ("Bienvenue ▾" + avatar).
 /// Screens has no account system, so there is nothing for it to show.
