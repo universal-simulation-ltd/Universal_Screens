@@ -8,7 +8,7 @@ the string `## Update`, which first matches the backticked one in this sentence.
 ## Update — 2026-12-24 (No suite switcher in the apps)
 
 - James: take the suite switcher out of the installed apps, Screens named. The name in the top bar is a plain title on Mac, Windows and Android (the iPhone's already was). `SIBLING_APPS`, `nav_title_chevron` and the shared `OPENSOURCE_*` constants are gone; the website keeps its links.
-- The Android 1.0 bundle in `dist/store-1.0/` and pictures 05 and 06 were remade from it. Not released: the installed Mac and Windows apps keep the menu until their next version.
+- The Android 1.0 bundle in `dist/store-1.0/` and pictures 05 and 06 were remade from it. Not released. James's own Mac has it (0.8, installed 2026-12-24, 0.7 in `~/unisim-backups/`); everyone else keeps the menu until the next version.
 
 ## Update — 2026-12-24 (Phone apps prepared for the App Store and Google Play; nothing submitted)
 
