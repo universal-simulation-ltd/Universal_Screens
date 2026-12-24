@@ -3,6 +3,16 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
+      "package_name": "uk.co.unisim.screens",
+      "sha256_cert_fingerprints": [
+        "6B:1E:F2:0F:B2:09:BD:2B:C6:66:9F:8D:23:D5:58:8C:92:08:96:CF:0D:2C:6D:26:88:5B:62:D2:D1:8D:C4:C9"
+      ]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
       "package_name": "com.universalsim.extender",
       "sha256_cert_fingerprints": [
         "CE:14:9E:E6:61:20:D5:56:7E:B9:66:93:8A:36:E4:08:D3:B2:A4:FB:E8:13:F9:79:59:F8:B5:4F:B3:2C:4A:E3"

@@ -115,7 +115,7 @@ xcodebuild -project ScreenExtender.xcodeproj -scheme ScreenExtender \
 xcrun devicectl device install app --device YOUR_DEVICE_ID \
   build/dd/Build/Products/Debug-iphoneos/ScreenExtender.app
 xcrun devicectl device process launch --device YOUR_DEVICE_ID \
-  com.universalsim.screenextender
+  uk.co.unisim.screens
 ```
 
 **Simulator builds work on an Apple Silicon Mac** — the xcframework's
@@ -129,7 +129,7 @@ xcodebuild -project ScreenExtender.xcodeproj -scheme ScreenExtender \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -configuration Debug \
   -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build
 xcrun simctl install booted build/sim/Build/Products/Debug-iphonesimulator/ScreenExtender.app
-xcrun simctl launch booted com.universalsim.screenextender -openKnowledgeBase list
+xcrun simctl launch booted uk.co.unisim.screens -openKnowledgeBase list
 ```
 
 `-openKnowledgeBase list` (or an article id such as `connecting`) opens the

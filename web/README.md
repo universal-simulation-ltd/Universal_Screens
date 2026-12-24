@@ -63,7 +63,7 @@ and fill in the store URLs:
 
 ```html
 <script>
-  var PLAY = "https://play.google.com/store/apps/details?id=com.universalsim.extender";
+  var PLAY = "https://play.google.com/store/apps/details?id=uk.co.unisim.screens";
   var APPSTORE = "https://apps.apple.com/app/universal-screens/idXXXXXXXXX";
   var ua = navigator.userAgent || "";
   if (/Android/i.test(ua)) location.href = PLAY;          // or render a button
@@ -75,6 +75,6 @@ and fill in the store URLs:
 ## Verify (Android)
 
 ```bash
-adb shell pm verify-app-links --re-verify com.universalsim.extender
-adb shell pm get-app-links com.universalsim.extender   # look for "verified"
+adb shell pm verify-app-links --re-verify uk.co.unisim.screens
+adb shell pm get-app-links uk.co.unisim.screens   # look for "verified"
 ```

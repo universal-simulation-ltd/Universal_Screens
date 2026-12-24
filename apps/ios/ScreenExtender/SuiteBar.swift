@@ -19,21 +19,17 @@ import SwiftUI
 /// They are `packages/sdk/src/barTheme.ts`'s BAR table, so this bar matches the
 /// one in Universal PDF rather than the app it is bolted to.
 ///
-/// What is deliberately absent: the profile pill ("Bienvenue ▾" + avatar).
+/// ⚠️ **No links on the iPhone** (James, 2026-12-24): no switcher chevron and no
+/// changelog globe, because Apple has turned suite apps down as looking like
+/// one template (App Store 4.3, Docs_UNI_SIM/store-listings/README.md §7).
+/// Android's `SuiteBar.kt` keeps both.
+///
+/// What is deliberately absent too: the profile pill ("Bienvenue ▾" + avatar).
 /// Screens has no account system, so there is nothing for it to show.
 struct SuiteBar: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dim = false
-
-    /// Where the switcher chevron goes — the SDK's `portalHref` default.
-    private static let portalURL = URL(string: "https://opensource.unisim.co.uk")!
-
-    /// The globe at the right-hand end is the CHANGELOG, not a link to the
-    /// company. Confirmed by tapping it in Universal PDF on a device: it opens
-    /// the "Nouveautés" panel of suite releases. A native panel would mean
-    /// shipping a changelog reader, so this opens the same feed's web view.
-    private static let changelogURL = URL(string: "https://changelog.unisim.co.uk")!
 
     private var dark: Bool { scheme == .dark }
 
@@ -56,7 +52,6 @@ struct SuiteBar: View {
             HStack(spacing: 0) {
                 identity
                 Spacer(minLength: 8)
-                globe
             }
             // headerInnerStyle at the mobile breakpoint: 10x16 padding, 56 min.
             .padding(.horizontal, 16)
@@ -88,7 +83,7 @@ struct SuiteBar: View {
         }
     }
 
-    /// The mark, the two-line lockup and the switcher chevron.
+    /// The mark and the two-line lockup.
     ///
     /// The lockup is `shortProductName`'s doing: "Universal Screens" →
     /// "UNIVERSAL" above "Screens", the shared word small and the product word
@@ -100,10 +95,7 @@ struct SuiteBar: View {
     /// visual abbreviation, and reading out "UNIVERSAL, Screens" as two strings
     /// would be reading the user a piece of layout.
     private var identity: some View {
-        Button {
-            UIApplication.shared.open(Self.portalURL)
-        } label: {
-            HStack(spacing: 8) {
+        HStack(spacing: 8) {
                 Image(SuiteTheme.shared.logoName)
                     .resizable()
                     .frame(width: 24, height: 24)
@@ -121,35 +113,11 @@ struct SuiteBar: View {
                         .foregroundColor(accent)
                         .lineLimit(1)
                 }
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(muted)
             }
-        }
-        .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Universal Screens — all the Universal Apps")
+        .accessibilityLabel("Universal Screens")
     }
 
-    /// The suite globe at the right-hand end.
-    ///
-    /// ⚠️ The REAL artwork (`unisim-icon.png`, the same file the installer seals
-    /// into its corner), NOT the monochrome glyph the SDK draws INSIDE the
-    /// product name. Those are two different marks in the SDK for a documented
-    /// reason — the small one has to be monochrome so it reads as a prefix to a
-    /// word — and this is the full-colour one that ends the bar.
-    private var globe: some View {
-        Button {
-            UIApplication.shared.open(Self.changelogURL)
-        } label: {
-            Image("SuiteGlobe")
-                .resizable()
-                .frame(width: 26, height: 26)
-                .frame(width: 38, height: 38)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("What's new across the suite")
-    }
 }
 
 extension Color {

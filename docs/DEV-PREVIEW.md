@@ -45,7 +45,7 @@ Or push and launch in one step:
 
 ```powershell
 adb install -r apps\android\app\build\outputs\apk\debug\app-debug.apk
-adb shell am start -n "com.universalsim.extender/com.universalsim.extender.MainActivity"
+adb shell am start -n "uk.co.unisim.screens/com.universalsim.extender.MainActivity"
 ```
 
 ---

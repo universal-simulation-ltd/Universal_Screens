@@ -5,14 +5,35 @@ plugins {
 
 android {
     namespace = "com.universalsim.extender"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.universalsim.extender"
+        // The store id. `namespace` above keeps the old name: the JNI symbols in
+        // crates/android-jni are built from it.
+        applicationId = "uk.co.unisim.screens"
         minSdk = 24
-        targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        targetSdk = 36
+        versionCode = 10000
+        versionName = "1.0"
+    }
+
+    // Release signing comes only from the environment, so no key is ever in the
+    // repo. Play takes the suite's upload key (universal-pdf-upload.jks). The
+    // `if`s matter: a signingConfig with no storeFile fails the build.
+    val keystorePath: String? = System.getenv("ANDROID_KEYSTORE_PATH")
+    signingConfigs {
+        if (keystorePath != null) create("release") {
+            storeFile = file(keystorePath)
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
+        }
     }
 
     buildFeatures { compose = true }

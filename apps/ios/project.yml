@@ -26,7 +26,12 @@ targets:
         embed: false
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.universalsim.screenextender
+        PRODUCT_BUNDLE_IDENTIFIER: uk.co.unisim.screens
+        # iPhone only for the first App Store version (James, 2026-12-24). Apple
+        # does not let an app drop iPad once it has shipped with it.
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "10000"
         DEVELOPMENT_TEAM: "ZH9C5TS86A"
         CODE_SIGN_STYLE: Automatic
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -44,6 +49,12 @@ targets:
       path: ScreenExtender/Info.plist
       properties:
         CFBundleDisplayName: Universal Screens
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.utilities
+        # ITSAppUsesNonExemptEncryption is left out on purpose: the app carries
+        # its own (standard) encryption for the connection, so the answer is a
+        # declaration James makes in App Store Connect. Do not add "false".
         # An (empty) launch screen makes iOS render at native resolution; without
         # it the app is letterboxed with black bars instead of filling the phone.
         UILaunchScreen: {}
@@ -58,6 +69,6 @@ targets:
         # client's `unisimscreens://` intent filter). A scanned QR / deep link is
         # handled by ContentView.onOpenURL → parseConnectPayload.
         CFBundleURLTypes:
-          - CFBundleURLName: com.universalsim.screenextender
+          - CFBundleURLName: uk.co.unisim.screens
             CFBundleURLSchemes:
               - unisimscreens

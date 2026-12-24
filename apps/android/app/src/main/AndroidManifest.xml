@@ -14,8 +14,10 @@
          white circle instead of filling the mask. app_icon stays a drawable
          because the UI draws it directly. Both are generated — see
          backoffice/universal-platform/scripts/app-marks. -->
+    <!-- allowBackup is off: the saved computers carry their PINs, and PRIVACY.md
+         says they stay on the phone, so they never go to a Google backup. -->
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
