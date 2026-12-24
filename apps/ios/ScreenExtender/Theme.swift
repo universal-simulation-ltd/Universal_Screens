@@ -123,6 +123,9 @@ struct ConnectedHeader: View {
     let mode: Mode
     var onSwitchMode: (() -> Void)? = nil
     let onDisconnect: () -> Void
+    /// Laid over the computer's picture, which can be any colour: solid buttons
+    /// (as Android's), since the tinted ones could not be read there.
+    var overPicture = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -136,19 +139,29 @@ struct ConnectedHeader: View {
                 }
                 .font(.subheadline)
                 .padding(.horizontal, 12).padding(.vertical, 7)
-                .background(Color.brandOrange.opacity(0.12), in: Capsule())
-                .foregroundStyle(Color.brandOrange)
+                .background(overPicture ? Color(hex: 0xFFE4D3) : Color.brandOrange.opacity(0.12), in: Capsule())
+                .foregroundStyle(overPicture ? Color(hex: 0x431407) : Color.brandOrange)
             }
             .buttonStyle(.plain)
             .disabled(onSwitchMode == nil)
 
             Spacer()
 
-            Button(role: .destructive, action: onDisconnect) {
-                Text("Disconnect").fontWeight(.medium)
+            if overPicture {
+                Button(role: .destructive, action: onDisconnect) {
+                    Text("Disconnect").font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14).padding(.vertical, 7)
+                        .background(Color(hex: 0xB91C1C), in: Capsule())
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+            } else {
+                Button(role: .destructive, action: onDisconnect) {
+                    Text("Disconnect").fontWeight(.medium)
+                }
+                .buttonStyle(.bordered)
+                .tint(.red)
             }
-            .buttonStyle(.bordered)
-            .tint(.red)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)

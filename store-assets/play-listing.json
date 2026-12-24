@@ -1,0 +1,53 @@
+{
+  "language": "en-GB",
+  "details": {
+    "defaultLanguage": "en-GB",
+    "contactEmail": "inbox@unisim.co.uk",
+    "contactWebsite": "https://opensource.unisim.co.uk/screens"
+  },
+  "listing": {
+    "title": "Universal Screens: PC Remote",
+    "shortDescription": "Control a Mac, Windows or Linux PC: remote desktop, trackpad and slide clicker.",
+    "fullDescription": [
+      "The computer is plugged into the TV. You are on the sofa. Universal Screens puts it in your hand.",
+      "",
+      "It turns your phone into a remote control for a Mac, Windows or Linux computer on the same Wi-Fi: see the screen, tap where you want to click, and type with the phone's own keyboard. When you present, it becomes a slide clicker. When you just need a mouse, it is a trackpad.",
+      "",
+      "REMOTE CONTROL",
+      "Your computer's screen, live. Tap to click, drag to move the pointer, pinch to zoom in and two fingers to scroll. Open the keyboard and the picture moves so you can still see what you are typing.",
+      "",
+      "KEYS A PHONE DOESN'T HAVE",
+      "Esc, Tab, arrows, Home, End, Page Up and Page Down sit in a row above the keyboard. Tap Cmd or Ctrl, then a letter, to copy, paste, undo or switch apps.",
+      "",
+      "CLICKER",
+      "Next and previous from anywhere in the room, with the current slide in your hand. Scan the deck first to see what is coming up. Lock the buttons so a pocket can't change the slide.",
+      "",
+      "TRACKPAD, MIRROR, SECOND SCREEN",
+      "Move and click without looking down. Watch the computer's screen without touching it. Or use the phone as an extra display.",
+      "",
+      "SETTING UP",
+      "1. Install the free Universal Screens app on the computer: opensource.unisim.co.uk/screens",
+      "2. Scan the code it shows.",
+      "3. Pick how you want to use it. Next time, tap its name.",
+      "",
+      "PRIVATE BY DESIGN",
+      "Your screen goes straight from your computer to your phone, encrypted end to end with a PIN. On your own Wi-Fi it works with no internet at all. No adverts and no tracking. You don't need an account; signing in is optional, and only for copying your list of computers to another device.",
+      "",
+      "Free and open source (AGPL-3.0). Read every line at github.com/universal-simulation-ltd/Universal_Screens",
+      "",
+      "Universal Screens comes from James Markey MBE and the team at UNI·SIM, in the UK."
+    ]
+  },
+  "images": {
+    "icon": "out/play/icon-512.png",
+    "featureGraphic": "out/en-GB/play/feature-graphic.png",
+    "phoneScreenshots": [
+      "out/en-GB/android/01-remote.png",
+      "out/en-GB/android/02-clicker.png",
+      "out/en-GB/android/03-keys.png",
+      "out/en-GB/android/04-trackpad.png",
+      "out/en-GB/android/05-connect.png",
+      "out/en-GB/android/06-free.png"
+    ]
+  }
+}

@@ -123,6 +123,8 @@ struct StreamView: View {
                 if chrome { header }
             }
         }
+        // Dark clock on a black ground could not be read: the picture has the screen.
+        .statusBarHidden()
         .onAppear {
             if hostOs.isEmpty { hostOs = ConnectionStore.load().first { $0.addr == addr }?.os ?? "" }
         }
@@ -277,7 +279,7 @@ struct StreamView: View {
     // MARK: - Overlays
 
     private var header: some View {
-        ConnectedHeader(mode: mode, onSwitchMode: onSwitchMode, onDisconnect: onDisconnect)
+        ConnectedHeader(mode: mode, onSwitchMode: onSwitchMode, onDisconnect: onDisconnect, overPicture: true)
             .background(
                 LinearGradient(colors: [.black.opacity(0.55), .clear],
                                startPoint: .top, endPoint: .bottom)
@@ -288,21 +290,23 @@ struct StreamView: View {
     /// Remote control turns touches into pointer input, so the bar can't be toggled
     /// by tapping the picture. This dim, always-present handle does it: press and
     /// hold to show/hide the bar. Only the handle itself captures touches — the rest
-    /// of the screen still drives the host.
+    /// of the screen still drives the host. In the middle, between the bar's two
+    /// buttons: at the right-hand end it covered Disconnect.
     private var controlHandle: some View {
         VStack {
             HStack {
                 Spacer()
                 Image(SuiteTheme.shared.logoName)
                     .resizable().scaledToFit()
-                    .frame(width: 44, height: 44)
-                    .opacity(0.4)
-                    .padding(12)
+                    .frame(width: 34, height: 34)
+                    .opacity(0.5)
+                    .padding(10)
                     .contentShape(Rectangle())
                     .onLongPressGesture(minimumDuration: 0.4) {
                         withAnimation(.easeInOut(duration: 0.2)) { chrome.toggle() }
                     }
                     .accessibilityLabel("Press and hold to show or hide the controls")
+                Spacer()
             }
             Spacer()
         }

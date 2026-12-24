@@ -1,0 +1,9 @@
+[package]
+name = "capture-host"
+version = "0.0.1"
+edition = "2021"
+publish = false
+[dependencies]
+extender-protocol = { path = "../../crates/protocol" }
+extender-transport = { path = "../../crates/transport" }
+[workspace]
