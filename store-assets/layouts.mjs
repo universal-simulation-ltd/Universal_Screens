@@ -43,9 +43,9 @@ function beside(ctx, t, [cap]) {
 function graphic(app, t, { caps: [cap] }) {
   const px = (n) => `${n}px`, h = 404, w = Math.round(h / cap.aspect)
   return `<div class="us us-fg"><div class="us-disc" style="left:560px;top:90px;width:620px;height:620px"></div>
-    <div class="us-lock" style="--u:1.05px;left:46px;top:54px"><img src="/icon.png" alt=""><span>${esc(app)}</span></div>
-    <h1 class="us-head" style="--u:1.02px;left:46px;top:150px">${t.tagline.map((l) => `<span class="l">${esc(l)}</span>`).join('')}</h1>
-    <div class="us-cap" style="--u:1.2px;left:48px;top:290px">${t.sub.map(esc).join('<br>')}</div>
+    <div class="us-lock" style="--u:1.85px;left:44px;top:52px"><img src="/icon.png" alt=""><span>${esc(app)}</span></div>
+    <h1 class="us-head" style="--u:1.02px;left:46px;top:178px">${t.tagline.map((l) => `<span class="l">${esc(l)}</span>`).join('')}</h1>
+    <div class="us-cap" style="--u:1.2px;left:48px;top:318px">${t.sub.map(esc).join('<br>')}</div>
     ${monitor('film', 500, 70, 430, px)}
     <div class="us-ph" style="left:${900 - w / 2 + 10}px;top:64px;width:${w}px;height:${h}px"><img src="${cap.src}" alt=""></div></div>`
 }
