@@ -12,6 +12,7 @@ import android.graphics.SurfaceTexture
 import android.view.HapticFeedbackConstants
 import android.view.Surface
 import android.view.TextureView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1965,6 +1966,18 @@ private fun RemoteControlLayer(
     // Cmd, Shift and the rest, tapped in the key row and waiting for their key.
     val modifiers = remember { RemoteModifiers() }
     LaunchedEffect(typing) { modifiers.clear() }
+    // Several lines copied on this phone, waiting for how to type them.
+    var pasting by remember { mutableStateOf<PastedText?>(null) }
+    pasting?.let { text ->
+        PasteQuestion(
+            text,
+            onType = { enter ->
+                pasting = null
+                text.typeOn(session, enter)
+            },
+            onDismiss = { pasting = null },
+        )
+    }
     val keysUp by rememberUpdatedState(typing)
     val topBar by rememberUpdatedState(headroom)
     // A tap clicked into a text field on the computer: bring the keyboard up,
@@ -2248,7 +2261,15 @@ private fun RemoteControlLayer(
                 Spacer(Modifier.height(8.dp))
             }
             if (typing) {
-                RemoteKeyRow(session, modifiers, hostOs)
+                RemoteKeyRow(session, modifiers, hostOs, onPaste = {
+                    modifiers.clear()
+                    val text = PastedText.fromClipboard(view.context)
+                    when {
+                        text == null -> Toast.makeText(view.context, "No text copied on this phone", Toast.LENGTH_SHORT).show()
+                        text.tooLong || text.lines.size > 1 -> pasting = text
+                        else -> text.typeOn(session, enter = true)
+                    }
+                })
                 Spacer(Modifier.height(8.dp))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

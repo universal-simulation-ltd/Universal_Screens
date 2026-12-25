@@ -116,6 +116,8 @@ struct RemoteKeyRow: View {
     /// The computer's system ("macos", "windows", "linux"), which names the
     /// modifiers and orders them by use.
     let os: String
+    /// Text copied on this phone, to type on the computer.
+    let onPaste: (String) -> Void
 
     fileprivate struct Key: Identifiable {
         let id: UInt32
@@ -126,7 +128,7 @@ struct RemoteKeyRow: View {
         var modifier = false
     }
 
-    private var keys: [Key] {
+    private var firstKeys: [Key] {
         let shift = Key(id: HidKeys.shift, label: "Shift", name: "Shift", modifier: true)
         let control = Key(id: HidKeys.control, label: "Ctrl", name: "Control", modifier: true)
         let mods = os == "macos"
@@ -142,7 +144,11 @@ struct RemoteKeyRow: View {
             Key(id: HidKeys.arrowDown, symbol: "arrow.down", name: "Down arrow", repeats: true),
             Key(id: HidKeys.arrowUp, symbol: "arrow.up", name: "Up arrow", repeats: true),
             Key(id: HidKeys.arrowRight, symbol: "arrow.right", name: "Right arrow", repeats: true),
-        ] + mods + [
+        ] + mods
+    }
+
+    private var lastKeys: [Key] {
+        [
             Key(id: HidKeys.forwardDelete, label: "Del", name: "Forward delete", repeats: true),
             Key(id: HidKeys.home, label: "Home", name: "Home"),
             Key(id: HidKeys.end, label: "End", name: "End"),
@@ -154,7 +160,17 @@ struct RemoteKeyRow: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                ForEach(keys) { RemoteKeyButton(key: $0, session: session, modifiers: modifiers) }
+                ForEach(firstKeys) { RemoteKeyButton(key: $0, session: session, modifiers: modifiers) }
+                // The system's own button: it hands over the text without the
+                // "Allow Paste?" question a plain read of the clipboard brings.
+                PasteButton(payloadType: String.self) { copied in
+                    if let text = copied.first { onPaste(text) }
+                }
+                .labelStyle(.titleOnly)
+                .buttonBorderShape(.roundedRectangle(radius: 10))
+                .tint(.black)
+                .frame(minHeight: 44)
+                ForEach(lastKeys) { RemoteKeyButton(key: $0, session: session, modifiers: modifiers) }
             }
             .padding(.trailing, 28) // the last key scrolls clear of the fade
         }

@@ -2,6 +2,7 @@ package com.universalsim.extender
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -124,10 +125,11 @@ private val LAST_KEYS = listOf(
  * do common things like tab, arrow directions"). The first ones fit across the
  * phone; the rest scroll in, faded at the edge to show it. Holding an arrow or
  * Delete repeats it. A modifier lights up and waits for the next key; tapping it
- * again lets it go. [os] names the modifiers. Matches the iPhone's `RemoteKeyRow`.
+ * again lets it go. [os] names the modifiers. Paste types what was copied on this
+ * phone. Matches the iPhone's `RemoteKeyRow`.
  */
 @Composable
-fun RemoteKeyRow(session: ExtenderSession, modifiers: RemoteModifiers, os: String) {
+fun RemoteKeyRow(session: ExtenderSession, modifiers: RemoteModifiers, os: String, onPaste: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -146,8 +148,30 @@ fun RemoteKeyRow(session: ExtenderSession, modifiers: RemoteModifiers, os: Strin
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        (FIRST_KEYS + modifierKeys(os) + LAST_KEYS).forEach { key(it.hid) { KeyButton(it, session, modifiers) } }
+        (FIRST_KEYS + modifierKeys(os)).forEach { key(it.hid) { KeyButton(it, session, modifiers) } }
+        PasteButton(onPaste)
+        LAST_KEYS.forEach { key(it.hid) { KeyButton(it, session, modifiers) } }
         Spacer(Modifier.width(22.dp)) // the last key scrolls clear of the fade
+    }
+}
+
+@Composable
+private fun PasteButton(onPaste: () -> Unit) {
+    val view = LocalView.current
+    Box(
+        modifier = Modifier
+            .height(44.dp)
+            .defaultMinSize(minWidth = 50.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color.Black.copy(alpha = 0.6f))
+            .clickable(onClickLabel = "Type what you copied on this phone", role = Role.Button) {
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                onPaste()
+            }
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("Paste", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

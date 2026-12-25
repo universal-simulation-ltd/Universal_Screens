@@ -48,6 +48,8 @@ struct StreamView: View {
     @State private var typing = false
     /// Cmd, Shift and the rest, tapped and waiting for their key.
     @State private var modifiers = RemoteModifiers()
+    /// Several lines copied on this phone, waiting for how to type them.
+    @State private var pasting: PastedText?
     /// The computer's system, for the key row's names: what it was last time,
     /// then what it says on connecting.
     @State private var hostOs = ""
@@ -138,10 +140,41 @@ struct StreamView: View {
             // when it has gone out of sight (a new field, a new line).
             if typing { showField() }
         }
+        // Asked before several lines, because Enter sends a message in a chat
+        // and runs a command in a terminal.
+        .alert(pasting.map { $0.tooLong ? "Too long to paste" : "Paste \($0.lines.count) lines" } ?? "",
+               isPresented: Binding(get: { pasting != nil }, set: { if !$0 { pasting = nil } }),
+               presenting: pasting) { text in
+            if text.tooLong {
+                Button("OK", role: .cancel) {}
+            } else {
+                Button("Press Enter") { type(text, enter: true) }
+                Button("All on one line") { type(text, enter: false) }
+                Button("Cancel", role: .cancel) {}
+            }
+        } message: { text in
+            Text(text.tooLong
+                 ? "Up to 10,000 characters can be typed on the computer at a time."
+                 : "Press Enter on the computer after each line? In a chat that sends each one.")
+        }
         .onDisappear {
             // Safety net: never leave the left button stuck down on the host.
             pendingLeft?.cancel()
             if leftHeld { session.sendMouseButton(button: 0, pressed: false) }
+        }
+    }
+
+    // MARK: - Paste
+
+    private func paste(_ copied: String) {
+        modifiers.clear()
+        guard let text = PastedText(copied) else { return }
+        if text.tooLong || text.lines.count > 1 { pasting = text } else { type(text, enter: true) }
+    }
+
+    private func type(_ text: PastedText, enter: Bool) {
+        for piece in text.pieces(enter: enter) {
+            if let piece { session.sendText(piece) } else { session.tapKey(HidKeys.enter) }
         }
     }
 
@@ -329,7 +362,7 @@ struct StreamView: View {
                     .allowsHitTesting(false)
                     .transition(.opacity)
             }
-            if typing { RemoteKeyRow(session: session, modifiers: modifiers, os: hostOs).transition(.opacity) }
+            if typing { RemoteKeyRow(session: session, modifiers: modifiers, os: hostOs, onPaste: paste).transition(.opacity) }
             HStack(spacing: 8) {
                 findPointerButton
                 mouseButton(leftHeld ? "Left held" : "Left",

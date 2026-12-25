@@ -10,6 +10,7 @@
 		0B784F542D1569E172C7FB04 /* knowledge in Resources */ = {isa = PBXBuildFile; fileRef = BF2C94616E2ACE3E18789353 /* knowledge */; };
 		0D65B0868127697F33DBDD3F /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17AC50A50AEA18D66558B793 /* ContentView.swift */; };
 		24B96F93C3F87B3E3111AAA4 /* SuiteBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7FA233BCC4289F5D5760925 /* SuiteBar.swift */; };
+		37D37011B95A34B1286DB08B /* PastedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = C37EE74D40BC1E087DE837D0 /* PastedText.swift */; };
 		3ED1634971B6DCBB5DA3AD3C /* TrackpadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBAC1B91E7180AE554A02446 /* TrackpadView.swift */; };
 		3FA888C8DE891836DFA9D0E0 /* StreamView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B0294A9C457DA3B4C8C21B2 /* StreamView.swift */; };
 		5558759155742B6D57AA13A7 /* SuiteTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F659D377674967E406B95FDE /* SuiteTheme.swift */; };
@@ -53,6 +54,7 @@
 		A7FA233BCC4289F5D5760925 /* SuiteBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuiteBar.swift; sourceTree = "<group>"; };
 		B9B298B73D48FD9A0DDFAE02 /* ConnectionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionStore.swift; sourceTree = "<group>"; };
 		BF2C94616E2ACE3E18789353 /* knowledge */ = {isa = PBXFileReference; lastKnownFileType = folder; name = knowledge; path = ../web/knowledge; sourceTree = SOURCE_ROOT; };
+		C37EE74D40BC1E087DE837D0 /* PastedText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PastedText.swift; sourceTree = "<group>"; };
 		C4904DED7EA3D4CCDFCAE7F8 /* ScreenExtender.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ScreenExtender.entitlements; sourceTree = "<group>"; };
 		CF61509392E21D0F784874B0 /* RemoteKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteKeyboard.swift; sourceTree = "<group>"; };
 		D04A28F1E51CAC96CD177E43 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
@@ -108,6 +110,7 @@
 				88BAE13F8414308703A542A5 /* Info.plist */,
 				4ECF88938CC57F695738E20B /* InputTarget.swift */,
 				90C537DE966AE1148B964BB9 /* KnowledgeView.swift */,
+				C37EE74D40BC1E087DE837D0 /* PastedText.swift */,
 				D8E20EC8F02C5C97F1EEBC7B /* PrivacyInfo.xcprivacy */,
 				D592CBC691E2CD55DD3D42F0 /* QRScannerView.swift */,
 				CF61509392E21D0F784874B0 /* RemoteKeyboard.swift */,
@@ -219,6 +222,7 @@
 				5BFDD788B2516A371DC5965F /* HidKeys.swift in Sources */,
 				FCF137FAF8D9E8E607549F8E /* InputTarget.swift in Sources */,
 				FB212F42F503FDD9DCA9B860 /* KnowledgeView.swift in Sources */,
+				37D37011B95A34B1286DB08B /* PastedText.swift in Sources */,
 				73005F363B4465282C8BA3C7 /* QRScannerView.swift in Sources */,
 				829B31235832D543BDAE13EB /* RemoteKeyboard.swift in Sources */,
 				AD959579904733AD7E9A0C6A /* RoomSession.swift in Sources */,
