@@ -41,6 +41,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Rect
@@ -1524,18 +1526,19 @@ fun ClickerScreen(session: ExtenderSession, addr: String) {
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.Bottom,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 PreviewTile(prevPreview, dim = true, label = "Previous slide")
                 BigButton("◀  Prev", enabled = !locked) { session.tapKey(HidKeys.PAGE_UP) }
             }
             // The lock sits in the middle of the two nav buttons — a direct tap
             // toggles it; a tap-and-swipe is ignored.
             LockToggle(locked = locked) { locked = !locked }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 PreviewTile(nextPreview, dim = false, label = "Next slide")
                 BigButton("Next  ▶", enabled = !locked) { session.tapKey(HidKeys.PAGE_DOWN) }
             }
         }
+        TalkTimerRow(enabled = !locked)
         // Keep the remote uncluttered: the secondary actions hide behind a toggle.
         TextButton(onClick = { showMore = !showMore }, enabled = !locked) {
             Text(if (showMore) "Fewer options" else "More options")
@@ -1566,9 +1569,11 @@ private fun BigButton(label: String, enabled: Boolean = true, onClick: () -> Uni
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(width = 150.dp, height = 90.dp),
+        // As wide as its side of the row, or a small phone squashed Next.
+        modifier = Modifier.widthIn(max = 150.dp).fillMaxWidth().height(90.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.titleLarge)
+        Text(label, style = MaterialTheme.typography.titleLarge, maxLines = 1)
     }
 }
 
@@ -1615,7 +1620,7 @@ private fun LockToggle(locked: Boolean, onToggle: () -> Unit) {
  *  placeholder. [dim] fades the previous-slide preview so the next one stands out. */
 @Composable
 private fun PreviewTile(bitmap: ImageBitmap?, dim: Boolean, label: String) {
-    val mod = Modifier.width(150.dp).aspectRatio(16f / 9f)
+    val mod = Modifier.widthIn(max = 150.dp).fillMaxWidth().aspectRatio(16f / 9f)
     if (bitmap != null) {
         Image(
             bitmap = bitmap,

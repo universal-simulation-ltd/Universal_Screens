@@ -29,6 +29,7 @@
 		BAA41F97706C7C589B52CBDB /* ConnectionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9B298B73D48FD9A0DDFAE02 /* ConnectionStore.swift */; };
 		C83EFE7F147BEE1300E7CC54 /* ExtenderSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9F1AE010ED690FC1609CD92 /* ExtenderSession.swift */; };
 		D38D5EE59E8BD340930C96DB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7411DAA5AF0E8FE23AD2D7E7 /* Assets.xcassets */; };
+		E90B0D226329942845CAC66C /* TalkTimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4873C152BCCF8DFE002EDC22 /* TalkTimer.swift */; };
 		EBD02DABB01FD3E857F1F29C /* CastFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71CD979D0576AA829C527B9C /* CastFlow.swift */; };
 		F4601FD4DA0AA2EB3266325E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D8E20EC8F02C5C97F1EEBC7B /* PrivacyInfo.xcprivacy */; };
 		FB212F42F503FDD9DCA9B860 /* KnowledgeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90C537DE966AE1148B964BB9 /* KnowledgeView.swift */; };
@@ -40,6 +41,7 @@
 		1B8BED806807742A5BAE3EFD /* RoomSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomSession.swift; sourceTree = "<group>"; };
 		2B7F90E6DF2BE64D9A919823 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		2F1963C701C29D05C9482B08 /* ExtenderMobile.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = ExtenderMobile.xcframework; path = libs/ExtenderMobile.xcframework; sourceTree = "<group>"; };
+		4873C152BCCF8DFE002EDC22 /* TalkTimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TalkTimer.swift; sourceTree = "<group>"; };
 		4CD875701149E094733F7FEA /* VideoDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoDecoder.swift; sourceTree = "<group>"; };
 		4ECF88938CC57F695738E20B /* InputTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputTarget.swift; sourceTree = "<group>"; };
 		5142614823D65AFD5998F5E4 /* ClickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClickerView.swift; sourceTree = "<group>"; };
@@ -120,6 +122,7 @@
 				8B0294A9C457DA3B4C8C21B2 /* StreamView.swift */,
 				A7FA233BCC4289F5D5760925 /* SuiteBar.swift */,
 				F659D377674967E406B95FDE /* SuiteTheme.swift */,
+				4873C152BCCF8DFE002EDC22 /* TalkTimer.swift */,
 				D04A28F1E51CAC96CD177E43 /* Theme.swift */,
 				EBAC1B91E7180AE554A02446 /* TrackpadView.swift */,
 				9A9497346A10CA41374BF1A4 /* TuneView.swift */,
@@ -230,6 +233,7 @@
 				3FA888C8DE891836DFA9D0E0 /* StreamView.swift in Sources */,
 				24B96F93C3F87B3E3111AAA4 /* SuiteBar.swift in Sources */,
 				5558759155742B6D57AA13A7 /* SuiteTheme.swift in Sources */,
+				E90B0D226329942845CAC66C /* TalkTimer.swift in Sources */,
 				8483FBFC5EA0715A9069E4E9 /* Theme.swift in Sources */,
 				3ED1634971B6DCBB5DA3AD3C /* TrackpadView.swift in Sources */,
 				760E2C2AA9127DB777040586 /* TuneView.swift in Sources */,

@@ -47,6 +47,8 @@ struct ClickerView: View {
 
                 navRow
 
+                TalkTimerRow().disabled(locked)
+
                 Button(showMore ? "Fewer options" : "More options") { showMore.toggle() }
                     .disabled(locked)
                 if showMore { moreOptions.disabled(locked).id("clickerMore") }
@@ -87,7 +89,7 @@ struct ClickerView: View {
     }
 
     private var navRow: some View {
-        HStack(spacing: 24) {
+        HStack(spacing: 12) {
             VStack {
                 previewImage(previous, height: 84).opacity(0.4)
                 bigButton("◀  Prev") { session.tapKey(HidKeys.pageUp) }.disabled(locked)
@@ -137,7 +139,10 @@ struct ClickerView: View {
 
     private func bigButton(_ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(label).font(.title2).frame(width: 130, height: 80)
+            // As wide as its side of the row: a fixed width ran both buttons off a
+            // small iPhone's screen.
+            Text(label).font(.title2).lineLimit(1).minimumScaleFactor(0.7)
+                .frame(maxWidth: 150).frame(height: 80)
         }
         .buttonStyle(.borderedProminent)
     }
