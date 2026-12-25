@@ -19,15 +19,23 @@
 //! a client connects rather than after the first dead keypress.
 //!
 //! ⚠️ **uinput emits scancodes, not characters.** The compositor applies the
-//! keyboard layout afterwards, so [`Injector::text`] has to spell text out in US
-//! QWERTY positions — see its doc comment for what that costs.
+//! keyboard layout afterwards, so [`Injector::text`] has to spell text out key by
+//! key: in the layout an X server reports, else in US QWERTY positions — see its
+//! doc comment for what that costs.
 
 use std::io;
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use evdev::uinput::VirtualDevice;
 use evdev::{AttributeSet, InputEvent, KeyCode, KeyEvent, RelativeAxisCode, RelativeAxisEvent};
 use extender_protocol::{Button, Input};
+
+use crate::layout::Layout;
+
+/// How long a layout is used before asking again, so a change of layout during
+/// a session is noticed without asking for every key.
+const LAYOUT_AGE: Duration = Duration::from_secs(3);
 
 /// What the kernel will let us do with `/dev/uinput` right now.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -88,15 +96,23 @@ pub const UDEV_RULE_PATH: &str = "/etc/udev/rules.d/99-universal-screens-uinput.
 pub struct Injector {
     keyboard: VirtualDevice,
     pointer: VirtualDevice,
-    /// Characters [`Injector::text`] could not spell in US QWERTY, for logging.
+    /// Characters [`Injector::text`] had no key for, for logging.
     dropped_chars: usize,
+    /// The client is a phone, whose keys are the letters it means rather than
+    /// the ones pressed: Ctrl+A arrives as "A" whatever the layout here.
+    by_letter: bool,
+    /// The layout in use, and when it was read (`None` inside: nothing to ask).
+    layout: Option<(Instant, Option<Layout>)>,
+    /// The keys held down, by HID usage, so each is released where it was
+    /// pressed even if the layout changed in between.
+    down: Vec<(u32, KeyCode)>,
 }
 
 impl Injector {
     /// Create both virtual devices. Fails if `/dev/uinput` isn't writable — call
     /// [`uinput_status`] first if you want to explain *why* rather than just
     /// report an error.
-    pub fn new() -> io::Result<Self> {
+    pub fn new(by_letter: bool) -> io::Result<Self> {
         let mut keys = AttributeSet::<KeyCode>::new();
         // Every key the HID map can produce, plus the modifiers, must be declared
         // up front: the kernel rejects an event for a key the device never
@@ -126,7 +142,7 @@ impl Injector {
             .with_relative_axes(&axes)?
             .build()?;
 
-        Ok(Self { keyboard, pointer, dropped_chars: 0 })
+        Ok(Self { keyboard, pointer, dropped_chars: 0, by_letter, layout: None, down: Vec::new() })
     }
 
     /// Inject one protocol event. Mirrors the Windows host's `inject`: keyboard
@@ -135,7 +151,7 @@ impl Injector {
     pub fn inject(&mut self, input: Input) {
         match input {
             Input::Key { code, pressed } => {
-                if let Some(key) = hid_to_linux_key(code) {
+                if let Some(key) = self.key_for(code, pressed) {
                     self.key(key, pressed);
                 }
             }
@@ -185,6 +201,38 @@ impl Injector {
         }
     }
 
+    /// The layout in use, or `None` to go by US positions.
+    fn layout(&mut self) -> Option<&Layout> {
+        if self.layout.as_ref().is_none_or(|(read, _)| read.elapsed() > LAYOUT_AGE) {
+            self.layout = Some((Instant::now(), Layout::read(has_key)));
+        }
+        self.layout.as_ref()?.1.as_ref()
+    }
+
+    /// The key for a HID usage: the one that types its letter for a phone, and
+    /// the one in its position otherwise.
+    fn key_for(&mut self, code: u32, pressed: bool) -> Option<KeyCode> {
+        if !pressed {
+            if let Some(i) = self.down.iter().position(|(c, _)| *c == code) {
+                return Some(self.down.swap_remove(i).1);
+            }
+        }
+        let shift = self.down.iter().any(|(c, _)| matches!(c, 0xE1 | 0xE5));
+        let by_letter = match character(code, shift) {
+            Some(c) if self.by_letter => self.layout().and_then(|l| l.key_for(c)),
+            _ => None,
+        };
+        let key = match by_letter {
+            // Only a key that types it alone: Shift would make another shortcut.
+            Some((key, false)) => key,
+            _ => hid_to_linux_key(code)?,
+        };
+        if pressed && !self.down.iter().any(|(c, _)| *c == code) {
+            self.down.push((code, key));
+        }
+        Some(key)
+    }
+
     /// Press or release one key.
     fn key(&mut self, key: KeyCode, pressed: bool) {
         let event = KeyEvent::new(key, i32::from(pressed));
@@ -203,23 +251,24 @@ impl Injector {
     /// other two.** Windows has `KEYEVENTF_UNICODE` and macOS has
     /// `CGEventKeyboardSetUnicodeString`; both hand the OS a *character*. uinput
     /// can only hand the kernel a *scancode*, and the compositor then applies
-    /// whatever keyboard layout the user has set. So this spells each character
-    /// out in **US QWERTY positions**:
+    /// whatever keyboard layout the user has set. So each character is looked up
+    /// in the layout the X server reports ([`crate::layout`]), and only without
+    /// one, or for a character that layout has no key for, spelled out in **US
+    /// QWERTY positions**:
     ///
-    /// - On a US layout it is exact.
-    /// - On another layout the physical keys are right and the resulting
-    ///   characters may not be (an AZERTY user asking for `a` gets `q`).
-    /// - Anything outside printable ASCII can't be expressed at all and is
-    ///   counted in `dropped_chars` rather than silently vanishing.
+    /// - With an X server, what the layout can type without AltGr is exact.
+    /// - Without one, another layout may turn the right keys into other
+    ///   characters (an AZERTY user asking for `a` gets `q`).
+    /// - Anything with no key at all is counted in `dropped_chars` rather than
+    ///   silently vanishing.
     ///
-    /// For the clicker — the mode this host ships — text is a rare path: the
-    /// keystrokes that matter are arrows, PageUp/PageDown and F5, which are
-    /// layout-independent. Fixing it properly means either an XKB remap (X11
-    /// only) or the portal/libei route (Wayland only), i.e. giving up the single
-    /// implementation that makes this host cheap. Deliberately not done here.
+    /// Typing the rest means either an XKB remap (X11 only) or the portal/libei
+    /// route (Wayland only), i.e. giving up the single implementation that makes
+    /// this host cheap. Deliberately not done here.
     fn text(&mut self, text: &str) {
         for ch in text.chars() {
-            match ascii_to_key(ch) {
+            let on_layout = self.layout().and_then(|l| l.key_for(ch));
+            match on_layout.or_else(|| ascii_to_key(ch)) {
                 Some((key, shifted)) => {
                     if shifted {
                         self.key(KeyCode::KEY_LEFTSHIFT, true);
@@ -293,6 +342,31 @@ pub fn hid_to_linux_key(usage: u32) -> Option<KeyCode> {
         _ => return None,
     };
     Some(key)
+}
+
+/// Whether the virtual keyboard has `key`: [`Injector::new`] declares exactly
+/// what the HID map can produce.
+pub fn has_key(key: KeyCode) -> bool {
+    (0..=0xE7).any(|usage| hid_to_linux_key(usage) == Some(key))
+}
+
+/// What a US key types on its own. With Shift, letters only: Shift gives a
+/// letter's capital on every layout, but another character for the rest.
+fn character(code: u32, shift: bool) -> Option<char> {
+    match code {
+        0x04..=0x1D => char::from_u32('a' as u32 + code - 0x04),
+        _ if shift => None,
+        0x2D => Some('-'),
+        0x2E => Some('='),
+        0x2F => Some('['),
+        0x30 => Some(']'),
+        0x33 => Some(';'),
+        0x34 => Some('\''),
+        0x36 => Some(','),
+        0x37 => Some('.'),
+        0x38 => Some('/'),
+        _ => None,
+    }
 }
 
 /// Map a printable ASCII character to the US-QWERTY key that produces it, and
@@ -404,6 +478,17 @@ mod tests {
         assert_eq!(ascii_to_key('é'), None);
         assert_eq!(ascii_to_key('€'), None);
         assert_eq!(ascii_to_key('👍'), None);
+    }
+
+    #[test]
+    fn a_phones_shortcut_names_a_letter() {
+        assert_eq!(character(0x04, false), Some('a'));
+        assert_eq!(character(0x1D, true), Some('z'), "Ctrl+Shift+Z is still Z");
+        assert_eq!(character(0x37, false), Some('.'));
+        assert_eq!(character(0x38, true), None, "Shift and / is another character elsewhere");
+        assert_eq!(character(0x1E, false), None, "digits go by position");
+        assert_eq!(character(0x4E, false), None, "Page Down is not a character");
+        assert!(has_key(KeyCode::KEY_A) && !has_key(KeyCode::KEY_102ND));
     }
 
     #[test]

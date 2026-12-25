@@ -34,7 +34,7 @@ RUN apt-get update -qq && apt-get install -y -qq \
       pkg-config libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
       libgl1-mesa-dev libxkbcommon-dev libwayland-dev \
       build-essential nasm \
-      xvfb xauth x11-xserver-utils x11-utils \
+      xvfb xauth x11-xserver-utils x11-utils x11-xkb-utils \
       xserver-xorg-core xserver-xorg-video-dummy \
     && rm -rf /var/lib/apt/lists/*
 DOCKERFILE

@@ -46,7 +46,7 @@ jobs:
             pkg-config libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
             libgl1-mesa-dev libxkbcommon-dev libwayland-dev \
             build-essential nasm \
-            xvfb xauth
+            xvfb xauth x11-xkb-utils
 
       # ⚠️ Node 22+, explicitly. `secure.test.mjs` drives a real WebSocket client
       # and `WebSocket` only became a stable global in Node 22 — on the runner's

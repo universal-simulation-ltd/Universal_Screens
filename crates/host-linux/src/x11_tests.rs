@@ -700,3 +700,31 @@ fn asking_for_a_second_screen_streams_the_second_screen() {
         "ending the stream must put the desktop back"
     );
 }
+
+/// Shortcuts and typed text go by the layout the server has now, so changing it
+/// moves the letters.
+#[test]
+fn the_layout_in_use_is_read_from_the_server() {
+    let Some(_display) = x11_ready() else { return };
+    let set = |layout: &str| {
+        std::process::Command::new("setxkbmap").arg(layout).status().is_ok_and(|s| s.success())
+    };
+    if !set("fr") {
+        assert!(!required(), "SCREENS_REQUIRE_X11 is set but setxkbmap (x11-xkb-utils) did not run");
+        eprintln!("skipping: no setxkbmap");
+        return;
+    }
+    let french = crate::layout::Layout::read(crate::inject::has_key);
+    assert!(set("us"));
+    let us = crate::layout::Layout::read(crate::inject::has_key);
+
+    use evdev::KeyCode;
+    let french = french.expect("a French layout is read");
+    assert_eq!(french.key_for('a'), Some((KeyCode::KEY_Q, false)));
+    assert_eq!(french.key_for('Z'), Some((KeyCode::KEY_W, true)));
+    assert_eq!(french.key_for('é'), Some((KeyCode::KEY_2, false)));
+    assert_eq!(french.key_for('2'), Some((KeyCode::KEY_2, true)));
+    let us = us.expect("a US layout is read");
+    assert_eq!(us.key_for('a'), Some((KeyCode::KEY_A, false)));
+    assert_eq!(us.key_for('?'), Some((KeyCode::KEY_SLASH, true)));
+}

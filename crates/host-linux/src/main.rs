@@ -26,6 +26,7 @@ mod discovery;
 mod firewall;
 mod gui;
 mod inject;
+mod layout;
 mod qr;
 /// The H.264 mirror (Stage 2b) — X11 capture into openh264, wired in `serve`.
 mod stream;
@@ -132,7 +133,7 @@ fn run_cli(addr: &str) -> Result<(), Box<dyn std::error::Error>> {
         protocol::PROTOCOL_VERSION
     );
     let stop = AtomicBool::new(false);
-    serve_loop(&listener, &stop, 0, &|event| match event {
+    serve_loop(&listener, &stop, 0, &extender_host_ui::Sessions::new(), &|event| match event {
         HostEvent::Waiting => println!("waiting for a client…"),
         HostEvent::Connected { peer, platform } => println!("client {peer} connected ({platform:?})"),
         HostEvent::Disconnected(peer) => println!("client {peer} disconnected"),
@@ -143,11 +144,13 @@ fn run_cli(addr: &str) -> Result<(), Box<dyn std::error::Error>> {
 
 /// Accept and serve clients until `stop` is set. Identical in shape to the
 /// Windows and macOS hosts: Noise first (keyed by the pairing PIN), then the
-/// plaintext-inside-the-tunnel hello, then the session.
+/// plaintext-inside-the-tunnel hello, then the session. Each session is listed
+/// in `sessions` while it runs.
 pub(crate) fn serve_loop(
     listener: &TcpListener,
     stop: &AtomicBool,
     expected_pin: u32,
+    sessions: &extender_host_ui::Sessions,
     on_event: &(dyn Fn(HostEvent) + Sync),
 ) {
     // Every event also goes in the log file (host-ui's log.rs).
@@ -213,6 +216,13 @@ pub(crate) fn serve_loop(
                                 peer: peer.clone(),
                                 platform: req.platform,
                             });
+                            // Listed under "Connected now" (with Disconnect)
+                            // until this block ends.
+                            let _session = sessions.begin(&conn, &req.label, req.platform, &peer, req.mode);
+                            // Hosting stopped while this one was still connecting.
+                            if stop.load(Ordering::Relaxed) {
+                                break;
+                            }
                             // The display stays awake until the session ends (awake.rs).
                             let _awake = awake::Awake::hold();
                             if let Err(e) = serve(conn, &req) {
@@ -352,9 +362,11 @@ fn serve(stream: Conn, req: &ClientRequest) -> Result<(), Box<dyn std::error::Er
     let mut writer = stream.try_clone()?;
     let name = host_name();
     let _ = protocol::write_framed(&mut writer, &Message::HostInfo { os: "linux".into(), name });
+    // A phone sends the letter it means, not the key pressed (layout.rs).
+    let phone = matches!(req.platform, ClientPlatform::Ios | ClientPlatform::Android);
 
     if req.mode == CaptureMode::ControlOnly {
-        return serve_clicker(stream, writer);
+        return serve_clicker(stream, writer, phone);
     }
     let mode = req.mode;
     match capture::status() {
@@ -373,6 +385,7 @@ fn serve(stream: Conn, req: &ClientRequest) -> Result<(), Box<dyn std::error::Er
                     label: req.label.clone(),
                 },
                 req.version,
+                phone,
             )
         }
         Err(reason) => {
@@ -380,7 +393,7 @@ fn serve(stream: Conn, req: &ClientRequest) -> Result<(), Box<dyn std::error::Er
                 "client asked for {mode:?}, but {reason} - serving as a clicker instead \
                  (see docs/LINUX-HOST.md)"
             );
-            serve_clicker(stream, writer)
+            serve_clicker(stream, writer, phone)
         }
     }
 }
@@ -397,8 +410,9 @@ fn serve_mirror(
     writer: Conn,
     req: &stream::StreamRequest,
     version: u32,
+    phone: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let injector = open_injector();
+    let injector = open_injector(phone);
     let stop = Arc::new(AtomicBool::new(false));
     let stop_worker = Arc::clone(&stop);
     let req = req.clone();
@@ -452,8 +466,8 @@ fn serve_mirror(
 /// kept alive either way: the client shows "connected" and the GUI's uinput
 /// warning is what explains why nothing moves. A session that died here instead
 /// would look to the user like a network fault.
-fn open_injector() -> SharedInjector {
-    Arc::new(Mutex::new(match Injector::new() {
+fn open_injector(phone: bool) -> SharedInjector {
+    Arc::new(Mutex::new(match Injector::new(phone) {
         Ok(i) => Some(i),
         Err(e) => {
             eprintln!("cannot open uinput ({e}) - input will not be injected");
@@ -469,8 +483,8 @@ fn open_injector() -> SharedInjector {
 /// twin's does. A grab plus a JPEG encode is tens of milliseconds, and doing it
 /// inline would stall the next keystroke behind the preview of the last one -
 /// and a clicker's whole value is that the key lands instantly.
-fn serve_clicker(stream: Conn, writer: Conn) -> Result<(), Box<dyn std::error::Error>> {
-    let injector = open_injector();
+fn serve_clicker(stream: Conn, writer: Conn, phone: bool) -> Result<(), Box<dyn std::error::Error>> {
+    let injector = open_injector(phone);
 
     let (snap_tx, snap_rx) = mpsc::channel::<SnapReq>();
     let snap_injector = Arc::clone(&injector);
@@ -518,7 +532,7 @@ fn serve_clicker(stream: Conn, writer: Conn) -> Result<(), Box<dyn std::error::E
         if let Some(dropped) = guard.as_ref().map(Injector::dropped_chars).filter(|&d| d > 0) {
             eprintln!(
                 "note: {dropped} character(s) from the phone's keyboard could not be typed \
-                 (non-ASCII - see Injector::text in inject.rs)"
+                 (no key for them here - see Injector::text in inject.rs)"
             );
         }
     }

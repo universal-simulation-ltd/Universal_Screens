@@ -92,6 +92,8 @@ struct HostApp {
     /// "Remote access": the shared panel the Windows and macOS hosts use, so
     /// the code's lifetime and the copy cannot drift by platform.
     remote: extender_host_ui::RemoteAccessPanel,
+    /// "Connected now": who is using this computer, each with Disconnect.
+    sessions: extender_host_ui::Sessions,
     /// Latest lifecycle line from the accept loop.
     status: String,
     events: Option<Receiver<String>>,
@@ -144,6 +146,7 @@ impl HostApp {
             own_pin_editor: OwnPinEditor::default(),
             paired_panel: extender_host_ui::PairedDevicesPanel::default(),
             remote: extender_host_ui::RemoteAccessPanel::default(),
+            sessions: extender_host_ui::Sessions::new(),
             status: "Not started".to_owned(),
             events: None,
             uinput: inject::uinput_status(),
@@ -164,7 +167,12 @@ impl HostApp {
 
     /// Bind a port and start accepting, on a background thread.
     fn start(&mut self, ctx: &egui::Context) {
-        let Some((listener, port)) = first_free_port(BASE_PORT) else {
+        // The last port first, so a restart keeps the address phones have saved.
+        let bound = extender_host_ui::listen_on(self.port, true)
+            .ok()
+            .map(|listener| (listener, self.port))
+            .or_else(|| first_free_port(BASE_PORT));
+        let Some((listener, port)) = bound else {
             self.status = format!("Couldn't bind a port at or after {BASE_PORT}");
             return;
         };
@@ -181,9 +189,10 @@ impl HostApp {
         self.events = Some(rx);
         let stop = Arc::clone(&self.stop);
         let pin = self.pin;
+        let sessions = self.sessions.clone();
         let ctx_for_thread = ctx.clone();
         thread::spawn(move || {
-            crate::serve_loop(&listener, &stop, pin, &move |event| {
+            crate::serve_loop(&listener, &stop, pin, &sessions, &move |event| {
                 report(&tx, &ctx_for_thread, event);
             });
         });
@@ -221,6 +230,8 @@ impl HostApp {
 
     fn stop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
+        // Its connections end with it.
+        self.sessions.disconnect_all();
         // Withdraw the mDNS advertisement rather than leaving a phone browsing
         // for a host that has gone.
         if let Some(ad) = self.mdns_ad.take() {
@@ -439,6 +450,11 @@ impl HostApp {
                     });
                 });
             });
+        }
+
+        if self.running {
+            look::group_label(ui, "Connected now");
+            look::card(ui, |ui| self.sessions.rows_ui(ui));
         }
 
         ui.add_space(14.0);
