@@ -120,6 +120,7 @@ pub(crate) fn serve_session(
     name: &str,
     vdisplays: &Arc<Mutex<VDisplays>>,
     client_version: u32,
+    phone: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let _ = stream.set_nodelay(true);
 
@@ -132,7 +133,7 @@ pub(crate) fn serve_session(
     let device = (mode == CaptureMode::VirtualDisplay).then(|| name.to_owned());
     match mode {
         CaptureMode::ControlOnly => {
-            receive_and_inject(stream, id, 1.0, None, None);
+            receive_and_inject(stream, id, 1.0, None, None, phone);
             Ok(())
         }
         _ => {
@@ -146,7 +147,7 @@ pub(crate) fn serve_session(
             // A tap on the picture clicks where the finger is (v13): the phone
             // sends an absolute move first, which receive_and_inject places.
             let follows = mirror && protocol::sends_pointer_follows(client_version);
-            let result = serve_video(stream, id, size, bounds, device, focus, keyboard, follows);
+            let result = serve_video(stream, id, size, bounds, device, focus, keyboard, follows, phone);
             if mode == CaptureMode::VirtualDisplay {
                 remove_display(vdisplays, id);
                 println!("removed virtual display {id}: its device disconnected");
@@ -175,10 +176,11 @@ fn display_bounds(id: u32) -> Bounds {
 /// Control-only: inject the client's input into the real desktop, stream no video.
 pub(crate) fn serve_control_only(
     stream: Conn,
+    phone: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let _ = stream.set_nodelay(true);
     let (id, _, _) = primary_display()?;
-    receive_and_inject(stream, id, 1.0, None, None);
+    receive_and_inject(stream, id, 1.0, None, None, phone);
     Ok(())
 }
 
@@ -194,6 +196,7 @@ fn serve_video(
     focus: bool,
     keyboard: bool,
     follows: bool,
+    phone: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let _ = stream.set_nodelay(true);
     let content = SCShareableContent::get()?;
@@ -292,7 +295,7 @@ fn serve_video(
         // that can be asked to open its keyboard.
         let clicks = watcher.clone().filter(|_| keyboard);
         thread::spawn(move || {
-            receive_and_inject(input_stream, target_id, rel_scale, device, clicks);
+            receive_and_inject(input_stream, target_id, rel_scale, device, clicks, phone);
             gone.store(true, Ordering::Relaxed);
         })
     };
@@ -335,20 +338,25 @@ fn end_capture<T>(rx: mpsc::Receiver<T>, queue: &DispatchQueue, stop: impl FnOnc
 ///
 /// `device` is set for a virtual-display session: its client may then move the
 /// display with [`Input::PlaceDisplay`]. `clicks`, when set, is told where each
-/// left click lands, to see whether it puts the cursor in a text field.
+/// left click lands, to see whether it puts the cursor in a text field. `phone`
+/// says the client sends the letter it means, not the key pressed (layout.rs).
 fn receive_and_inject(
     mut stream: Conn,
     id: u32,
     rel_scale: f64,
     device: Option<String>,
     clicks: Option<Arc<extender_focus_watch::Watcher>>,
+    phone: bool,
 ) {
+    if phone {
+        crate::layout::refresh();
+    }
     let mut cursor = current_cursor(display_bounds(id));
     // Track whether the left button is held so moves can be posted as drags —
     // Quartz only treats LeftMouseDragged (not MouseMoved) as a drag, so a
     // held-button move otherwise wouldn't select text / drag windows.
     let mut left_down = false;
-    let mut held = Held::default();
+    let mut held = Held { by_letter: phone, ..Held::default() };
     read_inputs(&mut stream, |input| {
         if let Input::PlaceDisplay { side } = input {
             if let Some(device) = &device {
@@ -369,7 +377,7 @@ fn receive_and_inject(
     });
     // A phone that drops between a shortcut's press and release must not leave
     // Cmd down on the Mac.
-    for code in std::mem::take(&mut held.0) {
+    for code in std::mem::take(&mut held.keys) {
         post_key(code, false, &held);
     }
 }
@@ -461,7 +469,9 @@ fn inject(
             }
         }
         Input::Key { code, pressed } => {
-            held.note(code, pressed);
+            if held.note(code, pressed) && pressed && held.by_letter {
+                crate::layout::refresh();
+            }
             post_key(code, pressed, held);
         }
         Input::Touch { phase, x, y, .. } => {
@@ -927,7 +937,11 @@ mod session_end_tests {
 /// it as another Cmd shortcut. The session keeps its own account and stamps it on
 /// every key.
 #[derive(Default)]
-struct Held(Vec<u32>);
+struct Held {
+    keys: Vec<u32>,
+    /// A phone's keys are the letters it means (layout.rs).
+    by_letter: bool,
+}
 
 impl Held {
     fn flag(code: u32) -> Option<CGEventFlags> {
@@ -940,13 +954,31 @@ impl Held {
         })
     }
 
-    fn note(&mut self, code: u32, pressed: bool) {
-        if Self::flag(code).is_some() {
-            self.0.retain(|c| *c != code);
+    /// Whether `code` is a modifier.
+    fn note(&mut self, code: u32, pressed: bool) -> bool {
+        let modifier = Self::flag(code).is_some();
+        if modifier {
+            self.keys.retain(|c| *c != code);
             if pressed {
-                self.0.push(code);
+                self.keys.push(code);
             }
         }
+        modifier
+    }
+
+    fn has(&self, flag: CGEventFlags) -> bool {
+        self.keys.iter().any(|code| Self::flag(*code) == Some(flag))
+    }
+
+    /// The Mac key for `code`, with these modifiers held.
+    fn keycode(&self, code: u32) -> Option<u16> {
+        self.by_letter
+            .then(|| {
+                let shift = self.has(CGEventFlags::CGEventFlagShift);
+                crate::layout::key_for(code, self.has(CGEventFlags::CGEventFlagCommand), shift)
+            })
+            .flatten()
+            .or_else(|| hid_to_macos(code))
     }
 
     /// `flags` with the four modifiers as held here, and the rest (an arrow's Fn
@@ -955,7 +987,7 @@ impl Held {
         for code in 0xE0..=0xE3 {
             flags.remove(Self::flag(code).unwrap());
         }
-        for code in &self.0 {
+        for code in &self.keys {
             flags.insert(Self::flag(*code).unwrap());
         }
         flags
@@ -963,7 +995,7 @@ impl Held {
 }
 
 fn post_key(code: u32, pressed: bool, held: &Held) {
-    let Some(keycode) = hid_to_macos(code) else { return };
+    let Some(keycode) = held.keycode(code) else { return };
     let Ok(source) = CGEventSource::new(CGEventSourceStateID::HIDSystemState) else { return };
     if let Ok(event) = CGEvent::new_keyboard_event(source, keycode, pressed) {
         event.set_flags(held.applied_to(event.get_flags()));

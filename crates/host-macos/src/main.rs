@@ -11,6 +11,7 @@ mod notify;
 mod discovery;
 mod gui;
 mod host;
+mod layout;
 mod placement;
 mod qr;
 mod wifi;
@@ -167,8 +168,9 @@ pub(crate) fn serve_loop(
                     let _session = sessions.begin(&conn, &name, platform, &peer, mode);
                     // The display stays awake until the session ends (awake.rs).
                     let _awake = awake::Awake::hold();
+                    let phone = matches!(platform, ClientPlatform::Ios | ClientPlatform::Android);
                     let result = match mode {
-                        CaptureMode::ControlOnly => host::serve_control_only(conn),
+                        CaptureMode::ControlOnly => host::serve_control_only(conn, phone),
                         _ => host::serve_session(
                             conn,
                             mode,
@@ -178,6 +180,7 @@ pub(crate) fn serve_loop(
                             &name,
                             vdisplays,
                             version,
+                            phone,
                         ),
                     };
                     if let Err(e) = result {
