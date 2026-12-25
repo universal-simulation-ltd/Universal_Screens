@@ -255,6 +255,51 @@ pub fn set_keepalive(_stream: &TcpStream) -> io::Result<()> {
     Ok(())
 }
 
+/// How long a client waits for the host to acknowledge something it sent.
+pub const UNANSWERED_LIMIT: Duration = Duration::from_secs(40);
+
+/// End the connection once something sent has gone [`UNANSWERED_LIMIT`] without
+/// an acknowledgement. Clients set it when they dial.
+///
+/// [`set_keepalive`] can't notice this one: the OS sends no probes while data is
+/// on its way, it keeps re-sending that instead, for about 15 minutes on Android
+/// and Linux and several on Apple's systems. So a phone whose last tap went to a
+/// computer that had just vanished showed "connected", and kept its screen on,
+/// for that long. Windows gives up within half a minute by itself.
+///
+/// # Errors
+/// Returns the OS error if the limit could not be set.
+pub fn set_unanswered_limit(stream: &TcpStream) -> io::Result<()> {
+    #[cfg(any(target_os = "android", target_os = "linux"))]
+    return socket2::SockRef::from(stream).set_tcp_user_timeout(Some(UNANSWERED_LIMIT));
+    #[cfg(target_vendor = "apple")]
+    {
+        use std::os::fd::AsRawFd;
+        let seconds = UNANSWERED_LIMIT.as_secs() as libc::c_int;
+        // SAFETY: the descriptor is open for as long as `stream` is borrowed,
+        // and the value is a `c_int` whose size is given.
+        let result = unsafe {
+            libc::setsockopt(
+                stream.as_raw_fd(),
+                libc::IPPROTO_TCP,
+                TCP_RXT_CONNDROPTIME,
+                (&raw const seconds).cast(),
+                std::mem::size_of::<libc::c_int>() as libc::socklen_t,
+            )
+        };
+        return if result == 0 { Ok(()) } else { Err(io::Error::last_os_error()) };
+    }
+    #[cfg(not(any(target_os = "android", target_os = "linux", target_vendor = "apple")))]
+    {
+        let _ = stream;
+        Ok(())
+    }
+}
+
+/// `<netinet/tcp.h>`: seconds to go on re-sending before the connection drops.
+#[cfg(target_vendor = "apple")]
+const TCP_RXT_CONNDROPTIME: libc::c_int = 0x80;
+
 /// Derive the 32-byte Noise pre-shared key from the pairing PIN.
 ///
 /// `pin == 0` means "no pairing"; it still yields a (fixed, well-known) key so the
@@ -940,6 +985,31 @@ mod tests {
         let (peer, _host) = socket_pair();
         set_keepalive(&peer).unwrap();
         assert_keepalive(&peer);
+    }
+
+    #[cfg(any(target_os = "linux", target_vendor = "apple"))]
+    #[test]
+    fn the_unanswered_limit_is_set_on_the_socket() {
+        let (peer, _host) = socket_pair();
+        set_unanswered_limit(&peer).unwrap();
+        #[cfg(target_os = "linux")]
+        assert_eq!(socket2::SockRef::from(&peer).tcp_user_timeout().unwrap(), Some(UNANSWERED_LIMIT));
+        #[cfg(target_vendor = "apple")]
+        {
+            use std::os::fd::AsRawFd;
+            let mut seconds: libc::c_int = 0;
+            let mut size = std::mem::size_of::<libc::c_int>() as libc::socklen_t;
+            let result = unsafe {
+                libc::getsockopt(
+                    peer.as_raw_fd(),
+                    libc::IPPROTO_TCP,
+                    TCP_RXT_CONNDROPTIME,
+                    (&raw mut seconds).cast(),
+                    &mut size,
+                )
+            };
+            assert_eq!((result, seconds), (0, UNANSWERED_LIMIT.as_secs() as libc::c_int));
+        }
     }
 
     #[test]

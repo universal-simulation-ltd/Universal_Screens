@@ -373,6 +373,8 @@ fn dial(addr: &str, connect_timeout: Duration, handshake_timeout: Duration) -> i
     // where no read would otherwise ever fail: the session then ends as if the
     // host had hung up. Kept for the whole session.
     let _ = transport::set_keepalive(&stream);
+    // And when input was on its way as the host vanished.
+    let _ = transport::set_unanswered_limit(&stream);
     // Bound the handshake so a peer that accepts the TCP connection but never
     // speaks the protocol can't wedge the connect forever — it surfaces as an
     // error instead of a silent hang. Cleared once the session is live so the

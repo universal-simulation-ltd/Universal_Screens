@@ -29,6 +29,11 @@ unisim-pake.workspace = true
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 socket2 = { version = "0.6", features = ["all"] }
 
+# `setsockopt`, for the one option socket2 has no call for
+# (`set_unanswered_limit`). Already in the tree beneath socket2.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+libc = "0.2"
+
 # wasm32 only, and NOT this crate's own code: `snow`'s ephemeral key generation
 # reaches `getrandom`, which refuses to build for `wasm*-unknown-unknown` unless
 # told which randomness source the target has. The `js` feature points it at
