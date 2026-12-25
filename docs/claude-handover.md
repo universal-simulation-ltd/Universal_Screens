@@ -5,6 +5,12 @@ A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top. Insert below this paragraph: never anchor an insert on
 the string `## Update`, which first matches the backticked one in this sentence.
 
+## Update — 2026-12-25 (Universal Screens 1.0 in TestFlight and Play internal testing; nothing submitted)
+
+- James: "you can drive on chrome", then "yes" to four declarations (Google's two at app creation, Apple App Privacy, Apple encryption). Both store records made, builds uploaded, listings and pictures in. State and what is left: `Docs_UNI_SIM/store-listings/universal-screens.md`.
+- **Left before any review:** James tries both builds; Google's 11 App content declarations need his yes; then he says when to submit. France is off on Apple until ANSSI, and has to be turned off on Play too.
+- `asc-app-setup.mjs` has `--exclude FRA` (comma list of territories to leave out).
+
 ## Update — 2026-12-24 (No suite switcher in the apps)
 
 - James: take the suite switcher out of the installed apps, Screens named. The name in the top bar is a plain title on Mac, Windows and Android (the iPhone's already was). `SIBLING_APPS`, `nav_title_chevron` and the shared `OPENSOURCE_*` constants are gone; the website keeps its links.
