@@ -300,6 +300,8 @@ pub struct PairedDevicesPanel {
     cached: Option<(Instant, Vec<PairedPeer>)>,
     /// What the last "Forget" did, shown under the button.
     outcome: Option<String>,
+    /// "Forget" was pressed and the host has not acted on it yet.
+    forgot: bool,
 }
 
 /// How long a read of the list is reused while the menu stays open.
@@ -321,6 +323,12 @@ impl PairedDevicesPanel {
     /// Whether any listed device has easy connect (from the cached read).
     pub fn any_easy_connect(&mut self) -> bool {
         self.peers().iter().any(|p| p.easy_connect)
+    }
+
+    /// Whether "Forget" was pressed since the last call. The host then ends the
+    /// connections it has, so forgetting covers a device that is connected now.
+    pub fn take_forgot(&mut self) -> bool {
+        std::mem::take(&mut self.forgot)
     }
 
     /// Draw the panel (inside a menu). Returns whether an easy connect switch
@@ -358,6 +366,7 @@ impl PairedDevicesPanel {
             ui.add_space(4.0);
             if crate::look::button(ui, "Forget all paired devices", crate::look::Rank::Danger).clicked() {
                 self.outcome = Some(forget_all());
+                self.forgot = true;
                 changed = true;
             }
             ui.small(

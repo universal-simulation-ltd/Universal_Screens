@@ -1106,6 +1106,9 @@ impl eframe::App for HostApp {
         }) {
             self.sync_sign_in();
         }
+        if self.paired_panel.take_forgot() {
+            self.sessions.disconnect_all();
+        }
 
         paint_brand_strip(ctx);
 

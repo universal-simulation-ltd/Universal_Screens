@@ -289,6 +289,9 @@ impl eframe::App for HostApp {
         let _ = extender_host_ui::show_easy_connect_question(ctx, "from anywhere on your network while this window is open");
         // "Easy connect was used", and the Paired devices window it opens.
         let _ = extender_host_ui::show_easy_connect_notice(ctx, &mut self.paired_panel, |_, _| false);
+        if self.paired_panel.take_forgot() {
+            self.sessions.disconnect_all();
+        }
 
         look::apply_style(ctx);
         // A window saved while minimised comes back tiny: put it back.
