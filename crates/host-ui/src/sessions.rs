@@ -112,11 +112,20 @@ impl Sessions {
         let Ok(mut list) = self.inner.lock() else { return false };
         let Some(active) = list.iter_mut().find(|a| a.id == id) else { return false };
         active.ending = true;
-        crate::log::line("Disconnect was pressed on this computer");
+        crate::log::line("this computer ended the connection");
         if let Some(conn) = &active.closer {
             let _ = conn.shutdown(Shutdown::Both);
         }
         true
+    }
+
+    /// End every session, as Disconnect does. Called when hosting stops or
+    /// restarts.
+    pub fn disconnect_all(&self) {
+        let ids: Vec<u64> = self.inner.lock().map_or_else(|_| Vec::new(), |l| l.iter().map(|a| a.id).collect());
+        for id in ids {
+            self.disconnect(id);
+        }
     }
 
     /// Draw the "Connected now" list. Shows a quiet line when nothing is
@@ -281,6 +290,24 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(5), "took {:?}", started.elapsed());
         assert!(sessions.inner.lock().unwrap()[0].ending);
         assert!(!sessions.disconnect(99));
+    }
+
+    #[test]
+    fn stopping_ends_every_session() {
+        use std::io::Read;
+        let sessions = Sessions::new();
+        let mut clients = Vec::new();
+        let mut guards = Vec::new();
+        for _ in 0..2 {
+            let (conn, client) = pair();
+            guards.push(sessions.begin(&conn, "", ClientPlatform::Ios, "10.0.0.2:1", CaptureMode::MirrorPrimary));
+            clients.push(client);
+        }
+        sessions.disconnect_all();
+        for mut client in clients {
+            client.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            assert_eq!(client.read(&mut [0u8; 1]).unwrap(), 0, "the client sees the connection end");
+        }
     }
 
     #[test]

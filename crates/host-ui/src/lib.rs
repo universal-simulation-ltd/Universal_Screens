@@ -793,9 +793,42 @@ pub fn first_free_port(start: u16) -> Option<(TcpListener, u16)> {
         .find_map(|port| TcpListener::bind(("0.0.0.0", port)).ok().map(|l| (l, port)))
 }
 
+/// Listen on `port`. `ours` says this host was listening there until just now:
+/// its accept loop takes up to a tenth of a second to let the port go, so wait
+/// for it. Without that a restart moved to another port, which left every saved
+/// computer's address out of date, or failed outright on a port you had chosen.
+pub fn listen_on(port: u16, ours: bool) -> std::io::Result<TcpListener> {
+    let started = std::time::Instant::now();
+    loop {
+        match TcpListener::bind(("0.0.0.0", port)) {
+            Err(e)
+                if ours
+                    && e.kind() == std::io::ErrorKind::AddrInUse
+                    && started.elapsed() < std::time::Duration::from_millis(600) =>
+            {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            result => return result,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_restart_waits_for_its_own_port() {
+        let old = TcpListener::bind(("0.0.0.0", 0)).unwrap();
+        let port = old.local_addr().unwrap().port();
+        assert!(listen_on(port, false).is_err(), "somebody else's port is not waited for");
+        let letting_go = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            drop(old);
+        });
+        assert_eq!(listen_on(port, true).unwrap().local_addr().unwrap().port(), port);
+        letting_go.join().unwrap();
+    }
 
     #[test]
     fn pe_encodes_reserved_keeps_unreserved() {

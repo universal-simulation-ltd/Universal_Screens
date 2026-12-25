@@ -166,6 +166,10 @@ pub(crate) fn serve_loop(
                     // Listed under "Connected now" (with Disconnect) until this
                     // block ends.
                     let _session = sessions.begin(&conn, &name, platform, &peer, mode);
+                    // Hosting stopped while this one was still connecting.
+                    if stop.load(Ordering::Relaxed) {
+                        break;
+                    }
                     // The display stays awake until the session ends (awake.rs).
                     let _awake = awake::Awake::hold();
                     let phone = matches!(platform, ClientPlatform::Ios | ClientPlatform::Android);

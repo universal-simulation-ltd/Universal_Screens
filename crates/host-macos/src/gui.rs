@@ -7,7 +7,7 @@
 //!   - No firewall management (macOS prompts automatically on first listen).
 //!   - Wi-Fi password not extracted (keychain dialog deferred to a later version).
 
-use std::net::{Ipv4Addr, TcpListener, UdpSocket};
+use std::net::{Ipv4Addr, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -28,7 +28,7 @@ use extender_host_ui::look::{self, Icon, Rank};
 use extender_host_ui::{
     account_menu_row, show_account_window, UserAccount,
     show_knowledge_window, KnowledgeReader, KB_LANGUAGE_KEY,
-    about_panel, connect_url, device_icon, first_free_port, gen_pin,
+    about_panel, connect_url, device_icon, first_free_port, gen_pin, listen_on,
     paint_brand_strip, platform_display, platform_tag, startup_pin, style_navbar,
     DeviceKind, OwnPinChange, OwnPinEditor, BASE_PORT, CHANGELOG, CHANGELOG_URL,
     OWN_PIN_KEY, RECENT_MAX, VIEWER_KEY,
@@ -336,12 +336,17 @@ impl HostApp {
     }
 
     fn start(&mut self, ctx: &egui::Context) {
+        // The port to carry on with, if this is a restart.
+        let last: Option<u16> =
+            self.address.as_deref().and_then(|a| a.rsplit_once(':')).and_then(|(_, port)| port.parse().ok());
         self.stop();
 
         let bound = match self.port.trim() {
-            "" => first_free_port(BASE_PORT),
+            "" => last
+                .and_then(|p| Some((listen_on(p, true).ok()?, p)))
+                .or_else(|| first_free_port(BASE_PORT)),
             text => match text.parse::<u16>() {
-                Ok(p) => match TcpListener::bind(("0.0.0.0", p)) {
+                Ok(p) => match listen_on(p, last == Some(p)) {
                     Ok(listener) => Some((listener, p)),
                     Err(e) => {
                         *self.status.lock().unwrap() =
@@ -443,6 +448,8 @@ impl HostApp {
 
     fn stop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
+        // Its connections end with it.
+        self.sessions.disconnect_all();
         self.beacon_stop.store(true, Ordering::Relaxed);
         if let Some(ad) = self.mdns_ad.take() {
             ad.shutdown();
