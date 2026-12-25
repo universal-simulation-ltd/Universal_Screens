@@ -116,6 +116,9 @@ jobs:
 
       # Saved computers as a file: the suite envelope it writes, the files it
       # refuses, the fields it cleans, and the merge by address.
+      - name: Test the browser's screen wake lock
+        run: node --test apps/web/awake.test.mjs
+
       - name: Test the browser's saved-computers file
         run: node apps/web/saved-file.test.mjs
 

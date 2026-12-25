@@ -13,6 +13,10 @@ import * as saved from "./saved.js";
 import * as pairing from "./pairing.js";
 import * as account from "./account.js";
 import * as savedFile from "./savedFile.js";
+import { Awake } from "./awake.js";
+
+// The screen stays on while a session is open.
+const awake = new Awake();
 
 // The cloud rendezvous that relays a host ↔ this browser across networks (M8).
 // Same origin the host dials (`crates/web-bridge` DEFAULT_ROOM_URL) and the
@@ -498,6 +502,7 @@ function sendHelloAndAttach(mode) {
   );
   input.setMode({ enabled: mode.input, pointerInput: mode.video && mode.input });
   input.attach();
+  void awake.hold();
 }
 
 function onMessage(m) {
@@ -530,6 +535,7 @@ function disconnect() {
   decoder?.close();
   transport?.close();
   transport = decoder = renderer = input = null;
+  void awake.release();
   $("btn-forget").hidden = true;
   if (document.fullscreenElement) document.exitFullscreen?.();
   document.body.classList.remove("in-session");
