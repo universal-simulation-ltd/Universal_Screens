@@ -1,5 +1,6 @@
 {
   "app": "Universal Screens",
+  "brandBar": true,
   "icon": "../crates/host-macos/assets/app-icon.png",
   "captures": "capture",
   "layouts": "layouts.mjs",
