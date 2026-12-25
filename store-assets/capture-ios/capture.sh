@@ -40,3 +40,14 @@ for t in json.load(open(sys.argv[1]+'/manifest.json')):
         n=re.sub(r'_\d+_[0-9A-F-]+\.png$','.png',a['suggestedHumanReadableName'])
         if re.match(r'\d\d-',n): shutil.copy(sys.argv[1]+'/'+a['exportedFileName'],sys.argv[2]+'/'+n); print(n)
 P
+# The sideways capture is stored upright with a "turn me" tag, which a browser
+# obeys and the frames must not see: keep the pixels, drop every tag.
+python3 - "$SA/raw/iphone/07-second-screen.png" <<'P'
+import struct,sys
+b=open(sys.argv[1],'rb').read(); o=b[:8]; i=8
+while i<len(b):
+    n=struct.unpack('>I',b[i:i+4])[0]+12
+    if b[i+4:i+8] in (b'IHDR',b'PLTE',b'IDAT',b'IEND',b'sRGB',b'iCCP'): o+=b[i:i+n]
+    i+=n
+w,h=struct.unpack('>II',o[16:24]); assert h>w,(w,h); open(sys.argv[1],'wb').write(o)
+P

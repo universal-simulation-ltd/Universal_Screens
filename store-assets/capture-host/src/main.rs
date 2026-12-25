@@ -21,12 +21,16 @@ fn nals(raw: &[u8]) -> Vec<Vec<u8>> {
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let (dir, scene, port) = (a[1].clone(), a[2].clone(), a[3].clone());
-    let all = nals(&fs::read(format!("{dir}/{scene}.h264")).unwrap());
-    let sets: Vec<_> = all.iter().filter(|n| matches!(n[0] & 31, 7 | 8)).cloned().collect();
-    let mut data = vec![];
-    for n in all.iter().filter(|n| n[0] & 31 == 5) { data.extend((n.len() as u32).to_be_bytes()); data.extend(n) }
+    let load = |scene: &str| {
+        let all = nals(&fs::read(format!("{dir}/{scene}.h264")).unwrap());
+        let sets: Vec<_> = all.iter().filter(|n| matches!(n[0] & 31, 7 | 8)).cloned().collect();
+        let mut data = vec![];
+        for n in all.iter().filter(|n| n[0] & 31 == 5) { data.extend((n.len() as u32).to_be_bytes()); data.extend(n) }
+        (sets, data)
+    };
+    let (main, side) = (load(&scene), load("side"));
     for s in TcpListener::bind(format!("127.0.0.1:{port}")).unwrap().incoming() {
-        let (dir, sets, data, scene) = (dir.clone(), sets.clone(), data.clone(), scene.clone());
+        let (dir, main, side, scene) = (dir.clone(), main.clone(), side.clone(), scene.clone());
         thread::spawn(move || -> std::io::Result<()> {
             let mut c = extender_transport::accept(s?, 0)?;
             let (hello, _) = read_hello(&mut c)?;
@@ -39,7 +43,10 @@ fn main() {
                     write_framed(&mut w, &Message::Snapshot { width: 1920, height: 1200, slot, data: fs::read(format!("{dir}/{f}.jpg"))? })?;
                 }
             } else {
-                write_framed(&mut w, &Message::StreamStart { width: 1920, height: 1200, codec: Codec::H264, parameter_sets: sets })?;
+                // A second screen is its own display, the size the phone asks for.
+                let extra = hello.capture_mode == CaptureMode::VirtualDisplay;
+                let ((sets, data), height) = if extra { (side, 1080) } else { (main, 1200) };
+                write_framed(&mut w, &Message::StreamStart { width: 1920, height, codec: Codec::H264, parameter_sets: sets })?;
                 write_framed(&mut w, &Message::PointerFollowsTaps)?;
                 if scene == "doc" {
                     let u = |v: f64| (v * 65535.0) as u16;

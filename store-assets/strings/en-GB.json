@@ -1,9 +1,10 @@
 {
-  "01-remote": { "headline": ["Your computer,", "from the sofa"], "caption": "See the screen, tap to click, pinch to zoom", "chips": ["Mac", "Windows", "Linux"] },
+  "01-remote": { "headline": ["Your computer,", "from the sofa"], "caption": "See the screen, tap to click, pinch to zoom", "chips": ["Mac", "Windows", "Linux (X11)"] },
   "02-clicker": { "headline": ["Change slides", "across the room"], "caption": "With the next slide in your hand", "chips": ["Slide preview", "Lock against stray taps"] },
-  "03-keys": { "headline": ["Type, copy", "and switch apps"], "caption": "Tab, arrows, and shortcuts like Cmd + C", "chips": ["Esc and Tab", "Cmd, Ctrl, Alt"] },
+  "03-keys": { "headline": ["Type, copy", "and switch apps"], "caption": "Tab, arrows, and shortcuts like Cmd + C", "chips": ["Esc and Tab", "Cmd and Ctrl"] },
   "04-trackpad": { "headline": ["A trackpad", "in your pocket"], "caption": "Move, click, drag and scroll", "chips": ["Two-finger scroll", "Set the speed"] },
-  "05-connect": { "headline": ["Scan once,", "stay connected"], "caption": "Your computers are remembered on your phone", "chips": ["QR code", "Encrypted with your PIN"] },
-  "06-free": { "headline": ["No sign-up,", "no adverts"], "caption": "Free and open source, from James Markey MBE and UNI·SIM", "chips": ["Open source", "No tracking"] },
-  "feature-graphic": { "tagline": ["Your phone runs", "your computer"], "sub": "Remote control, clicker and trackpad" }
+  "05-second-screen": { "headline": ["A second screen", "for your computer"], "caption": "Keep something in view beside your work", "chips": ["Mac", "Windows with a driver"] },
+  "06-connect": { "headline": ["Scan once,", "stay connected"], "caption": "Your computers are remembered on your phone", "chips": ["QR code", "Encrypted with your PIN"] },
+  "07-free": { "headline": ["No sign-up,", "no adverts"], "caption": "Made by James Markey MBE and UNI·SIM", "chips": ["Open source", "No tracking"] },
+  "feature-graphic": { "tagline": ["Your phone runs", "your computer"], "sub": ["Remote control, clicker,", "trackpad and second screen"] }
 }

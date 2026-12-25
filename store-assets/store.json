@@ -12,7 +12,8 @@
     { "id": "02-clicker", "layout": "disc", "raw": "02-clicker", "scene": "slide2", "side": "left" },
     { "id": "03-keys", "layout": "disc", "raw": "03-keys", "scene": "doc", "side": "right" },
     { "id": "04-trackpad", "layout": "disc", "raw": "04-trackpad", "scene": "film", "side": "left" },
-    { "id": "05-connect", "layout": "disc", "raw": "05-connect", "scene": "home", "side": "right" },
-    { "id": "06-free", "layout": "disc", "raw": "06-modes", "scene": "slide1", "side": "left" }
+    { "id": "05-second-screen", "layout": "beside", "raw": "07-second-screen", "scene": "doc" },
+    { "id": "06-connect", "layout": "disc", "raw": "05-connect", "scene": "home", "side": "right" },
+    { "id": "07-free", "layout": "disc", "raw": "06-modes", "scene": "slide1", "side": "left" }
   ]
 }

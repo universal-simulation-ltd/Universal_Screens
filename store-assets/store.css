@@ -17,3 +17,4 @@
 .us-chips span { font: 700 calc(15 * var(--u)) / 1.2 'US Inter'; color: #063b44; background: #f4f1ea; border-radius: calc(12 * var(--u)); padding: calc(9 * var(--u)) calc(13 * var(--u)); }
 .us-ph { box-sizing: border-box; border: 9px solid #10181b; border-radius: 34px; overflow: hidden; background: #000; box-shadow: 0 14px 40px rgba(0, 20, 25, .5); z-index: 3; }
 .us-ph img { display: block; width: 100%; }
+.us-chips.row { flex-direction: row; justify-content: center; }

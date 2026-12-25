@@ -8,7 +8,10 @@ the string `## Update`, which first matches the backticked one in this sentence.
 ## Update — 2026-12-25 (Universal Screens 1.0 in TestFlight and Play internal testing; nothing submitted)
 
 - James: "you can drive on chrome", then "yes" to four declarations (Google's two at app creation, Apple App Privacy, Apple encryption). Both store records made, builds uploaded, listings and pictures in. State and what is left: `Docs_UNI_SIM/store-listings/universal-screens.md`.
-- **Left before any review:** James tries both builds; Google's 11 App content declarations need his yes; then he says when to submit. France is off on Apple until ANSSI, and has to be turned off on Play too.
+- James then said yes to the Play declarations ("yes re recs") and, separately, to IARC's terms: **all App content is done**, category Tools, France off, everything unsent. Android 1.0 is now **(10001)** on internal testing (current globe logo in its bar).
+- **Second screen is in the pictures and the banner** (James): picture 05 lies the phone on its side, 07 opens "More options". Listing text corrected at both stores (Linux needs X11, Windows second screen needs a driver). Apple's review notes answer the nine 4.3 questions; answer 4 says only our own team has tested.
+- ⚠️ **Play refuses `--review console` for this app**: once the app is no longer a draft, any API upload or listing push is sent for review by itself. While it's a draft with no closed, open or production release, nothing can go.
+- **Left before any review:** James tries both builds, then says when to submit, one app at a time (Universal Jukebox was due first).
 - `asc-app-setup.mjs` has `--exclude FRA` (comma list of territories to leave out).
 
 ## Update — 2026-12-24 (No suite switcher in the apps)

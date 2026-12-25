@@ -28,5 +28,7 @@ final class StoreShots: XCTestCase {
     _ = open(#"[{"addr":"192.168.1.24:9000","hostname":"Living room Mac","os":"macos","mode":"control","pin":0,"hidden":false,"lastConnected":3,"customName":""},{"addr":"192.168.1.31:9000","hostname":"Meeting room PC","os":"windows","mode":"clicker","pin":0,"hidden":false,"lastConnected":2,"customName":""},{"addr":"192.168.1.40:9000","hostname":"Workshop","os":"linux","mode":"trackpad","pin":0,"hidden":false,"lastConnected":1,"customName":""}]"#)
     sleep(3); shot("05-connect")
   }
-  func test06Modes() { let a = open(host(9200, "").replacingOccurrences(of: "127.0.0.1:9200", with: "192.168.1.24:9000")); sleep(2); a.staticTexts["Living room Mac"].firstMatch.tap(); sleep(2); shot("06-modes") }
+  func test06Modes() { let a = open(host(9200, "").replacingOccurrences(of: "127.0.0.1:9200", with: "192.168.1.24:9000")); sleep(2); a.staticTexts["Living room Mac"].firstMatch.tap(); sleep(2); a.buttons["More options"].firstMatch.tap(); sleep(2); shot("06-modes") }
+  // Held sideways, top edge to the left; capture.sh turns the picture upright.
+  func test07SecondScreen() { XCUIDevice.shared.orientation = .landscapeLeft; _ = connect(9200, "secondScreen"); sleep(3); shot("07-second-screen"); XCUIDevice.shared.orientation = .portrait }
 }

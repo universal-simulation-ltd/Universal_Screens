@@ -13,7 +13,7 @@ android {
         applicationId = "uk.co.unisim.screens"
         minSdk = 24
         targetSdk = 36
-        versionCode = 10000
+        versionCode = 10001
         versionName = "1.0"
     }
 
