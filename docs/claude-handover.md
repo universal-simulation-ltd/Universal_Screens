@@ -5,6 +5,15 @@ A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top. Insert below this paragraph: never anchor an insert on
 the string `## Update`, which first matches the backticked one in this sentence.
 
+## Update — 2026-12-25 (Talk timer, Paste, shortcuts by layout; in the code, not released)
+
+- **Phones (next builds, after 1.0):** a talk timer in the Clicker (`TalkTimer`), Paste in Remote control's key row (`PastedText`: typed as short pieces, because a Mac takes 20 UTF-16 units at a time), Prev / Next that fit a 375 point screen, and a vanished computer noticed within 40 seconds (`UNANSWERED_LIMIT`; rebuild the `.so`s and xcframework to get it).
+- **Hosts (next release):** Mac and Linux press a phone's shortcuts by letter on the layout in use (`layout.rs` in each); the Mac goes by its Computer Name; Linux has Connected now with Disconnect; stopping, restarting or forgetting devices ends open connections, and a restart keeps its port.
+- **Browser client:** the screen stays on during a session (`awake.js`). Live only after `scripts/publish-web-client.sh`.
+- ⚠️ The Mac's layout table can only be read on the main thread with the event loop running, so it is refreshed there and shared.
+- Checked: unit tests, the Linux host's tests in Docker against Xvfb, a type check for Windows, both phone apps compiled, the iPhone's Clicker and key row on a simulator with no computer. **Not tried** against a real computer.
+- Tip: `scripts/docker-test-linux.sh` now needs `x11-xkb-utils`, for the layout test.
+
 ## Update — 2026-12-25 (Universal Screens 1.0 in TestFlight and Play internal testing; nothing submitted)
 
 - James: "you can drive on chrome", then "yes" to four declarations (Google's two at app creation, Apple App Privacy, Apple encryption). Both store records made, builds uploaded, listings and pictures in. State and what is left: `Docs_UNI_SIM/store-listings/universal-screens.md`.
