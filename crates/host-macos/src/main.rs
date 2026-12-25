@@ -263,12 +263,25 @@ fn read_hello(
     ))
 }
 
+/// This Mac's own name, as in System Settings ("Anna's MacBook Pro").
+///
+/// Not `hostname` unless there is nothing else: the network can rename that to
+/// just "Mac", and two Macs of one name match each other's saved row on a phone.
 pub(crate) fn host_name() -> String {
-    std::process::Command::new("hostname")
-        .output()
-        .ok()
-        .and_then(|o| String::from_utf8(o.stdout).ok())
-        .map(|s| s.trim().to_owned())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "this Mac".to_owned())
+    static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    let ask = |command: &str, args: &[&str]| {
+        std::process::Command::new(command)
+            .args(args)
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok())
+            .map(|s| s.trim().to_owned())
+            .filter(|s| !s.is_empty())
+    };
+    NAME.get_or_init(|| {
+        ask("/usr/sbin/scutil", &["--get", "ComputerName"])
+            .or_else(|| ask("hostname", &[]))
+            .unwrap_or_else(|| "this Mac".to_owned())
+    })
+    .clone()
 }
