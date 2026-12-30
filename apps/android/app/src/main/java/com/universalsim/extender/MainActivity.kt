@@ -14,6 +14,7 @@ import android.view.Surface
 import android.view.TextureView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -44,6 +45,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -281,7 +284,7 @@ class MainActivity : ComponentActivity() {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     AppRoot(deepLink = link, onDeepLinkHandled = { deepLink.value = null })
                     // The welcome card, once to everyone (WelcomeCard.kt).
-                    var showWelcome by remember { mutableStateOf(!Welcome.seen(this@MainActivity)) }
+                    var showWelcome by remember { mutableStateOf(!isTv(this@MainActivity) && !Welcome.seen(this@MainActivity)) }
                     if (showWelcome) WelcomeCard(onClose = { Welcome.markSeen(this@MainActivity); showWelcome = false })
                 }
             }
@@ -323,6 +326,7 @@ fun AppRoot(deepLink: String? = null, onDeepLinkHandled: () -> Unit = {}) {
     var castCode by remember { mutableStateOf<String?>(null) }
     // Tune this app (TuneApp.kt): every setting, opened from the home screen.
     var tuneOpen by remember { mutableStateOf(false) }
+    val tv = remember { isTv(context) }
 
     // A deep link (scanned `…/screens/connect` App Link, or the legacy
     // `unisimscreens://` scheme) opens us straight here: parse it, optionally join
@@ -413,6 +417,13 @@ fun AppRoot(deepLink: String? = null, onDeepLinkHandled: () -> Unit = {}) {
 
     val live = session
 
+    // without this, Back on a remote just drops out of the app
+    BackHandler(enabled = tv && live == null && (pending != null || phase != ConnectPhase.IDLE)) {
+        attempt += 1
+        phase = ConnectPhase.IDLE
+        pending = null
+    }
+
     // The Universal Apps bar sits above the pre-session screens (landing, mode
     // picker, connect feedback) and NOT over a live session or a cast.
     //
@@ -440,6 +451,26 @@ fun AppRoot(deepLink: String? = null, onDeepLinkHandled: () -> Unit = {}) {
                     val streaming =
                         mode == Mode.VIEWER || mode == Mode.FULL_CONTROL || mode == Mode.SECOND_SCREEN
                     var chrome by remember(live) { mutableStateOf(true) }
+                    val disconnectFocus = remember { FocusRequester() }
+
+                    // TV has no tap: the bar hides itself, Back brings it back,
+                    // and Back again disconnects
+                    BackHandler(enabled = tv) {
+                        if (streaming && !chrome) {
+                            chrome = true
+                        } else {
+                            live.close()
+                            session = null
+                        }
+                    }
+                    if (tv && streaming) {
+                        LaunchedEffect(chrome, phase) {
+                            if (!chrome || phase != ConnectPhase.IDLE) return@LaunchedEffect
+                            runCatching { disconnectFocus.requestFocus() }
+                            delay(5000)
+                            chrome = false
+                        }
+                    }
 
                     // Top bar (current mode + Disconnect). For streaming modes it floats as
                     // a translucent gradient overlay over the video (matching the iPhone /
@@ -469,10 +500,10 @@ fun AppRoot(deepLink: String? = null, onDeepLinkHandled: () -> Unit = {}) {
                                 session = null
                                 pending = currentAddr to currentPin
                             })
-                            DisconnectButton(onClick = {
+                            DisconnectButton(Modifier.focusRequester(disconnectFocus)) {
                                 live.close()
                                 session = null
-                            })
+                            }
                         }
                     }
 
@@ -596,6 +627,7 @@ private fun KeepScreenOn(on: Boolean) {
 private fun ModeChip(mode: Mode, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
+        modifier = Modifier.focusRing(50.dp),
         shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -614,9 +646,10 @@ private fun ModeChip(mode: Mode, onClick: () -> Unit) {
 
 /** A destructive (red) Disconnect button, shared by the connected header and cast. */
 @Composable
-private fun DisconnectButton(onClick: () -> Unit) {
+private fun DisconnectButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
     Button(
         onClick = onClick,
+        modifier = modifier.focusRing(50.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.error,
             contentColor = MaterialTheme.colorScheme.onError,
@@ -736,11 +769,17 @@ fun ConnectionStatusScreen(
 
             Spacer(Modifier.height(28.dp))
             when (phase) {
-                ConnectPhase.CONNECTING -> OutlinedButton(onClick = onCancel) { Text("Cancel") }
+                ConnectPhase.CONNECTING -> OutlinedButton(
+                    onClick = onCancel,
+                    modifier = Modifier.focusRequester(rememberTvFocus()).focusRing(50.dp),
+                ) { Text("Cancel") }
                 ConnectPhase.FAILED -> {
-                    Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(failureButtons.retry) }
+                    Button(
+                        onClick = onRetry,
+                        modifier = Modifier.fillMaxWidth().focusRequester(rememberTvFocus()).focusRing(50.dp),
+                    ) { Text(failureButtons.retry) }
                     Spacer(Modifier.height(10.dp))
-                    OutlinedButton(onClick = onHome, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = onHome, modifier = Modifier.fillMaxWidth().focusRing(50.dp)) {
                         Text(failureButtons.home)
                     }
                 }
@@ -868,7 +907,9 @@ fun ConnectScreen(
     var saved by remember { mutableStateOf(ConnectionStore.load(context)) }
     var showHidden by remember { mutableStateOf(false) }
     var joinStatus by remember { mutableStateOf<String?>(null) }
-    var showAdvanced by remember { mutableStateOf(false) }
+    val camera = remember { hasCamera(context) && !isTv(context) } // some TV boxes claim a camera
+    // nothing to scan with, so typing the address is the main way in
+    var showAdvanced by remember { mutableStateOf(!camera) }
     // "Cast to a browser": inline manual code entry under Advanced (the QR /
     // deep-link path skips this and casts straight away).
     var castDraft by remember { mutableStateOf("") }
@@ -967,7 +1008,7 @@ fun ConnectScreen(
             modifier = Modifier
                 .size(116.dp)
                 .clip(RoundedCornerShape(26.dp))
-                .clickable(onClick = startScan),
+                .clickable(enabled = camera, onClick = startScan),
         )
         Text(
             "Universal Screens",
@@ -978,24 +1019,28 @@ fun ConnectScreen(
         // installed it from the store otherwise sees "Scan to connect" with no
         // idea that the other half runs on their computer (2026-10-05).
         Text(
-            "Use this phone as a clicker, trackpad, remote control or second screen for your computer.",
+            if (isTv(context)) "Show your computer's screen on this TV."
+            else "Use this phone as a clicker, trackpad, remote control or second screen for your computer.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Button(
-            onClick = startScan,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            shape = RoundedCornerShape(50),
-        ) {
-            Icon(painterResource(R.drawable.sym_qr_code_scanner), contentDescription = null, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(10.dp))
-            Text("Scan to connect", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        if (camera) {
+            Button(
+                onClick = startScan,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).focusRing(50.dp),
+                shape = RoundedCornerShape(50),
+            ) {
+                Icon(painterResource(R.drawable.sym_qr_code_scanner), contentDescription = null, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("Scan to connect", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            }
         }
         // First run only: once a computer is saved, they know the drill.
         if (saved.isEmpty()) {
             Text(
-                "Open Universal Screens on your Windows PC, Mac or Linux computer and scan the code it shows. " +
+                "Open Universal Screens on your Windows PC, Mac or Linux computer " +
+                    (if (camera) "and scan the code it shows. " else "then pick it under Nearby, or type its address and PIN. ") +
                     "Not on your computer yet? It's free at opensource.unisim.co.uk/screens",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1062,20 +1107,22 @@ fun ConnectScreen(
             DisclosureLink("Tune this app", open = false, onClick = onOpenTune)
         }
         if (showAdvanced) {
-            GroupedCard(Modifier.revealOnAppear()) {
+            // already open without a camera, don't scroll the title away
+            GroupedCard(if (camera) Modifier.revealOnAppear() else Modifier) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionLabel("Connect by address")
                     FilledField(
                         value = addr,
                         onValueChange = { addr = it },
                         placeholder = "Computer (ip:port)",
+                        modifier = Modifier.focusRequester(rememberTvFocus()),
                         leading = R.drawable.sym_lan,
                         keyboardType = KeyboardType.Uri,
-                        trailing = {
+                        trailing = if (!camera) null else ({
                             IconButton(onClick = startScan) {
                                 Icon(painterResource(R.drawable.sym_qr_code_scanner), contentDescription = "Scan the code", tint = BrandOrange)
                             }
-                        },
+                        }),
                     )
                     FilledField(
                         value = pin,
@@ -1088,7 +1135,7 @@ fun ConnectScreen(
                         onClick = { onPrepare(addr, pin.toIntOrNull() ?: 0) },
                         enabled = addr.isNotBlank(),
                         shape = RoundedCornerShape(50),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).focusRing(50.dp),
                     ) { Text("Connect", fontWeight = FontWeight.SemiBold) }
 
                     RowDivider(indent = 0)
@@ -1155,7 +1202,7 @@ fun ConnectScreen(
                             value = renameDraft,
                             onValueChange = { renameDraft = it },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().dpadCanLeave(),
                         )
                     }
                 },
@@ -1188,7 +1235,7 @@ fun ConnectScreen(
                             label = { Text("PIN") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().dpadCanLeave(),
                         )
                     }
                 },
@@ -1230,7 +1277,7 @@ private fun NearbyChip() {
  *  overflow menu (nothing to rename/forget; it vanishes when the host stops). */
 @Composable
 private fun NearbyHostRow(host: NearbyHost, onConnect: () -> Unit) {
-    GroupedCard {
+    GroupedCard(Modifier.focusRing()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1282,11 +1329,17 @@ fun ModePickerScreen(addr: String, onPick: (Mode, Boolean) -> Unit, onBack: () -
 
         // Most-likely modes for a phone first; extend/Second screen is unlikely on
         // a phone, so it (and any other unlikely mode) tucks into "More options".
-        listOf(Mode.CLICKER, Mode.TRACKPAD, Mode.VIEWER, Mode.FULL_CONTROL).forEach { m ->
-            ModeOption(m) { onPick(m, rememberChoice) }
+        // the other modes need a touchscreen
+        val context = LocalContext.current
+        val tv = remember { isTv(context) }
+        val modes = if (tv) listOf(Mode.VIEWER, Mode.SECOND_SCREEN)
+            else listOf(Mode.CLICKER, Mode.TRACKPAD, Mode.VIEWER, Mode.FULL_CONTROL)
+        modes.forEach { m ->
+            val first = if (tv && m == modes.first()) Modifier.focusRequester(rememberTvFocus()) else Modifier
+            ModeOption(m, first) { onPick(m, rememberChoice) }
         }
 
-        DisclosureLink("More options", open = showMore, onClick = { showMore = !showMore })
+        if (!tv) DisclosureLink("More options", open = showMore, onClick = { showMore = !showMore })
         if (showMore) {
             Column(Modifier.revealOnAppear(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(Mode.SECOND_SCREEN).forEach { m ->
@@ -1301,6 +1354,7 @@ fun ModePickerScreen(addr: String, onPick: (Mode, Boolean) -> Unit, onBack: () -
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
+                .focusRing(12.dp)
                 .clickable { rememberChoice = !rememberChoice }
                 .padding(horizontal = 4.dp, vertical = 6.dp),
         ) {
@@ -1308,15 +1362,15 @@ fun ModePickerScreen(addr: String, onPick: (Mode, Boolean) -> Unit, onBack: () -
             Switch(checked = rememberChoice, onCheckedChange = { rememberChoice = it })
         }
 
-        TextButton(onClick = onBack) { Text("Back") }
+        TextButton(onClick = onBack, modifier = Modifier.focusRing(50.dp)) { Text("Back") }
     }
 }
 
 /** One selectable mode: a white card with the mode's orange symbol in its tinted
  *  tile, title and subtitle, and a faint chevron: the iOS `ModeOption`. */
 @Composable
-private fun ModeOption(mode: Mode, onClick: () -> Unit) {
-    GroupedCard {
+private fun ModeOption(mode: Mode, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    GroupedCard(modifier.focusRing()) {
         Row(
             modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1359,6 +1413,7 @@ private fun SavedConnectionRow(
             Row(
                 modifier = Modifier
                     .weight(1f)
+                    .focusRing(12.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .clickable(onClick = onConnect)
                     .padding(8.dp),
@@ -1386,7 +1441,7 @@ private fun SavedConnectionRow(
                 }
             }
             Box {
-                IconButton(onClick = { menuOpen = true }) {
+                IconButton(onClick = { menuOpen = true }, modifier = Modifier.focusRing(24.dp)) {
                     Text("⋯", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {

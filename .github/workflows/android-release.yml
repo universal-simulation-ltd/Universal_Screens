@@ -1,0 +1,91 @@
+# Android APK. Runs on v* tags like the other release jobs, or by hand from the
+# Actions tab.
+#
+# Signed if the ANDROID_KEYSTORE_* secrets are set, otherwise it ships a debug
+# build. Heads up, the debug key is different on every run, so people have to
+# uninstall before updating until the secrets are in.
+
+name: Android APK
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-22.04
+    env:
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android-apk
+
+      - name: Install the NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Install cargo-ndk
+        run: command -v cargo-ndk || cargo install cargo-ndk --locked
+
+      # armv7 matters, the Fire TV sticks are 32 bit
+      - name: Build the native library
+        run: |
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 \
+            -o apps/android/app/src/main/jniLibs \
+            build -p extender-android-jni --release
+
+      - name: Build the APK
+        working-directory: apps/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+            type=release
+          else
+            type=debug
+          fi
+          ./gradlew testDebugUnitTest "assemble${type^}"
+
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then ver="${GITHUB_REF_NAME#v}"; else ver=dev; fi
+          name="UniversalScreens-$ver.apk"
+          cp "app/build/outputs/apk/$type/app-$type.apk" "$GITHUB_WORKSPACE/dist/$name"
+          cd "$GITHUB_WORKSPACE/dist"
+          sha256sum "$name" > "$name.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: universal-screens-android-apk
+          path: dist/*
+          if-no-files-found: error
+
+      # no body here so it doesn't overwrite the notes the other jobs write
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.apk
+            dist/*.sha256

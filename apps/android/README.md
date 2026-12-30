@@ -87,6 +87,13 @@ connect to localhost:
 adb reverse tcp:9000 tcp:9000   # then connect the app to 127.0.0.1:9000
 ```
 
+## Android TV / Fire TV
+
+The app shows up on the TV home screen and works with the remote. On a TV only
+Mirror and Second screen are offered, and since there's no camera you pick the
+computer under Nearby or type its address under Advanced. Back shows the top
+bar, Back again disconnects.
+
 ## Clicker features
 
 - **Slide preview** — the current slide (a JPEG still from the host) is shown at

@@ -1,5 +1,7 @@
 package com.universalsim.extender
 
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -106,6 +108,7 @@ fun IconTile(@DrawableRes icon: Int? = null, emoji: String? = null, size: Int = 
 fun DisclosureLink(text: String, open: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
+            .focusRing(8.dp)
             .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -164,8 +167,16 @@ fun FilledField(
     keyboardType: KeyboardType = KeyboardType.Text,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val context = LocalContext.current
+    val tv = remember { isTv(context) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    var editing by remember { mutableStateOf(false) }
+    LaunchedEffect(editing) {
+        if (editing) keyboard?.show()
+    }
     TextField(
         value = value,
+        readOnly = tv && !editing,
         onValueChange = onValueChange,
         placeholder = { Text(placeholder) },
         singleLine = true,
@@ -181,7 +192,10 @@ fun FilledField(
             unfocusedIndicatorColor = Color.Transparent,
             disabledIndicatorColor = Color.Transparent,
         ),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (tv) Modifier.focusRing(12.dp).okToType(editing) { editing = it } else Modifier)
+            .dpadCanLeave(),
     )
 }
 
