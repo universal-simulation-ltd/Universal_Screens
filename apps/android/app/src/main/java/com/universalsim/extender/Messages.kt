@@ -205,4 +205,30 @@ object Messages {
         "tr" -> Forget("Bu bilgisayarı unut", "Bu bilgisayar unutulsun mu?", "Bu telefon bir sonraki bağlantıda bilgisayarın PIN'ini soracak.", "Unut", "İptal")
         else -> Forget("Forget this computer", "Forget this computer?", "This phone will ask for its PIN next time you connect.", "Forget", "Cancel")
     }
+
+    /** "End this session?", asked when Back is pressed during a live session or a cast. */
+    data class EndSession(val title: String, val confirm: String, val cancel: String)
+
+    fun endSession(lang: String): EndSession = when (lang) {
+        "fr" -> EndSession("Terminer cette session ?", "Terminer la session", "Annuler")
+        "es" -> EndSession("¿Finalizar esta sesión?", "Finalizar sesión", "Cancelar")
+        "it" -> EndSession("Terminare questa sessione?", "Termina sessione", "Annulla")
+        "de" -> EndSession("Diese Sitzung beenden?", "Sitzung beenden", "Abbrechen")
+        "pt-BR" -> EndSession("Encerrar esta sessão?", "Encerrar sessão", "Cancelar")
+        "pt-PT" -> EndSession("Terminar esta sessão?", "Terminar sessão", "Cancelar")
+        "tr" -> EndSession("Bu oturum sonlandırılsın mı?", "Oturumu sonlandır", "İptal")
+        else -> EndSession("End this session?", "End session", "Cancel")
+    }
+
+    /** The spoken name of a saved computer's "⋯" button. */
+    fun moreOptions(lang: String): String = when (lang) {
+        "fr" -> "Plus d'options"
+        "es" -> "Más opciones"
+        "it" -> "Altre opzioni"
+        "de" -> "Weitere Optionen"
+        "pt-BR" -> "Mais opções"
+        "pt-PT" -> "Mais opções"
+        "tr" -> "Diğer seçenekler"
+        else -> "More options"
+    }
 }

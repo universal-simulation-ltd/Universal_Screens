@@ -14,6 +14,7 @@ import android.view.Surface
 import android.view.TextureView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -98,6 +99,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -441,6 +445,19 @@ fun AppRoot(deepLink: String? = null, onDeepLinkHandled: () -> Unit = {}) {
                         mode == Mode.VIEWER || mode == Mode.FULL_CONTROL || mode == Mode.SECOND_SCREEN
                     var chrome by remember(live) { mutableStateOf(true) }
 
+                    // The one way out of a session: the Disconnect button and the
+                    // system Back button (once confirmed) both end it here.
+                    val endSession = {
+                        live.close()
+                        session = null
+                    }
+                    // Back asks before ending a session that is still running, so a
+                    // stray press cannot drop a presentation. Once the computer has
+                    // gone there is nothing to lose, and Back simply leaves.
+                    var confirmEnd by remember(live) { mutableStateOf(false) }
+                    BackHandler { if (live.ended) endSession() else confirmEnd = true }
+                    if (confirmEnd) EndSessionDialog(onEnd = { confirmEnd = false; endSession() }, onCancel = { confirmEnd = false })
+
                     // Top bar (current mode + Disconnect). For streaming modes it floats as
                     // a translucent gradient overlay over the video (matching the iPhone /
                     // web viewer) so the picture keeps the full height; for the control
@@ -469,10 +486,7 @@ fun AppRoot(deepLink: String? = null, onDeepLinkHandled: () -> Unit = {}) {
                                 session = null
                                 pending = currentAddr to currentPin
                             })
-                            DisconnectButton(onClick = {
-                                live.close()
-                                session = null
-                            })
+                            DisconnectButton(onClick = endSession)
                         }
                     }
 
@@ -523,28 +537,37 @@ fun AppRoot(deepLink: String? = null, onDeepLinkHandled: () -> Unit = {}) {
                 }
                 // Connecting: a dedicated animated screen (don't flash the home page), with
                 // a Cancel to back out if it's taking too long.
-                phase == ConnectPhase.CONNECTING -> ConnectionStatusScreen(
-                    phase = ConnectPhase.CONNECTING,
-                    addr = currentAddr,
-                    mode = mode,
-                    onCancel = {
-                        // Abandon the in-flight attempt (its result is discarded when it
-                        // returns) and drop back to the connect screen.
+                phase == ConnectPhase.CONNECTING -> {
+                    // Abandon the in-flight attempt (its result is discarded when it
+                    // returns) and drop back to the connect screen. The Cancel button
+                    // and the system Back button both come here.
+                    val cancelConnect = {
                         attempt += 1
                         phase = ConnectPhase.IDLE
                         status = ""
-                    },
-                )
+                    }
+                    BackHandler(onBack = cancelConnect)
+                    ConnectionStatusScreen(
+                        phase = ConnectPhase.CONNECTING,
+                        addr = currentAddr,
+                        mode = mode,
+                        onCancel = cancelConnect,
+                    )
+                }
                 // Failed: the same full screen, saying so plainly, and it stays until the
                 // user picks — retry the very same attempt, or go back home.
-                phase == ConnectPhase.FAILED -> ConnectionStatusScreen(
-                    phase = ConnectPhase.FAILED,
-                    addr = currentAddr,
-                    mode = mode,
-                    failure = failure,
-                    onRetry = { doConnect(currentAddr, mode, currentPin, lastRememberMode) },
-                    onHome = { phase = ConnectPhase.IDLE },
-                )
+                phase == ConnectPhase.FAILED -> {
+                    // Back does what "Back to home" does.
+                    BackHandler { phase = ConnectPhase.IDLE }
+                    ConnectionStatusScreen(
+                        phase = ConnectPhase.FAILED,
+                        addr = currentAddr,
+                        mode = mode,
+                        failure = failure,
+                        onRetry = { doConnect(currentAddr, mode, currentPin, lastRememberMode) },
+                        onHome = { phase = ConnectPhase.IDLE },
+                    )
+                }
                 // After address + PIN are gathered (scan or manual), pick what to do.
                 pending != null -> {
                     val (pAddr, pPin) = pending!!
@@ -622,6 +645,19 @@ private fun DisconnectButton(onClick: () -> Unit) {
             contentColor = MaterialTheme.colorScheme.onError,
         ),
     ) { Text("Disconnect") }
+}
+
+/** "End this session?", asked when the system Back button is pressed during a
+ *  live session or a cast. [onEnd] runs what the Disconnect button runs. */
+@Composable
+private fun EndSessionDialog(onEnd: () -> Unit, onCancel: () -> Unit) {
+    val words = Messages.endSession(Knowledge.language(LocalContext.current))
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(words.title) },
+        confirmButton = { TextButton(onClick = onEnd) { Text(words.confirm) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(words.cancel) } },
+    )
 }
 
 /**
@@ -1266,6 +1302,8 @@ private fun NearbyHostRow(host: NearbyHost, onConnect: () -> Unit) {
 fun ModePickerScreen(addr: String, onPick: (Mode, Boolean) -> Unit, onBack: () -> Unit) {
     var rememberChoice by remember { mutableStateOf(false) }
     var showMore by remember { mutableStateOf(false) }
+    // The system Back button is the on-screen "Back": one step, no question.
+    BackHandler(onBack = onBack)
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
@@ -1386,8 +1424,19 @@ private fun SavedConnectionRow(
                 }
             }
             Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Text("⋯", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // The glyph says nothing to a screen reader, so the button carries
+                // the spoken name and the glyph itself is kept out of it.
+                val moreLabel = Messages.moreOptions(Knowledge.language(context))
+                IconButton(
+                    onClick = { menuOpen = true },
+                    modifier = Modifier.semantics { contentDescription = moreLabel },
+                ) {
+                    Text(
+                        "⋯",
+                        fontSize = 22.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("Rename") }, onClick = { menuOpen = false; onRename() })
@@ -2523,6 +2572,13 @@ fun CastFlow(code: String, onExit: () -> Unit) {
     // The room has closed: the controls stay up, but there is nothing to drive.
     var closed by remember(code) { mutableStateOf(false) }
     KeepScreenOn(paired && !closed)
+
+    // Back asks before ending a cast that is running. While it is still waiting
+    // for the screen, or once the room has closed, there is nothing to lose and
+    // Back simply leaves. Either way it leaves as the Disconnect button does.
+    var confirmEnd by remember(code) { mutableStateOf(false) }
+    BackHandler { if (paired && !closed) confirmEnd = true else onExit() }
+    if (confirmEnd) EndSessionDialog(onEnd = { confirmEnd = false; onExit() }, onCancel = { confirmEnd = false })
 
     // Open the room once; tear it down when we leave.
     DisposableEffect(code) {
