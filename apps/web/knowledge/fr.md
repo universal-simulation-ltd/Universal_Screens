@@ -57,7 +57,7 @@ summary: Il associe un appareil à l'hôte la première fois. Autorisez la conne
 ---
 Un appareil a besoin du code PIN à 4 chiffres de l'hôte la première fois qu'il se connecte. Scanner le QR code le remplit pour vous.
 
-Le code PIN prouve que votre appareil a le droit d'entrer, sans jamais être envoyé. Une fois un appareil associé, l'appareil et l'hôte se souviennent l'un de l'autre. L'ordinateur demande alors **Allow easy connect?** Répondez oui, et cet appareil se reconnecte désormais sans code PIN, même après un changement de code. Choisissez **Not now**, et il lui faudra le code PIN à chaque fois. L'article sur le chiffrement explique comment.
+Le code PIN prouve que votre appareil a le droit d'entrer, et la connexion ne l'envoie jamais. Seule exception : scanner le QR code d'un hôte en version 0.8 ou antérieure avec un téléphone qui n'a pas l'application. L'article sur ce qui quitte votre réseau l'explique. Une fois un appareil associé, l'appareil et l'hôte se souviennent l'un de l'autre. L'ordinateur demande alors **Allow easy connect?** Répondez oui, et cet appareil se reconnecte désormais sans code PIN, même après un changement de code. Choisissez **Not now**, et il lui faudra le code PIN à chaque fois. L'article sur le chiffrement explique comment.
 
 ## Un nouveau code à chaque fois
 
@@ -85,7 +85,7 @@ Toute personne qui a le code PIN, ou une photo du QR code, peut associer un appa
 id: encryption
 group: Comment ça marche
 title: La connexion est-elle chiffrée ?
-summary: Oui, de bout en bout. Votre code PIN n'est jamais envoyé, et un enregistrement de la connexion ne permet pas de le retrouver.
+summary: Oui, de bout en bout. La connexion n'envoie jamais votre code PIN, et un enregistrement de la connexion ne permet pas de le retrouver.
 ---
 Oui. Dès que votre appareil atteint l'hôte, les deux effectuent un échange initial issu du Noise Protocol Framework, une conception publiée pour les connexions chiffrées. Tout ce qui suit passe dans le tunnel chiffré : l'image de l'écran, ainsi que vos frappes et votre texte.
 
@@ -134,7 +134,7 @@ Sur un réseau sans connexion Internet, rien de tout cela n'est envoyé, et Scre
 
 ## Scanner avec l'appareil photo du téléphone
 
-Le QR code de l'hôte est une adresse web. Si vous le scannez avec l'appareil photo du téléphone et que l'application n'est pas installée, le navigateur ouvre cette page, et l'adresse locale de l'hôte ainsi que son code PIN font partie de l'adresse que reçoit le site. Un mot de passe Wi-Fi, si le code en contient un, se trouve dans la partie de l'adresse que les navigateurs n'envoient jamais.
+Le QR code de l'hôte est une adresse web. Si vous le scannez avec l'appareil photo du téléphone et que l'application n'est pas installée, le navigateur ouvre cette page, et le site reçoit l'adresse locale de l'hôte. Si l'hôte est en version 0.8 ou antérieure, le site reçoit aussi le code PIN. À partir de la version suivante, le code PIN se trouve dans la partie de l'adresse que les navigateurs n'envoient jamais. Un mot de passe Wi-Fi, si le code en contient un, s'y est toujours trouvé.
 
 ---
 id: signing-in
@@ -157,7 +157,7 @@ Supprimer une machine enregistrée pendant la synchronisation la retire aussi de
 
 ## Ce qui ne l'est pas
 
-- **Le code PIN.** Il n'est jamais envoyé, même chiffré. L'application pour téléphone le garde sur le téléphone avec chaque machine enregistrée. Le client navigateur ne l'enregistre pas du tout. Ce qu'un appareil conserve après l'association, c'est sa propre clé et les clés des ordinateurs auxquels il est associé, pour se reconnecter sans code PIN. Elles restent sur l'appareil.
+- **Le code PIN.** Se connecter au compte et synchroniser ne l'envoient jamais, même chiffré. L'application pour téléphone le garde sur le téléphone avec chaque machine enregistrée. Le client navigateur ne l'enregistre pas du tout. Ce qu'un appareil conserve après l'association, c'est sa propre clé et les clés des ordinateurs auxquels il est associé, pour se reconnecter sans code PIN. Elles restent sur l'appareil.
 - Dans l'application pour téléphone, le mode choisi et le fait d'avoir masqué une machine restent sur le téléphone.
 - Tout ce qui concerne votre écran.
 

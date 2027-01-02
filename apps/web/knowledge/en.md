@@ -57,7 +57,7 @@ summary: It pairs a device with the host the first time. Allow easy connect, and
 ---
 A device needs the host's 4-digit PIN the first time it connects. Scanning the QR code fills it in for you.
 
-The PIN proves your device is allowed in, without ever being sent. Once a device has paired, it and the host remember each other. The computer then asks **Allow easy connect?** Say yes, and that device reconnects without the PIN from then on, even after the PIN changes. Say **Not now**, and it needs the PIN each time. The article on encryption explains how.
+The PIN proves your device is allowed in, and connecting never sends it. The one exception is scanning the QR code of a host of version 0.8 or earlier with a phone that doesn't have the app: see the article on what leaves your network. Once a device has paired, it and the host remember each other. The computer then asks **Allow easy connect?** Say yes, and that device reconnects without the PIN from then on, even after the PIN changes. Say **Not now**, and it needs the PIN each time. The article on encryption explains how.
 
 ## A new PIN each time
 
@@ -85,7 +85,7 @@ Anyone with the PIN, or a photo of the QR code, can pair a device and control th
 id: encryption
 group: How it works
 title: Is the connection encrypted?
-summary: Yes, end to end. Your PIN is never sent, and a recording of the connection cannot be used to work it out.
+summary: Yes, end to end. Connecting never sends your PIN, and a recording of the connection cannot be used to work it out.
 ---
 Yes. As soon as your device reaches the host, the two run a handshake from the Noise Protocol Framework, a published design for encrypted connections. Everything after it travels inside the encrypted tunnel: the picture of the screen, and your keystrokes and text.
 
@@ -134,7 +134,7 @@ On a network with no internet connection, none of this is sent, and Screens work
 
 ## Scanning with the phone's camera
 
-The host's QR code is a web address. If you scan it with the phone's own camera and the app is not installed, the browser opens that page, and the host's local address and PIN are part of the address the website receives. A Wi-Fi password, if the code carries one, sits in the part of the address that browsers never send.
+The host's QR code is a web address. If you scan it with the phone's own camera and the app is not installed, the browser opens that page, and the website receives the host's local address. If the host is version 0.8 or earlier, the website receives the PIN too. From the next version on, the PIN sits in the part of the address that browsers never send. A Wi-Fi password, if the code carries one, has always been in that part.
 
 ---
 id: signing-in
@@ -157,7 +157,7 @@ Deleting a saved machine while syncing removes it from your account too. Untick 
 
 ## What is not
 
-- **The PIN.** It is never sent, not even scrambled. The phone app keeps it on the phone with each saved machine. The browser client does not save it at all. What a device does keep after pairing is its own key and the keys of the computers it has paired with, so it can reconnect without the PIN. They stay on the device.
+- **The PIN.** Signing in and syncing never send it, not even scrambled. The phone app keeps it on the phone with each saved machine. The browser client does not save it at all. What a device does keep after pairing is its own key and the keys of the computers it has paired with, so it can reconnect without the PIN. They stay on the device.
 - In the phone app, the mode you chose and whether you hid a machine stay on the phone.
 - Anything about your screen.
 

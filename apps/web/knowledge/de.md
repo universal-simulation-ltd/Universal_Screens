@@ -57,7 +57,7 @@ summary: Sie koppelt ein Gerät beim ersten Mal mit dem Host. Erlaubst du die ei
 ---
 Ein Gerät braucht die 4-stellige PIN des Hosts, wenn es sich zum ersten Mal verbindet. Wenn du den QR-Code scannst, wird sie automatisch eingetragen.
 
-Die PIN beweist, dass dein Gerät hereindarf, ohne dass sie je gesendet wird. Ist ein Gerät gekoppelt, merken sich Gerät und Host einander. Der Computer fragt dann **Allow easy connect?** Sagst du Ja, verbindet sich dieses Gerät von da an ohne PIN wieder, auch wenn sich die PIN ändert. Mit **Not now** braucht es jedes Mal die PIN. Der Artikel zur Verschlüsselung erklärt, wie das funktioniert.
+Die PIN beweist, dass dein Gerät hereindarf, und beim Verbinden wird sie nie gesendet. Die einzige Ausnahme: Der QR-Code eines Hosts der Version 0.8 oder älter wird mit einem Handy gescannt, auf dem die App nicht installiert ist. Mehr dazu steht im Artikel darüber, was dein Netzwerk verlässt. Ist ein Gerät gekoppelt, merken sich Gerät und Host einander. Der Computer fragt dann **Allow easy connect?** Sagst du Ja, verbindet sich dieses Gerät von da an ohne PIN wieder, auch wenn sich die PIN ändert. Mit **Not now** braucht es jedes Mal die PIN. Der Artikel zur Verschlüsselung erklärt, wie das funktioniert.
 
 ## Jedes Mal eine neue PIN
 
@@ -85,7 +85,7 @@ Wer die PIN oder ein Foto des QR-Codes hat, kann ein Gerät koppeln und den Comp
 id: encryption
 group: So funktioniert es
 title: Ist die Verbindung verschlüsselt?
-summary: Ja, Ende-zu-Ende. Deine PIN wird nie gesendet, und aus einem Mitschnitt der Verbindung lässt sie sich nicht ermitteln.
+summary: Ja, Ende-zu-Ende. Beim Verbinden wird deine PIN nie gesendet, und aus einem Mitschnitt der Verbindung lässt sie sich nicht ermitteln.
 ---
 Ja. Sobald dein Gerät den Host erreicht, führen beide einen Handshake aus dem Noise Protocol Framework aus, einem veröffentlichten Entwurf für verschlüsselte Verbindungen. Alles danach läuft durch den verschlüsselten Tunnel: das Bild des Bildschirms sowie deine Tastenanschläge und Texte.
 
@@ -134,7 +134,7 @@ In einem Netzwerk ohne Internetverbindung wird nichts davon gesendet, und Screen
 
 ## Mit der Handykamera scannen
 
-Der QR-Code des Hosts ist eine Webadresse. Wenn du ihn mit der Kamera des Handys scannst und die App nicht installiert ist, öffnet der Browser diese Seite, und die lokale Adresse des Hosts sowie seine PIN sind Teil der Adresse, die die Website erhält. Ein WLAN-Passwort, falls der Code eines enthält, steht in dem Teil der Adresse, den Browser nie senden.
+Der QR-Code des Hosts ist eine Webadresse. Wenn du ihn mit der Kamera des Handys scannst und die App nicht installiert ist, öffnet der Browser diese Seite, und die Website erhält die lokale Adresse des Hosts. Bei einem Host der Version 0.8 oder älter erhält sie auch die PIN. Ab der nächsten Version steht die PIN in dem Teil der Adresse, den Browser nie senden. Ein WLAN-Passwort, falls der Code eines enthält, stand schon immer dort.
 
 ---
 id: signing-in
@@ -157,7 +157,7 @@ Wenn du einen gespeicherten Rechner bei eingeschalteter Synchronisierung löschs
 
 ## Was nicht
 
-- **Die PIN.** Sie wird nie gesendet, auch nicht verschlüsselt. Die Handy-App speichert sie mit jedem Rechner auf dem Handy. Der Browser-Client speichert sie überhaupt nicht. Was ein Gerät nach dem Koppeln behält, sind sein eigener Schlüssel und die Schlüssel der Computer, mit denen es gekoppelt ist, damit es sich ohne PIN wieder verbinden kann. Sie bleiben auf dem Gerät.
+- **Die PIN.** Beim Anmelden und Synchronisieren wird sie nie gesendet, auch nicht verschlüsselt. Die Handy-App speichert sie mit jedem Rechner auf dem Handy. Der Browser-Client speichert sie überhaupt nicht. Was ein Gerät nach dem Koppeln behält, sind sein eigener Schlüssel und die Schlüssel der Computer, mit denen es gekoppelt ist, damit es sich ohne PIN wieder verbinden kann. Sie bleiben auf dem Gerät.
 - In der Handy-App bleiben der gewählte Modus und die Frage, ob du einen Rechner ausgeblendet hast, auf dem Handy.
 - Alles, was deinen Bildschirm betrifft.
 

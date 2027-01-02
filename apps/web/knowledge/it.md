@@ -57,7 +57,7 @@ summary: Associa un dispositivo all'host la prima volta. Consenti la connessione
 ---
 Un dispositivo ha bisogno del PIN di 4 cifre dell'host la prima volta che si collega. Scansionando il codice QR viene inserito per te.
 
-Il PIN dimostra che il tuo dispositivo può entrare, senza essere mai inviato. Una volta associato un dispositivo, il dispositivo e l'host si ricordano a vicenda. Il computer chiede allora **Allow easy connect?** Se rispondi sì, da quel momento quel dispositivo si ricollega senza PIN, anche dopo che il PIN cambia. Se scegli **Not now**, gli servirà il PIN ogni volta. L'articolo sulla cifratura spiega come.
+Il PIN dimostra che il tuo dispositivo può entrare, e la connessione non lo invia mai. L'unica eccezione è scansionare il codice QR di un host della versione 0.8 o precedente con un telefono che non ha l'app: lo spiega l'articolo su cosa esce dalla tua rete. Una volta associato un dispositivo, il dispositivo e l'host si ricordano a vicenda. Il computer chiede allora **Allow easy connect?** Se rispondi sì, da quel momento quel dispositivo si ricollega senza PIN, anche dopo che il PIN cambia. Se scegli **Not now**, gli servirà il PIN ogni volta. L'articolo sulla cifratura spiega come.
 
 ## Un PIN nuovo ogni volta
 
@@ -85,7 +85,7 @@ Chiunque abbia il PIN, o una foto del codice QR, può associare un dispositivo e
 id: encryption
 group: Come funziona
 title: La connessione è cifrata?
-summary: Sì, end-to-end. Il tuo PIN non viene mai inviato, e una registrazione della connessione non permette di ricavarlo.
+summary: Sì, end-to-end. La connessione non invia mai il tuo PIN, e una registrazione della connessione non permette di ricavarlo.
 ---
 Sì. Appena il tuo dispositivo raggiunge l'host, i due eseguono uno scambio iniziale del Noise Protocol Framework, un progetto pubblico per connessioni cifrate. Tutto ciò che segue viaggia nel tunnel cifrato: l'immagine dello schermo, e i tasti premuti e il testo.
 
@@ -134,7 +134,7 @@ Su una rete senza connessione a Internet non viene inviato nulla di tutto questo
 
 ## Scansione con la fotocamera del telefono
 
-Il codice QR dell'host è un indirizzo web. Se lo scansioni con la fotocamera del telefono e l'app non è installata, il browser apre quella pagina, e l'indirizzo locale dell'host e il suo PIN fanno parte dell'indirizzo che riceve il sito. Una password Wi-Fi, se il codice ne contiene una, si trova nella parte dell'indirizzo che i browser non inviano mai.
+Il codice QR dell'host è un indirizzo web. Se lo scansioni con la fotocamera del telefono e l'app non è installata, il browser apre quella pagina, e il sito riceve l'indirizzo locale dell'host. Se l'host è della versione 0.8 o precedente, il sito riceve anche il PIN. Dalla versione successiva, il PIN si trova nella parte dell'indirizzo che i browser non inviano mai. Una password Wi-Fi, se il codice ne contiene una, è sempre stata in quella parte.
 
 ---
 id: signing-in
@@ -157,7 +157,7 @@ Se elimini un computer salvato mentre la sincronizzazione è attiva, viene tolto
 
 ## Cosa no
 
-- **Il PIN.** Non viene mai inviato, nemmeno cifrato. L'app per il telefono lo tiene sul telefono insieme a ogni computer salvato. Il client browser non lo salva affatto. Quello che un dispositivo conserva dopo l'associazione è la sua chiave e le chiavi dei computer a cui è associato, per ricollegarsi senza PIN. Restano sul dispositivo.
+- **Il PIN.** L'accesso e la sincronizzazione non lo inviano mai, nemmeno cifrato. L'app per il telefono lo tiene sul telefono insieme a ogni computer salvato. Il client browser non lo salva affatto. Quello che un dispositivo conserva dopo l'associazione è la sua chiave e le chiavi dei computer a cui è associato, per ricollegarsi senza PIN. Restano sul dispositivo.
 - Nell'app per il telefono, la modalità scelta e il fatto di aver nascosto un computer restano sul telefono.
 - Niente che riguardi il tuo schermo.
 

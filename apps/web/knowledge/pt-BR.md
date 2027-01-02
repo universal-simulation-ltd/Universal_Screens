@@ -57,7 +57,7 @@ summary: Ele pareia um dispositivo com o host na primeira vez. Permita a conexã
 ---
 Um dispositivo precisa do PIN de 4 dígitos do host na primeira vez que se conecta. Ao escanear o QR code, ele é preenchido para você.
 
-O PIN prova que seu dispositivo pode entrar, sem nunca ser enviado. Depois que um dispositivo é pareado, ele e o host se lembram um do outro. O computador pergunta então **Allow easy connect?** Diga sim, e esse dispositivo passa a se reconectar sem o PIN, mesmo depois que o PIN muda. Escolha **Not now**, e ele vai precisar do PIN toda vez. O artigo sobre criptografia explica como.
+O PIN prova que seu dispositivo pode entrar, e a conexão nunca o envia. A única exceção é escanear o QR code de um host da versão 0.8 ou anterior com um celular que não tem o app: veja o artigo sobre o que sai da sua rede. Depois que um dispositivo é pareado, ele e o host se lembram um do outro. O computador pergunta então **Allow easy connect?** Diga sim, e esse dispositivo passa a se reconectar sem o PIN, mesmo depois que o PIN muda. Escolha **Not now**, e ele vai precisar do PIN toda vez. O artigo sobre criptografia explica como.
 
 ## Um PIN novo a cada vez
 
@@ -85,7 +85,7 @@ Qualquer pessoa com o PIN, ou com uma foto do QR code, pode parear um dispositiv
 id: encryption
 group: Como funciona
 title: A conexão é criptografada?
-summary: Sim, de ponta a ponta. Seu PIN nunca é enviado, e uma gravação da conexão não serve para descobri-lo.
+summary: Sim, de ponta a ponta. A conexão nunca envia seu PIN, e uma gravação da conexão não serve para descobri-lo.
 ---
 Sim. Assim que seu dispositivo chega ao host, os dois fazem um handshake do Noise Protocol Framework, um projeto publicado para conexões criptografadas. Tudo o que vem depois passa por dentro do túnel criptografado: a imagem da tela, e as teclas e o texto que você digita.
 
@@ -134,7 +134,7 @@ Em uma rede sem conexão com a internet, nada disso é enviado, e o Screens func
 
 ## Escaneando com a câmera do celular
 
-O QR code do host é um endereço web. Se você o escanear com a câmera do celular e o app não estiver instalado, o navegador abre essa página, e o endereço local do host e o PIN fazem parte do endereço que o site recebe. Uma senha de Wi-Fi, se o código tiver uma, fica na parte do endereço que os navegadores nunca enviam.
+O QR code do host é um endereço web. Se você o escanear com a câmera do celular e o app não estiver instalado, o navegador abre essa página, e o site recebe o endereço local do host. Se o host for da versão 0.8 ou anterior, o site também recebe o PIN. A partir da versão seguinte, o PIN fica na parte do endereço que os navegadores nunca enviam. Uma senha de Wi-Fi, se o código tiver uma, sempre ficou nessa parte.
 
 ---
 id: signing-in
@@ -157,7 +157,7 @@ Excluir uma máquina salva com a sincronização ativada também a remove da sua
 
 ## O que não é
 
-- **O PIN.** Ele nunca é enviado, nem mesmo embaralhado. O app para celular o guarda no celular junto com cada máquina salva. O cliente no navegador não o salva de jeito nenhum. O que um dispositivo guarda depois do pareamento é a sua própria chave e as chaves dos computadores com que foi pareado, para se reconectar sem o PIN. Elas ficam no dispositivo.
+- **O PIN.** Entrar na conta e sincronizar nunca o enviam, nem mesmo embaralhado. O app para celular o guarda no celular junto com cada máquina salva. O cliente no navegador não o salva de jeito nenhum. O que um dispositivo guarda depois do pareamento é a sua própria chave e as chaves dos computadores com que foi pareado, para se reconectar sem o PIN. Elas ficam no dispositivo.
 - No app para celular, o modo escolhido e se você ocultou uma máquina ficam no celular.
 - Qualquer coisa sobre a sua tela.
 

@@ -57,7 +57,7 @@ summary: Emparelha um dispositivo com o anfitrião da primeira vez. Permita a li
 ---
 Um dispositivo precisa do PIN de 4 dígitos do anfitrião da primeira vez que se liga. Ao ler o código QR, é preenchido automaticamente.
 
-O PIN prova que o seu dispositivo pode entrar, sem nunca ser enviado. Depois de um dispositivo ser emparelhado, o dispositivo e o anfitrião lembram-se um do outro. O computador pergunta então **Allow easy connect?** Se disser que sim, esse dispositivo passa a ligar-se sem o PIN, mesmo depois de o PIN mudar. Se escolher **Not now**, vai precisar do PIN de cada vez. O artigo sobre a encriptação explica como.
+O PIN prova que o seu dispositivo pode entrar, e a ligação nunca o envia. A única exceção é ler o código QR de um anfitrião da versão 0.8 ou anterior com um telemóvel que não tem a app: veja o artigo sobre o que sai da sua rede. Depois de um dispositivo ser emparelhado, o dispositivo e o anfitrião lembram-se um do outro. O computador pergunta então **Allow easy connect?** Se disser que sim, esse dispositivo passa a ligar-se sem o PIN, mesmo depois de o PIN mudar. Se escolher **Not now**, vai precisar do PIN de cada vez. O artigo sobre a encriptação explica como.
 
 ## Um PIN novo de cada vez
 
@@ -85,7 +85,7 @@ Qualquer pessoa com o PIN, ou com uma fotografia do código QR, pode emparelhar 
 id: encryption
 group: Como funciona
 title: A ligação é encriptada?
-summary: Sim, ponto a ponto. O seu PIN nunca é enviado, e uma gravação da ligação não serve para o descobrir.
+summary: Sim, ponto a ponto. A ligação nunca envia o seu PIN, e uma gravação da ligação não serve para o descobrir.
 ---
 Sim. Assim que o seu dispositivo chega ao anfitrião, os dois fazem um handshake do Noise Protocol Framework, um desenho publicado para ligações encriptadas. Tudo o que vem a seguir segue dentro do túnel encriptado: a imagem do ecrã, e as teclas e o texto que escreve.
 
@@ -134,7 +134,7 @@ Numa rede sem ligação à internet, nada disto é enviado, e o Screens funciona
 
 ## Ler com a câmara do telemóvel
 
-O código QR do anfitrião é um endereço web. Se o ler com a câmara do telemóvel e a app não estiver instalada, o browser abre essa página, e o endereço local do anfitrião e o PIN fazem parte do endereço que o site recebe. Uma palavra-passe de Wi-Fi, se o código tiver uma, fica na parte do endereço que os browsers nunca enviam.
+O código QR do anfitrião é um endereço web. Se o ler com a câmara do telemóvel e a app não estiver instalada, o browser abre essa página, e o site recebe o endereço local do anfitrião. Se o anfitrião for da versão 0.8 ou anterior, o site recebe também o PIN. A partir da versão seguinte, o PIN fica na parte do endereço que os browsers nunca enviam. Uma palavra-passe de Wi-Fi, se o código tiver uma, sempre ficou nessa parte.
 
 ---
 id: signing-in
@@ -157,7 +157,7 @@ Eliminar uma máquina guardada com a sincronização ativada remove-a também da
 
 ## O que não é
 
-- **O PIN.** Nunca é enviado, nem sequer baralhado. A app para telemóvel guarda-o no telemóvel com cada máquina. O cliente no browser não o guarda de todo. O que um dispositivo guarda depois do emparelhamento é a sua própria chave e as chaves dos computadores com que se emparelhou, para voltar a ligar-se sem o PIN. Ficam no dispositivo.
+- **O PIN.** Iniciar sessão e sincronizar nunca o enviam, nem sequer baralhado. A app para telemóvel guarda-o no telemóvel com cada máquina. O cliente no browser não o guarda de todo. O que um dispositivo guarda depois do emparelhamento é a sua própria chave e as chaves dos computadores com que se emparelhou, para voltar a ligar-se sem o PIN. Ficam no dispositivo.
 - Na app para telemóvel, o modo escolhido e o facto de ter ocultado uma máquina ficam no telemóvel.
 - Nada sobre o seu ecrã.
 

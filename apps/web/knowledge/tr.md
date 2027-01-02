@@ -57,7 +57,7 @@ summary: Bir cihazı ilk seferde ana bilgisayarla eşleştirir. Kolay bağlantı
 ---
 Bir cihaz ilk kez bağlanırken ana bilgisayarın 4 haneli PIN'ine ihtiyaç duyar. QR kodunu taradığınızda PIN sizin için doldurulur.
 
-PIN, cihazınızın içeri girebileceğini hiç gönderilmeden kanıtlar. Bir cihaz eşleştikten sonra cihaz ve ana bilgisayar birbirini hatırlar. Ardından bilgisayar **Allow easy connect?** diye sorar. Evet derseniz o cihaz bundan sonra, PIN değişse bile PIN olmadan yeniden bağlanır. **Not now** derseniz her seferinde PIN gerekir. Şifreleme hakkındaki makale bunun nasıl olduğunu açıklar.
+PIN, cihazınızın içeri girebileceğini kanıtlar ve bağlanırken hiçbir zaman gönderilmez. Tek istisna, 0.8 veya daha eski sürümdeki bir ana bilgisayarın QR kodunu, uygulamanın yüklü olmadığı bir telefonla taramaktır: ağınızın dışına ne çıktığını anlatan makaleye bakın. Bir cihaz eşleştikten sonra cihaz ve ana bilgisayar birbirini hatırlar. Ardından bilgisayar **Allow easy connect?** diye sorar. Evet derseniz o cihaz bundan sonra, PIN değişse bile PIN olmadan yeniden bağlanır. **Not now** derseniz her seferinde PIN gerekir. Şifreleme hakkındaki makale bunun nasıl olduğunu açıklar.
 
 ## Her seferinde yeni bir PIN
 
@@ -85,7 +85,7 @@ PIN'e ya da QR kodunun bir fotoğrafına sahip olan herkes bir cihaz eşleştiri
 id: encryption
 group: Nasıl çalışır
 title: Bağlantı şifreli mi?
-summary: Evet, uçtan uca. PIN'iniz hiçbir zaman gönderilmez ve bağlantının bir kaydından bulunamaz.
+summary: Evet, uçtan uca. Bağlanırken PIN'iniz hiçbir zaman gönderilmez ve bağlantının bir kaydından bulunamaz.
 ---
 Evet. Cihazınız ana bilgisayara ulaşır ulaşmaz ikisi, şifreli bağlantılar için yayımlanmış bir tasarım olan Noise Protocol Framework'ten bir el sıkışma yürütür. Sonrasındaki her şey şifreli tünelin içinde gider: ekranın görüntüsü, tuş vuruşlarınız ve metinleriniz.
 
@@ -134,7 +134,7 @@ Ekranınız hiçbir zaman UNI·SIM'e yüklenmez. Kendi ağınızda, ana bilgisay
 
 ## Telefonun kamerasıyla taramak
 
-Ana bilgisayarın QR kodu bir web adresidir. Kodu telefonun kendi kamerasıyla tararsanız ve uygulama yüklü değilse, tarayıcı o sayfayı açar; ana bilgisayarın yerel adresi ve PIN'i web sitesinin aldığı adresin parçası olur. Kod bir Wi-Fi şifresi içeriyorsa, bu şifre adresin tarayıcıların hiçbir zaman göndermediği kısmında durur.
+Ana bilgisayarın QR kodu bir web adresidir. Kodu telefonun kendi kamerasıyla tararsanız ve uygulama yüklü değilse, tarayıcı o sayfayı açar; web sitesi ana bilgisayarın yerel adresini alır. Ana bilgisayar 0.8 veya daha eski sürümdeyse web sitesi PIN'i de alır. Sonraki sürümden itibaren PIN, adresin tarayıcıların hiçbir zaman göndermediği kısmında durur. Kod bir Wi-Fi şifresi içeriyorsa, bu şifre zaten hep o kısımda durmuştur.
 
 ---
 id: signing-in
@@ -157,7 +157,7 @@ Eşitleme açıkken kayıtlı bir makineyi silmek, onu hesabınızdan da kaldır
 
 ## Neler eşitlenmez
 
-- **PIN.** Hiçbir zaman gönderilmez, şifrelenmiş hâlde bile. Telefon uygulaması onu her kayıtlı makineyle birlikte telefonda tutar. Tarayıcı istemcisi ise onu hiç kaydetmez. Bir cihazın eşleştirmeden sonra sakladığı şey kendi anahtarı ve eşleştiği bilgisayarların anahtarlarıdır; böylece PIN olmadan yeniden bağlanabilir. Bunlar cihazda kalır.
+- **PIN.** Oturum açmak ve eşitlemek onu hiçbir zaman göndermez, şifrelenmiş hâlde bile. Telefon uygulaması onu her kayıtlı makineyle birlikte telefonda tutar. Tarayıcı istemcisi ise onu hiç kaydetmez. Bir cihazın eşleştirmeden sonra sakladığı şey kendi anahtarı ve eşleştiği bilgisayarların anahtarlarıdır; böylece PIN olmadan yeniden bağlanabilir. Bunlar cihazda kalır.
 - Telefon uygulamasında seçtiğiniz mod ve bir makineyi gizleyip gizlemediğiniz telefonda kalır.
 - Ekranınızla ilgili hiçbir şey.
 

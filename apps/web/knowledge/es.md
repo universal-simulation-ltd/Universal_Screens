@@ -57,7 +57,7 @@ summary: Vincula un dispositivo con el host la primera vez. Permite la conexión
 ---
 Un dispositivo necesita el PIN de 4 dígitos del host la primera vez que se conecta. Al escanear el código QR, se rellena solo.
 
-El PIN demuestra que tu dispositivo puede entrar, sin enviarse nunca. Una vez vinculado un dispositivo, el dispositivo y el host se recuerdan mutuamente. El ordenador pregunta entonces **Allow easy connect?** Si dices que sí, ese dispositivo vuelve a conectarse sin el PIN a partir de entonces, aunque el PIN cambie. Si eliges **Not now**, necesitará el PIN cada vez. El artículo sobre el cifrado explica cómo.
+El PIN demuestra que tu dispositivo puede entrar, y al conectar nunca se envía. La única excepción es escanear el código QR de un host de la versión 0.8 o anterior con un teléfono que no tiene la aplicación: lo explica el artículo sobre lo que sale de tu red. Una vez vinculado un dispositivo, el dispositivo y el host se recuerdan mutuamente. El ordenador pregunta entonces **Allow easy connect?** Si dices que sí, ese dispositivo vuelve a conectarse sin el PIN a partir de entonces, aunque el PIN cambie. Si eliges **Not now**, necesitará el PIN cada vez. El artículo sobre el cifrado explica cómo.
 
 ## Un PIN nuevo cada vez
 
@@ -85,7 +85,7 @@ Cualquiera que tenga el PIN, o una foto del código QR, puede vincular un dispos
 id: encryption
 group: Cómo funciona
 title: ¿Está cifrada la conexión?
-summary: Sí, de extremo a extremo. Tu PIN nunca se envía, y una grabación de la conexión no sirve para averiguarlo.
+summary: Sí, de extremo a extremo. Al conectar, tu PIN nunca se envía, y una grabación de la conexión no sirve para averiguarlo.
 ---
 Sí. En cuanto tu dispositivo llega al host, ambos realizan un intercambio inicial del Noise Protocol Framework, un diseño publicado para conexiones cifradas. Todo lo que viene después viaja dentro del túnel cifrado: la imagen de la pantalla, y tus pulsaciones de teclas y el texto.
 
@@ -134,7 +134,7 @@ En una red sin conexión a Internet no se envía nada de esto, y Screens funcion
 
 ## Escanear con la cámara del teléfono
 
-El código QR del host es una dirección web. Si lo escaneas con la cámara del propio teléfono y la aplicación no está instalada, el navegador abre esa página, y la dirección local del host y su PIN forman parte de la dirección que recibe el sitio web. Si el código incluye una contraseña Wi-Fi, esta va en la parte de la dirección que los navegadores nunca envían.
+El código QR del host es una dirección web. Si lo escaneas con la cámara del propio teléfono y la aplicación no está instalada, el navegador abre esa página, y el sitio web recibe la dirección local del host. Si el host es de la versión 0.8 o anterior, también recibe el PIN. A partir de la versión siguiente, el PIN va en la parte de la dirección que los navegadores nunca envían. Una contraseña Wi-Fi, si el código la incluye, siempre ha ido en esa parte.
 
 ---
 id: signing-in
@@ -157,7 +157,7 @@ Si eliminas un equipo guardado con la sincronización activada, también se elim
 
 ## Qué no
 
-- **El PIN.** Nunca se envía, ni siquiera cifrado. La aplicación para el teléfono lo guarda en el teléfono con cada equipo. El cliente de navegador no lo guarda en absoluto. Lo que un dispositivo sí conserva tras la vinculación es su propia clave y las claves de los ordenadores con los que se ha vinculado, para volver a conectarse sin el PIN. Se quedan en el dispositivo.
+- **El PIN.** Al iniciar sesión y sincronizar nunca se envía, ni siquiera cifrado. La aplicación para el teléfono lo guarda en el teléfono con cada equipo. El cliente de navegador no lo guarda en absoluto. Lo que un dispositivo sí conserva tras la vinculación es su propia clave y las claves de los ordenadores con los que se ha vinculado, para volver a conectarse sin el PIN. Se quedan en el dispositivo.
 - En la aplicación para el teléfono, el modo elegido y si ocultaste un equipo se quedan en el teléfono.
 - Nada sobre tu pantalla.
 

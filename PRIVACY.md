@@ -10,8 +10,9 @@ The short version: **your screen goes only to the device you paired with,
 encrypted end to end with your PIN.** Out of the box, Screens sends UNI·SIM
 nothing about you. The browser client adds one to an anonymous daily open
 count, with no identifier, as every suite web app does; the phone apps and the
-desktop hosts count nothing. One extra can send something, and it is off until
-you switch it on.
+desktop hosts count nothing. Scanning the computer's QR code with a phone that
+doesn't have the app opens our website, which is explained below. One extra can
+send something, and it is off until you switch it on.
 
 ---
 
@@ -28,10 +29,18 @@ directly over your network:
 | The host's announcement (its name and port), so nearby devices can list it | your local network only | [`crates/discovery`](crates/discovery) |
 | The name you gave your phone, shown on the host | the host only | [`crates/protocol`](crates/protocol) |
 
-**The PIN is never sent anywhere**, not even scrambled: it is the key both ends
-already know. After pairing, each device keeps its own key and the keys of the
-devices it paired with, so it can reconnect without the PIN. Those keys stay on
-the device.
+**Connecting never sends the PIN**, not even scrambled: it is the key both ends
+already know.
+
+**One exception: scanning the QR code with a phone that doesn't have the app.**
+The QR code on the computer is a web address, so that phone opens our website.
+In version 0.8 and earlier the PIN is part of that address, so our server
+receives the PIN and the computer's local network address. The next version
+stops sending the PIN: it moves to the part of the address that browsers keep to
+themselves. The local network address is still sent.
+
+After pairing, each device keeps its own key and the keys of the devices it
+paired with, so it can reconnect without the PIN. Those keys stay on the device.
 
 **Saved computers stay on your device.** The phone apps and the browser client
 remember the computers you connected to (address, name, operating system and
