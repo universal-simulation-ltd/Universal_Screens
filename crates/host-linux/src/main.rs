@@ -21,6 +21,7 @@
 //! Linux-only (uses uinput); will not compile on other platforms.
 
 mod awake;
+mod background;
 mod capture;
 mod discovery;
 mod firewall;

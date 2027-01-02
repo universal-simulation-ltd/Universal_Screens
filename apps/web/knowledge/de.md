@@ -71,7 +71,7 @@ Geräte mit einfacher Verbindung verbinden sich ohnehin ohne PIN wieder. Eine ei
 
 **Actions ▸ Paired devices** auf einem Mac oder Windows-PC, unter Linux unter **Settings**, listet die Geräte auf, die mit dem Computer gekoppelt sind. Ein Häkchen bedeutet einfache Verbindung: Entfernst du das Häkchen bei einem Gerät, braucht es wieder die PIN. **Forget all paired devices** sorgt dafür, dass jedes von ihnen die PIN wieder eingeben muss. Tu das, wenn ein gekoppeltes Handy oder ein gekoppelter Computer verloren geht oder nicht mehr dir gehört. Jedes Mal, wenn sich ein Gerät per einfacher Verbindung verbindet, zeigt der Computer das in seinem Fenster an, auf einem Mac oder Windows-PC zusätzlich als Mitteilung. Klicke auf **Manage paired devices** oder auf die Mitteilung, um diese Liste zu öffnen.
 
-Solange ein Gerät die einfache Verbindung hat, läuft der Host auf einem Mac oder Windows-PC weiter, wenn du das Fenster schließt (im Dock auf einem Mac, minimiert in der Taskleiste unter Windows), und er startet, wenn du dich am Computer anmeldest, damit sich dein Handy jederzeit verbinden kann. Zwei Schalter unter **Paired devices** schalten beides jeweils aus. Unter Linux beendet sich der Host weiterhin, wenn du sein Fenster schließt.
+Solange ein Gerät die einfache Verbindung hat, läuft der Host auf einem Mac oder Windows-PC weiter, wenn du das Fenster schließt (im Dock auf einem Mac, minimiert in der Taskleiste unter Windows), und er startet, wenn du dich am Computer anmeldest, damit sich dein Handy jederzeit verbinden kann. Zwei Schalter unter **Paired devices** schalten beides jeweils aus. Unter Linux ist es genauso, mit minimiertem Fenster.
 
 ## Falsche Eingaben
 

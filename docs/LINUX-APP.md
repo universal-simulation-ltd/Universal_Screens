@@ -68,6 +68,27 @@ The connection is encrypted, and paired over the PIN (SPAKE2, then Noise), exact
 on the other two hosts — see the Security section of the main
 [README](../README.md).
 
+## Closing the window, and starting at sign-in
+
+While a paired device has **easy connect**, closing the window minimises it and
+the host goes on serving, and the host starts, minimised, when you sign in. Two
+switches under **Actions ▸ Paired devices** turn each of those off. With no easy
+connect device, closing the window quits.
+
+- **To get the window back,** use the dock or taskbar, or open the app again: it
+  runs one copy at a time. On Wayland an app may not raise its own window, so
+  the desktop may show a notification or a highlight instead.
+- **To quit,** close the window again from the dock or taskbar while it is
+  minimised, or tick "Quit when this window is closed".
+- **Starting at sign-in** is an autostart entry,
+  `~/.config/autostart/universal-screens.desktop`, holding the AppImage's path.
+  If you move the AppImage, open it once from its new place. Only an AppImage
+  writes it, never a `cargo run` build.
+
+⚠️ Checked in a container with a virtual X screen and a small window manager
+(Openbox), with the AppImage's environment imitated. Not yet run from a real
+AppImage, on a real Linux desktop, or on Wayland.
+
 ## If the phone can't reach the host
 
 Most desktop Linux needs nothing: Ubuntu ships ufw *inactive*, and Debian and

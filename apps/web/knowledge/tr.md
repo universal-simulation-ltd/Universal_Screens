@@ -71,7 +71,7 @@ Kolay bağlantısı olan cihazlar zaten PIN olmadan yeniden bağlanır. Kendi PI
 
 Mac ya da Windows PC'de **Actions ▸ Paired devices**, Linux'ta ise **Settings** altındaki aynı seçenek, bilgisayarla eşleşmiş cihazları listeler. Onay işareti kolay bağlantı anlamına gelir: bir cihazın işaretini kaldırırsanız yeniden PIN gerekir. **Forget all paired devices**, bu cihazların hepsinin PIN'i yeniden girmesini gerektirir. Eşleşmiş bir telefon ya da bilgisayar kaybolursa veya artık sizin değilse bunu yapın. Bir cihaz her kolay bağlantıyla bağlandığında bilgisayar bunu penceresinde, Mac ya da Windows PC'de ayrıca bir bildirimle gösterir. Bu listeyi açmak için **Manage paired devices** düğmesine ya da bildirime tıklayın.
 
-Bir cihazın kolay bağlantısı olduğu sürece, Mac ya da Windows PC'de pencereyi kapatmak ana bilgisayarı çalışır durumda tutar (Mac'te Dock'ta, Windows'ta görev çubuğuna küçültülmüş olarak) ve bilgisayarda oturum açtığınızda başlar; böylece telefonunuz her an bağlanabilir. **Paired devices** altındaki iki anahtar bunların her birini kapatır. Linux'ta ana bilgisayar, penceresini kapattığınızda yine durur.
+Bir cihazın kolay bağlantısı olduğu sürece, Mac ya da Windows PC'de pencereyi kapatmak ana bilgisayarı çalışır durumda tutar (Mac'te Dock'ta, Windows'ta görev çubuğuna küçültülmüş olarak) ve bilgisayarda oturum açtığınızda başlar; böylece telefonunuz her an bağlanabilir. **Paired devices** altındaki iki anahtar bunların her birini kapatır. Linux'ta da aynıdır, pencere küçültülmüş olarak.
 
 ## Yanlış denemeler
 

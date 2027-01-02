@@ -30,17 +30,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use eframe::egui;
 
 use extender_host_ui::{
-    about_panel, startup_pin, OwnPinChange, OwnPinEditor, OWN_PIN_KEY,
+    about_panel, easy_connect_in_use, startup_pin, BackgroundPrefs, OwnPinChange, OwnPinEditor, BACKGROUND_KEY,
+    OWN_PIN_KEY,
 };
 
 use crate::inject::{self, UinputStatus};
 use extender_host_ui::look::{self, Icon, Rank};
-use crate::{capture, firewall, wifi, HostEvent};
+use crate::{background, capture, firewall, wifi, HostEvent};
 
 /// Default listen port; the first free one at or after it is used.
 const BASE_PORT: u16 = 9000;
@@ -48,8 +49,17 @@ const OPENSOURCE_URL: &str = "https://opensource.unisim.co.uk/screens";
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// This platform's installer, picked out of the update feed.
 const EXT: &str = ".AppImage";
+/// How often to look for the network while there is no address to show.
+const NETWORK_RETRY: Duration = Duration::from_secs(5);
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
+    // Started at sign-in for easy connect: serve, minimised.
+    let in_background = extender_host_ui::started_in_background();
+    // One copy at a time: a second launch brings the first one's window back.
+    let later_copies = match background::claim(in_background) {
+        background::Claim::First(listener) => listener,
+        background::Claim::AlreadyRunning => return Ok(()),
+    };
     let mut viewport = egui::ViewportBuilder::default()
         .with_inner_size([440.0, 760.0])
         // A floor under the size eframe restores: a window saved while minimised
@@ -63,7 +73,21 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     eframe::run_native(
         "Universal Screens Host",
         options,
-        Box::new(|cc| Ok(Box::new(HostApp::new(cc)))),
+        Box::new(move |cc| {
+            let mut app = HostApp::new(cc);
+            if let Some(listener) = later_copies {
+                let ctx = cc.egui_ctx.clone();
+                background::on_second_copy(listener, move || background::show_window(&ctx));
+            }
+            // Keep the sign-in entry in step: the app may have moved, or easy
+            // connect been switched off while it was not running.
+            app.sync_sign_in();
+            if in_background {
+                app.start(&cc.egui_ctx);
+                app.minimise_soon = true;
+            }
+            Ok(Box::new(app))
+        }),
     )
     .map_err(|e| e.to_string().into())
 }
@@ -124,6 +148,17 @@ struct HostApp {
     /// Whether "Use my own PIN" is open in the Actions menu. Parts open on a
     /// click, never a hover.
     own_pin_open: bool,
+    /// Whether closing the window keeps the host running, and it starts at
+    /// sign-in, while a device has easy connect (host-ui's `background`).
+    background: BackgroundPrefs,
+    /// Started at sign-in: minimise once the window exists. eframe shows it
+    /// after its first frame, so a request made before that is lost.
+    minimise_soon: bool,
+    /// Since when the host has been waiting minimised; `None` once the window
+    /// is back in use.
+    waiting_since: Option<Instant>,
+    /// When the network was last looked for, while there is no address.
+    network_checked: Instant,
 }
 
 impl HostApp {
@@ -162,6 +197,10 @@ impl HostApp {
             update: extender_host_ui::UpdateNotice::default(),
             tune_about_open: false,
             own_pin_open: false,
+            background: storage.and_then(|s| eframe::get_value(s, BACKGROUND_KEY)).unwrap_or_default(),
+            minimise_soon: false,
+            waiting_since: None,
+            network_checked: Instant::now(),
         }
     }
 
@@ -210,6 +249,59 @@ impl HostApp {
 
         self.running = true;
         self.status = "Waiting for a client…".to_owned();
+    }
+
+    /// Started at sign-in, the host can be up before the Wi-Fi is. Until there
+    /// is an address, look again every few seconds, and advertise once it comes.
+    fn watch_network(&mut self) {
+        if !self.running || self.ip.is_some() || self.network_checked.elapsed() < NETWORK_RETRY {
+            return;
+        }
+        self.network_checked = Instant::now();
+        self.ip = best_lan_ip();
+        if self.ip.is_some() {
+            self.wifi = wifi::current_wifi();
+            if let Some(ad) = self.mdns_ad.take() {
+                ad.shutdown();
+            }
+            self.mdns_ad = crate::discovery::advertise_mdns(&crate::host_name(), self.port).ok();
+        }
+    }
+
+    /// Start at sign-in exactly when a device has easy connect and that has
+    /// not been switched off. Called at start and after every change.
+    fn sync_sign_in(&self) {
+        let wanted = self.background.start_at_sign_in(easy_connect_in_use());
+        if let Err(e) = background::set_start_at_sign_in(wanted) {
+            eprintln!("could not change starting at sign-in ({e})");
+        }
+    }
+
+    fn minimise(&mut self, ctx: &egui::Context) {
+        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+        self.waiting_since = Some(Instant::now());
+    }
+
+    /// Closing the window keeps the host running, minimised, while a device has
+    /// easy connect (and it is serving); otherwise it quits as before. Closed
+    /// again while it waits, it quits. The grace period lets the window lose the
+    /// focus first.
+    fn watch_window(&mut self, ctx: &egui::Context) {
+        let (closing, focused) = ctx.input(|i| (i.viewport().close_requested(), i.viewport().focused == Some(true)));
+        if focused && self.waiting_since.is_some_and(|t| t.elapsed() > Duration::from_millis(600)) {
+            self.waiting_since = None;
+        }
+        if closing
+            && self.waiting_since.is_none()
+            && self.running
+            && self.background.keep_running(easy_connect_in_use())
+        {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.minimise(ctx);
+        } else if self.minimise_soon && ctx.cumulative_pass_nr() > 0 {
+            self.minimise_soon = false;
+            self.minimise(ctx);
+        }
     }
 
     /// Apply a change from the "Use my own PIN" editor. The PIN is fixed for the
@@ -262,6 +354,7 @@ impl eframe::App for HostApp {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         eframe::set_value(storage, "dark_mode", &self.dark_mode);
         eframe::set_value(storage, OWN_PIN_KEY, &self.own_pin);
+        eframe::set_value(storage, BACKGROUND_KEY, &self.background);
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
@@ -283,12 +376,18 @@ impl eframe::App for HostApp {
         // the mouse.
         ctx.request_repaint_after(Duration::from_secs(1));
 
+        self.watch_window(ctx);
+        self.watch_network();
+
         // "Allow easy connect?" for a device that just paired with the code.
-        // This host does not keep running with its window closed (host-ui's
-        // `background`), so it says so.
-        let _ = extender_host_ui::show_easy_connect_question(ctx, "from anywhere on your network while this window is open");
+        if extender_host_ui::show_easy_connect_question(ctx, "from anywhere on your network, even when this window is closed").is_some() {
+            self.sync_sign_in();
+        }
         // "Easy connect was used", and the Paired devices window it opens.
-        let _ = extender_host_ui::show_easy_connect_notice(ctx, &mut self.paired_panel, |_, _| false);
+        let background = &mut self.background;
+        if extender_host_ui::show_easy_connect_notice(ctx, &mut self.paired_panel, |ui, easy| background.ui(ui, easy, "minimised")) {
+            self.sync_sign_in();
+        }
         if self.paired_panel.take_forgot() {
             self.sessions.disconnect_all();
         }

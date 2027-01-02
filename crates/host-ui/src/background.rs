@@ -2,12 +2,11 @@
 //! connect (2026-12-17).
 //!
 //! Easy connect lets your own phone connect without the code "at any time", so
-//! the host has to be there when it does. On Windows and macOS, once any device
-//! has easy connect:
+//! the host has to be there when it does. Once any device has easy connect:
 //!
-//! - **closing the window keeps the host running** (Windows: in the system
-//!   minimised to the taskbar; macOS: in the Dock), still serving on the same port and still
-//!   advertised to Nearby; and
+//! - **closing the window keeps the host running** (Windows: minimised
+//!   to the taskbar; macOS: in the Dock; Linux: minimised), still serving on
+//!   the same port and still advertised to Nearby; and
 //! - **it starts, with no window, when you sign in to the computer.**
 //!
 //! Both can be switched off here, and neither happens while no device has easy
@@ -16,7 +15,6 @@
 //! host's "Don't connect automatically", they are unticked by default.
 //!
 //! The platform halves (the taskbar, the Dock, the sign-in start) live in each host.
-//! The Linux host does neither yet: its window is the host, as before.
 
 use eframe::egui;
 use serde::{Deserialize, Serialize};
@@ -59,7 +57,7 @@ impl BackgroundPrefs {
     }
 
     /// The two switches, for the Paired devices menu. `place` says where the
-    /// host waits (`"on the taskbar"`, `"in the Dock"`). Shown only while a
+    /// host waits (`"on the taskbar"`, `"in the Dock"`, `"minimised"`). Shown only while a
     /// device has easy connect, since they do nothing otherwise. Returns
     /// whether either changed.
     pub fn ui(&mut self, ui: &mut egui::Ui, easy_connect: bool, place: &str) -> bool {

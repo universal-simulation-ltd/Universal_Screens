@@ -227,8 +227,7 @@ pub fn easy_connect_in_use() -> bool {
 
 /// "Allow easy connect?", asked once for each device that pairs with the code,
 /// in the middle of the host window. `where_it_works` finishes the sentence
-/// about when it can connect: each host says what is true of it (Windows and
-/// macOS keep running with the window closed; Linux does not).
+/// about when it can connect: each host says what is true of it.
 ///
 /// Unanswered means not allowed: the device keeps needing the code. "Not now"
 /// leaves it that way, and it is asked again the next time it pairs.
