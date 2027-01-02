@@ -30,10 +30,10 @@ struct ConnectPayload {
 
 /// Parse any connect payload into a `ConnectPayload`, or nil if unrecognised.
 /// Accepts these shapes (matching the Android client):
-///   • `https://opensource.unisim.co.uk/screens/connect?host=&port=&pin=#ssid=&auth=&pass=`
-///   • `https://…/screens/connect?host=&port=#pin=&ssid=&auth=&pass=`: the PIN after the
-///     `#` too, where the server never sees it. Hosts don't send this yet. ⚠️ Keep reading
-///     both: hosts people already have go on sending the form above.
+///   • `https://opensource.unisim.co.uk/screens/connect?host=&port=#pin=&ssid=&auth=&pass=`
+///   • `https://…/screens/connect?host=&port=&pin=#ssid=&auth=&pass=`: hosts up to 0.8, with
+///     the PIN in the query, where the web server sees it. ⚠️ Keep reading both: people go
+///     on using those hosts.
 ///   • `unisimscreens://connect?host=&port=&pin=&ssid=&pass=&auth=`
 ///   • `ip:port?pin=NNNN`  (legacy bare host QR)
 func parseConnectPayload(_ text: String) -> ConnectPayload? {
@@ -47,7 +47,7 @@ func parseConnectPayload(_ text: String) -> ConnectPayload? {
         if isHttps, !(url.path.hasPrefix("/screens/connect")) { return nil }
 
         var params: [String: String] = [:]
-        // Fragment carries Wi-Fi creds (and may carry the PIN); re-parse it as a query string.
+        // Fragment carries the PIN and Wi-Fi creds; re-parse it as a query string.
         if let frag = comps.percentEncodedFragment,
            let fc = URLComponents(string: "x://x?\(frag)") {
             for item in fc.queryItems ?? [] { if let v = item.value { params[item.name] = v } }

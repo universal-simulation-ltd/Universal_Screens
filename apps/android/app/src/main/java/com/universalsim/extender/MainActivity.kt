@@ -166,15 +166,13 @@ data class ConnectPayload(
  * Parse any of the host's connect payloads into a [ConnectPayload], or null if the
  * text isn't a recognised connect code. These shapes are accepted:
  *
- *  • `https://opensource.unisim.co.uk/screens/connect?host=&port=&pin=#ssid=&auth=&pass=`
- *    — the App-Link URL the host now encodes. Host + PIN are in the query; any
- *    Wi-Fi credentials ride in the fragment (kept client-side by browsers, so a
- *    plain camera that lands on the web page never leaks the password to the
- *    server). Both query and fragment are read here.
- *  • `https://…/screens/connect?host=&port=#pin=&ssid=&auth=&pass=` — the same
- *    with the PIN in the fragment too, where the server never sees it. Hosts
- *    don't send this yet; every build since June 2026 reads it. ⚠️ Keep reading
- *    both: hosts people already have go on sending the form above.
+ *  • `https://opensource.unisim.co.uk/screens/connect?host=&port=#pin=&ssid=&auth=&pass=`
+ *    — the App-Link URL the host encodes. The PIN and any Wi-Fi credentials
+ *    ride in the fragment (kept client-side by browsers, so a plain camera that
+ *    lands on the web page never leaks them to the server).
+ *  • `https://…/screens/connect?host=&port=&pin=#ssid=&auth=&pass=` — the same
+ *    from hosts up to 0.8, with the PIN in the query. ⚠️ Keep reading both:
+ *    people go on using those hosts.
  *  • `unisimscreens://connect?host=&port=&pin=&ssid=&pass=&auth=` — the legacy
  *    custom scheme (older hosts), everything in the query.
  *  • `ip:port?pin=NNNN` — the older bare host QR.
@@ -227,8 +225,8 @@ fun parseRoomCode(text: String): String? {
 }
 
 /** Merge a URI's query params with any `k=v&k=v` in its fragment (query wins). The
- *  connect URL keeps Wi-Fi creds in the fragment, and may keep the PIN there, so
- *  we re-parse it as a query. */
+ *  connect URL keeps the PIN and Wi-Fi creds in the fragment, so we re-parse it
+ *  as a query. */
 private fun uriParams(uri: Uri): Map<String, String> {
     val out = HashMap<String, String>()
     uri.encodedFragment?.let { frag ->

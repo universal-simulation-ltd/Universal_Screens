@@ -853,17 +853,19 @@ fn code_row(ui: &mut egui::Ui, cmd: &str) {
 /// The deep link a phone scans: opens the app if installed (App Links), else the
 /// download page. Identical in shape to the Windows host's, so one client build
 /// reads both.
+///
+/// ⚠️ Nothing secret goes before the `#`: without the app this opens as a web
+/// page, and the server receives everything up to there.
 fn connect_url(host: &str, pin: u32, wifi: Option<&wifi::WifiInfo>) -> String {
     let (ip, port) = host.rsplit_once(':').unwrap_or((host, "9000"));
     let mut s = format!(
-        "https://opensource.unisim.co.uk/screens/connect?host={}&port={}&pin={:04}",
+        "https://opensource.unisim.co.uk/screens/connect?host={}&port={}#pin={:04}",
         pe(ip),
         pe(port),
         pin,
     );
     if let Some(wifi) = wifi {
-        // Wi-Fi creds go in the fragment so they never reach the web server.
-        s.push_str("#ssid=");
+        s.push_str("&ssid=");
         s.push_str(&pe(&wifi.ssid));
         s.push_str("&auth=");
         s.push_str(&pe(&wifi.auth));
@@ -951,11 +953,11 @@ mod tests {
         let url = connect_url("192.168.1.20:9000", 42, None);
         assert!(url.contains("host=192.168.1.20"));
         assert!(url.contains("port=9000"));
-        assert!(url.ends_with("pin=0042"), "{url}");
+        assert!(url.ends_with("&port=9000#pin=0042"), "{url}");
     }
 
     #[test]
-    fn wifi_credentials_go_in_the_fragment() {
+    fn the_pin_and_wifi_credentials_go_in_the_fragment() {
         let w = wifi::WifiInfo {
             ssid: "My Net".to_owned(),
             password: Some("p@ss word".to_owned()),
@@ -963,7 +965,9 @@ mod tests {
         };
         let url = connect_url("10.0.0.5:9001", 1234, Some(&w));
         let (query, fragment) = url.split_once('#').expect("credentials must be after the #");
-        // The server must never see the key: nothing secret before the fragment.
+        // The server must never see these: nothing secret before the fragment.
+        assert!(!query.contains("pin") && !query.contains("1234"), "{url}");
+        assert!(fragment.starts_with("pin=1234&"), "{url}");
         assert!(!query.contains("p%40ss"));
         assert!(fragment.contains("ssid=My%20Net"));
         assert!(fragment.contains("pass=p%40ss%20word"));

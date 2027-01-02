@@ -6,20 +6,18 @@ never a dead end and an **installed app** deep-links straight in:
 - **Step 1** points at `https://opensource.unisim.co.uk/screens` — installed → opens
   the app; not installed → the marketing page (with download links).
 - **Step 2** (the connection code) points at
-  `https://opensource.unisim.co.uk/screens/connect?host=<ip>&port=<port>&pin=<pin>`
-  with any Wi-Fi credentials in the URL **fragment** (`#ssid=…&auth=…&pass=…`, kept
-  client-side by browsers so the password never reaches the server). Installed →
+  `https://opensource.unisim.co.uk/screens/connect?host=<ip>&port=<port>#pin=<pin>`
+  with any Wi-Fi credentials after the PIN (`&ssid=…&auth=…&pass=…`). Everything
+  secret is in the URL **fragment**, kept client-side by browsers, so neither the
+  PIN nor the password reaches the server. Installed →
   opens the app, which pairs from the query/fragment; not installed → the
   `/screens/connect` page (`opensource-portal/public/screens/connect.html`) says
   "scan this inside the app" and offers the download buttons. The host still keeps
   the legacy `unisimscreens://connect?…` custom scheme working as a fallback (the
   app parses both — see `MainActivity.parseConnectPayload` / `ContentView`).
 
-  ⚠️ **The PIN is still in the query**, so a phone without the app sends it to the
-  web server when the page opens. Both phone apps also read it from the fragment
-  (`?host=…&port=…#pin=…&ssid=…`). Before the hosts switch to that form, the
-  `/screens/connect` page has to read `pin` from the fragment as well: its "Open in
-  the app" button takes it from the query only, and would open the app without a PIN.
+  Hosts up to 0.8 put the PIN in the query (`&pin=…`), where the web server sees
+  it, so both phone apps and the page go on reading it from either place.
 
 To make the **camera-opens-the-app** half work (Android App Links / iOS Universal
 Links) the domain must carry the association files below.

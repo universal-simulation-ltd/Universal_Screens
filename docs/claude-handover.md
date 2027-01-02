@@ -8,7 +8,7 @@ the string `## Update`, which first matches the backticked one in this sentence.
 ## Update — 2027-01-02 (Linux keeps running with its window closed; not released)
 
 - **Linux host:** with an easy connect device, closing the window minimises it and the host goes on serving; it starts at sign-in from an autostart entry; one copy at a time (`crates/host-linux/src/background.rs`, docs/LINUX-APP.md). Run only in a container with a virtual X screen and Openbox: not a real desktop, a real AppImage or Wayland.
-- **Connect link:** both phone apps already read the PIN after the `#`, and have since June 2026 (checked on an Android emulator against a real handshake, and the iPhone's parser on its own). ⚠️ The hosts still send it in the query. Before they switch, the website's `/screens/connect` page must read `pin` from the fragment for its "Open in the app" button. Then `connect_url` changes in `crates/host-ui/src/lib.rs` and `crates/host-linux/src/gui.rs`.
+- **Connect link:** the hosts now put the PIN after the `#`, with the Wi-Fi details, so our server never receives it (next host release; 0.8 and older still send it in the query). Both phone apps have read either form since June 2026 (checked on an Android emulator against a real handshake, and the iPhone's parser on its own), and the website's `/screens/connect` page reads both. ⚠️ That page must be live before the hosts are released.
 - **Android:** a connect link waits for the welcome card to close, so Back closes the card first.
 - **Browser client:** Delete also forgets a pairing from before addresses were noted, when only one can match.
 - **Mac signing:** the renewal steps are in docs/MACOS-APP.md. Pick G2, and never revoke the old certificate.

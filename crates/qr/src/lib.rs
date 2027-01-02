@@ -646,7 +646,7 @@ mod tests {
     use super::*;
 
     const PAYLOAD: &str =
-        "https://opensource.unisim.co.uk/screens/connect?host=10.229.171.35&port=9000&pin=4821";
+        "https://opensource.unisim.co.uk/screens/connect?host=10.229.171.35&port=9000#pin=4821";
 
     /// Several payloads, because one proves very little: the module pattern
     /// differs for every string and for every size band the encoder picks, so
@@ -656,7 +656,7 @@ mod tests {
     const PAYLOADS: &[&str] = &[
         "https://unisim.co.uk",
         PAYLOAD,
-        "https://opensource.unisim.co.uk/screens/connect?host=192.168.1.144&port=9000&pin=0042#ssid=A%20Rather%20Long%20Network%20Name&auth=WPA&pass=correct-horse-battery-staple-9271",
+        "https://opensource.unisim.co.uk/screens/connect?host=192.168.1.144&port=9000#pin=0042&ssid=A%20Rather%20Long%20Network%20Name&auth=WPA&pass=correct-horse-battery-staple-9271",
     ];
 
     /// Decode with ZXing.

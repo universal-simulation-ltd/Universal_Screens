@@ -687,16 +687,21 @@ pub fn nearby_orbit(
     clicked
 }
 
+/// The link in the connect QR. ⚠️ Nothing secret goes before the `#`: a phone
+/// without the app opens this as a web page, and the server receives everything
+/// up to there. So the PIN and the Wi-Fi password ride in the fragment, which
+/// browsers keep to themselves. (Until 2027 the PIN was in the query; the phone
+/// apps and the web page read both.)
 pub fn connect_url(host: &str, pin: u32, wifi: Option<WifiQr<'_>>) -> String {
     let (ip, port) = host.rsplit_once(':').unwrap_or((host, "9000"));
     let mut s = format!(
-        "https://opensource.unisim.co.uk/screens/connect?host={}&port={}&pin={:04}",
+        "https://opensource.unisim.co.uk/screens/connect?host={}&port={}#pin={:04}",
         pe(ip),
         pe(port),
         pin,
     );
     if let Some(wifi) = wifi {
-        s.push_str("#ssid=");
+        s.push_str("&ssid=");
         s.push_str(&pe(wifi.ssid));
         s.push_str("&auth=");
         s.push_str(&pe(wifi.auth));
@@ -899,19 +904,20 @@ mod tests {
     }
 
     #[test]
-    fn connect_url_host_in_query_wifi_in_fragment() {
+    fn connect_url_keeps_every_secret_after_the_hash() {
         let w = WifiQr { ssid: "My Net", password: Some("p@ss"), auth: "WPA" };
         let p = connect_url("10.0.0.5:9100", 1234, Some(w));
         assert!(p.starts_with("https://opensource.unisim.co.uk/screens/connect?"), "{p}");
-        // Host + PIN are server-visible (in the query, before any '#').
-        let (query, frag) = p.split_once('#').expect("a fragment carrying the Wi-Fi creds");
+        // Only the host's address is server-visible (in the query, before the '#').
+        let (query, frag) = p.split_once('#').expect("a fragment carrying the PIN and Wi-Fi creds");
         assert!(query.contains("host=10.0.0.5"), "{p}");
         assert!(query.contains("port=9100"), "{p}");
-        assert!(query.contains("pin=1234"), "{p}");
+        assert!(!query.contains("pin") && !query.contains("1234"), "PIN leaked into the query: {p}");
         // The Wi-Fi password must NOT be in the server-visible query.
         assert!(!query.contains("ssid="), "ssid leaked into the query: {p}");
         assert!(!query.contains("pass="), "Wi-Fi password leaked into the query: {p}");
-        // It rides in the fragment instead (kept client-side by browsers).
+        // They ride in the fragment instead (kept client-side by browsers).
+        assert!(frag.starts_with("pin=1234&"), "{p}");
         assert!(frag.contains("ssid=My%20Net"), "{p}");
         assert!(frag.contains("pass=p%40ss"), "{p}");
         assert!(frag.contains("auth=WPA"), "{p}");
@@ -921,19 +927,17 @@ mod tests {
     fn connect_url_open_network_omits_pass() {
         let w = WifiQr { ssid: "Cafe", password: None, auth: "nopass" };
         let p = connect_url("192.168.0.2:9000", 7, Some(w));
-        assert!(p.contains("pin=0007"), "{p}");
-        assert!(p.contains("#ssid=Cafe"), "{p}");
+        assert!(p.contains("#pin=0007&ssid=Cafe"), "{p}");
         assert!(!p.contains("pass="), "{p}");
     }
 
     #[test]
-    fn connect_url_without_wifi_is_query_only() {
+    fn connect_url_without_wifi_still_hides_the_pin() {
         let p = connect_url("192.168.0.2:9000", 42, None);
         assert_eq!(
             p,
-            "https://opensource.unisim.co.uk/screens/connect?host=192.168.0.2&port=9000&pin=0042"
+            "https://opensource.unisim.co.uk/screens/connect?host=192.168.0.2&port=9000#pin=0042"
         );
-        assert!(!p.contains('#'), "no Wi-Fi → no fragment: {p}");
     }
 
     /// `from_tag` never yields `Laptop` — it is a glyph the Windows host picks

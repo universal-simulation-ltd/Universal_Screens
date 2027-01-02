@@ -21,7 +21,7 @@ M6 (clicker / `ControlOnly`) ✅.
 **Q (James): can we avoid typing the host in manually — like the QR code does for
 the mobile app?** Yes, and the path already exists in the backlog: have the host's
 connect QR encode a URL to the web client carrying the host (+ Wi-Fi + PIN), e.g.
-`https://unisim.co.uk/screens/connect?host=192.168.0.2:9002&pin=1234` (or a LAN
+`https://unisim.co.uk/screens/connect?host=192.168.0.2:9002#pin=1234` (or a LAN
 `http://…`). Scanning it with the **phone camera** opens the browser client with
 the fields **pre-filled** (and it can auto-connect) — the browser parallel of the
 mobile app's QR pairing, and the same dual-purpose QR the backlog already wants
@@ -267,7 +267,7 @@ it.
   in `localStorage` (`saved.js`, labelled from `HostInfo`, most-recent-first,
   forgettable), a session screen with **fullscreen** + **lock-cursor** controls,
   and **reconnect** (disconnect returns to the picker; saved rows reconnect).
-  Remaining: resolution picker and the `connect?wifi=…&pin=…` QR deep link (the
+  Remaining: resolution picker and the `connect#wifi=…&pin=…` QR deep link (the
   sibling backlog QR item).
 - **M7-E2EE — the tab encrypts.** ✅ (2026-08-26) `apps/web/src/secure.js` runs
   the PIN-keyed Noise tunnel through the WASM shim, so the browser is no longer
