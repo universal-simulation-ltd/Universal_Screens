@@ -117,10 +117,27 @@ export function hostKeyAt(target) {
   return typeof hex === "string" ? hex : null;
 }
 
+/// The key of a host paired at `target` before `noteHostAt` existed (October
+/// 2026), or null. Every v2 handshake has always marked its address in `v2`, so
+/// when exactly one marked address has no key noted and exactly one trusted key
+/// has no address, they belong together. Anything less certain is null: better
+/// to leave a key behind than to forget a different computer.
+function unnotedKeyAt(target) {
+  const s = read();
+  const at = s.at && typeof s.at === "object" ? s.at : {};
+  const seen = Array.isArray(s.v2) ? s.v2 : [];
+  // A full list may have dropped an older address.
+  if (seen.length >= MAX_HOSTS) return null;
+  const addresses = seen.filter((t) => !Object.hasOwn(at, t));
+  const placed = Object.values(at);
+  const keys = trustedHosts().filter((h) => !placed.includes(h));
+  return addresses.length === 1 && addresses[0] === target && keys.length === 1 ? keys[0] : null;
+}
+
 /// A deleted saved row forgets the pairing too: drop the host last seen at
 /// `target` and the note itself. Returns whether a trusted host was forgotten.
 export function forgetTarget(target) {
-  const hex = hostKeyAt(target);
+  const hex = hostKeyAt(target) ?? unnotedKeyAt(target);
   const s = read();
   const at = s.at && typeof s.at === "object" ? { ...s.at } : {};
   delete at[target];

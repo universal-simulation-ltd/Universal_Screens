@@ -242,6 +242,21 @@ function fakeSecure(pin, hostHandshake) {
   A(hostKeyAt("192.168.1.20:9002") === null, "the note goes too");
   A(forgetTarget("192.168.1.99:9002") === false, "a row never paired forgets nothing");
   A(isTrustedHost(b), "and leaves the others alone");
+
+  // Pairings from before addresses were noted: `hosts` and `v2`, no `at`.
+  const KEY = "universal-screens.pairing";
+  const older = (v) => mem.set(KEY, JSON.stringify(v));
+  const [t1, t2] = ["192.168.1.20:9002", "192.168.1.30:9002"];
+  older({ hosts: [a], v2: [t1] });
+  A(forgetTarget(t1) === true && !isTrustedHost(a), "an older pairing with only one possible address is forgotten");
+  older({ hosts: [a, b], v2: [t1, t2], at: { [t2]: b } });
+  A(forgetTarget(t1) === true && !isTrustedHost(a) && isTrustedHost(b), "also when every other one is noted");
+  older({ hosts: [a, b], v2: [t1, t2] });
+  A(forgetTarget(t1) === false && isTrustedHost(a) && isTrustedHost(b), "two older pairings: no guess");
+  older({ hosts: [a], v2: [t1, "remote:ABC234"] });
+  A(forgetTarget(t1) === false && isTrustedHost(a), "one that may have been made over Remote access: no guess");
+  older({ hosts: [a], v2: [t2] });
+  A(forgetTarget(t1) === false && isTrustedHost(a), "a row that never paired forgets nothing");
   globalThis.localStorage = undefined;
 }
 
