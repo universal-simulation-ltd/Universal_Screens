@@ -5,6 +5,14 @@ A `SessionStart` hook injects the top ~150 lines into new sessions, so keep the
 newest entry at the top. Insert below this paragraph: never anchor an insert on
 the string `## Update`, which first matches the backticked one in this sentence.
 
+## Update — 2027-01-02 (Linux keeps running with its window closed; not released)
+
+- **Linux host:** with an easy connect device, closing the window minimises it and the host goes on serving; it starts at sign-in from an autostart entry; one copy at a time (`crates/host-linux/src/background.rs`, docs/LINUX-APP.md). Run only in a container with a virtual X screen and Openbox: not a real desktop, a real AppImage or Wayland.
+- **Connect link:** both phone apps already read the PIN after the `#`, and have since June 2026 (checked on an Android emulator against a real handshake, and the iPhone's parser on its own). ⚠️ The hosts still send it in the query. Before they switch, the website's `/screens/connect` page must read `pin` from the fragment for its "Open in the app" button. Then `connect_url` changes in `crates/host-ui/src/lib.rs` and `crates/host-linux/src/gui.rs`.
+- **Android:** a connect link waits for the welcome card to close, so Back closes the card first.
+- **Browser client:** Delete also forgets a pairing from before addresses were noted, when only one can match.
+- **Mac signing:** the renewal steps are in docs/MACOS-APP.md. Pick G2, and never revoke the old certificate.
+
 ## Update — 2026-12-25 (Talk timer, Paste, shortcuts by layout; in the code, not released)
 
 - **Phones (next builds, after 1.0):** a talk timer in the Clicker (`TalkTimer`), Paste in Remote control's key row (`PastedText`: typed as short pieces, because a Mac takes 20 UTF-16 units at a time), Prev / Next that fit a 375 point screen, and a vanished computer noticed within 40 seconds (`UNANSWERED_LIMIT`; rebuild the `.so`s and xcframework to get it).

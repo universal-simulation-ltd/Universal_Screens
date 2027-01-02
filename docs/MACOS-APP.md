@@ -154,12 +154,42 @@ signing failure; dispatch again.
 
 ### ⚠️ The certificate expires 1 February 2027
 
-Apps signed before then keep running (the secure timestamp proves when they were
-signed), but **new releases fail to sign** after it. Renew in
-developer.apple.com → Certificates (Developer ID Application), install it in
-the login keychain, export it from Keychain Access as a .p12 and replace the two
-`MACOS_CERT_*` secrets. Keychain export needs James: Claude's sandbox may not
-read private keys out of the keychain.
+So does Apple's own authority that issued it (the original "Developer ID
+Certification Authority"), so the replacement must come from the newer one,
+**G2**. [Apple: replacing Developer ID certificates](https://developer.apple.com/help/account/certificates/replace-developer-id-certificates/).
+
+- **Downloads already out keep working.** Apple: "If your certificate expires,
+  users can still download, install, and run versions of your Mac applications
+  that were signed with this certificate"
+  ([certificates](https://developer.apple.com/support/certificates/)). Every
+  DMG since 0.4.8 is signed with a secure timestamp and has no provisioning
+  profile, the two things that could change that. ⚠️ **Never revoke the old
+  certificate:** revoking does stop people installing what it signed.
+- **New releases fail to sign** from that date, here and in CI.
+- **G2 certificates last one year**, so this comes round every year.
+
+To renew (only the account holder can; keychain export needs a person):
+
+1. Keychain Access → Certificate Assistant → Request a Certificate From a
+   Certificate Authority → "Saved to disk".
+2. developer.apple.com → Certificates → **+** → Developer ID Application →
+   **G2 Sub-CA (Xcode 11.4.1 or later)** → upload the request → download →
+   double-click. In Keychain Access its Issuer's Organizational Unit must read
+   **G2**.
+3. Under My Certificates, export that one certificate **with its private key**
+   as a .p12 with a new password. The old one has the same name: go by the
+   expiry date.
+4. Replace `MACOS_CERT_P12_BASE64` and `MACOS_CERT_PASSWORD`. The identity name,
+   and so `MACOS_SIGN_IDENTITY`, stays the same.
+5. Prove it: `gh workflow run macos-release.yml --ref main` signs and notarises
+   without publishing. Then, on the downloaded DMG,
+   `codesign -dvv UniversalScreens-*.dmg` must show the new authority.
+6. For local builds, keep a .p12 of the old certificate somewhere safe, then
+   delete it from the login keychain: with two of the same name `codesign`
+   stops with "ambiguous". Delete, not revoke.
+
+The team and bundle ID don't change, so people keep their Screen Recording and
+Accessibility permissions.
 
 ### ⚠️ Notarisation stops when Apple's agreement lapses
 
