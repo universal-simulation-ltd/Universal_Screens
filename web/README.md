@@ -15,6 +15,12 @@ never a dead end and an **installed app** deep-links straight in:
   the legacy `unisimscreens://connect?…` custom scheme working as a fallback (the
   app parses both — see `MainActivity.parseConnectPayload` / `ContentView`).
 
+  ⚠️ **The PIN is still in the query**, so a phone without the app sends it to the
+  web server when the page opens. Both phone apps also read it from the fragment
+  (`?host=…&port=…#pin=…&ssid=…`). Before the hosts switch to that form, the
+  `/screens/connect` page has to read `pin` from the fragment as well: its "Open in
+  the app" button takes it from the query only, and would open the app without a PIN.
+
 To make the **camera-opens-the-app** half work (Android App Links / iOS Universal
 Links) the domain must carry the association files below.
 
