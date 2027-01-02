@@ -288,9 +288,12 @@ class MainActivity : ComponentActivity() {
                 // The grouped grey page the white cards sit on (iOS
                 // systemGroupedBackground), not Surface's default white.
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    AppRoot(deepLink = link, onDeepLinkHandled = { deepLink.value = null })
                     // The welcome card, once to everyone (WelcomeCard.kt).
                     var showWelcome by remember { mutableStateOf(!Welcome.seen(this@MainActivity)) }
+                    // A connect link waits until the card is closed. Opened underneath
+                    // it, the mode picker would be the newer screen, and Back would
+                    // close the picker, unseen, before the card.
+                    AppRoot(deepLink = link.takeUnless { showWelcome }, onDeepLinkHandled = { deepLink.value = null })
                     if (showWelcome) WelcomeCard(onClose = { Welcome.markSeen(this@MainActivity); showWelcome = false })
                 }
             }
